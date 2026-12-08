@@ -31,6 +31,10 @@ Phases, in order:
 3. Logs over MQTT as a second `ILogOutput` (ADR 0012).
 4. Commands over MQTT: out of scope until the security model is agreed with upstream.
 
+Discovery must be off by default. In this installation, Home Assistant already reads the UPS through
+its NUT integration (since 2026-12-08); enabling discovery as well would create a second device for
+the same UPS. Turn it on only together with removing the NUT entry in Home Assistant.
+
 Before starting: open or comment an upstream issue to agree on the design with the maintainer, as
 `AGENTS.md` requires for architectural additions.
 
