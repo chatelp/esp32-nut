@@ -1,0 +1,398 @@
+#include "ScreenRenderer.h"
+
+#include <stdio.h>
+
+#include "DisplayGlyphs.h"
+
+// Lines are formatted into 21-character buffers and cut at the panel width on purpose
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wformat-truncation"
+#endif
+
+namespace ScreenRenderer {
+
+namespace {
+
+const uint8_t LINE_CHARS = 21;      // 6x8 cells on 127 usable columns
+const uint8_t LABEL_CHARS = 14;     // header text that stays left of the bell at x 90
+const uint8_t MODEL_CHARS = 16;
+const int16_t RIGHT = 126;          // last column of the layouts; 127 is kept for the pixel shift
+const int16_t FULL = 127;
+
+typedef char Line[LINE_CHARS + 1];
+
+struct Header {
+    const char* label;
+    bool inverted;
+    bool clients;
+    bool bell;
+};
+
+Ink inverse(Ink ink) { return ink == Ink::ON ? Ink::OFF : Ink::ON; }
+
+uint32_t seconds(const ScreenContext& c) { return c.now_ms / 1000; }
+
+// round(num / den) for non-negative values
+int32_t roundDiv(int32_t num, int32_t den) { return (2 * num + den) / (2 * den); }
+
+int32_t clampPercent(int32_t v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
+
+// mm:ss, or NhMM from one hour; "--:--" when unknown
+void formatDuration(Line out, int32_t s) {
+    if (s < 0) {
+        snprintf(out, sizeof(Line), "--:--");
+    } else if (s >= 3600) {
+        snprintf(out, sizeof(Line), "%ldh%02ld", static_cast<long>(s / 3600), static_cast<long>(s % 3600 / 60));
+    } else {
+        snprintf(out, sizeof(Line), "%02ld:%02ld", static_cast<long>(s / 60), static_cast<long>(s % 60));
+    }
+}
+
+// "<prefix><value><unit>", with "--" for an unknown (negative) value
+void formatValue(Line out, const char* prefix, int32_t v, const char* unit) {
+    if (v < 0) snprintf(out, sizeof(Line), "%s--%s", prefix, unit);
+    else snprintf(out, sizeof(Line), "%s%ld%s", prefix, static_cast<long>(v), unit);
+}
+
+// RSSI values are negative: formatValue() would read them as unknown
+void formatRssi(Line out, int16_t rssi) {
+    if (rssi == DISPLAY_UNKNOWN) snprintf(out, sizeof(Line), "--dBm");
+    else snprintf(out, sizeof(Line), "%ddBm", rssi);
+}
+
+uint8_t rssiBars(int16_t rssi) {
+    if (rssi == DISPLAY_UNKNOWN) return 0;
+    if (rssi >= -60) return 4;
+    if (rssi >= -70) return 3;
+    if (rssi >= -80) return 2;
+    return 1;
+}
+
+void drawWifi(FrameBuffer& fb, const DisplayState& s, Ink ink) {
+    if (!s.net.ap_mode && !s.net.sta_up) {
+        for (int16_t i = 0; i < 4; i++) fb.setPixel(117 + i * 3, 8, ink);
+        fb.bitmap(118, 1, DisplayGlyphs::WIFI_CROSS, ink);
+        return;
+    }
+    // The setup access point is our own radio: full bars
+    const uint8_t bars = s.net.ap_mode ? 4 : rssiBars(s.net.rssi_dbm);
+    for (int16_t i = 0; i < 4; i++) {
+        const int16_t h = 2 + i * 2;
+        if (i < bars) fb.fillRect(116 + i * 3, 9 - h, 2, h, ink);
+        else fb.setPixel(116 + i * 3, 8, ink);
+    }
+}
+
+void drawHeader(FrameBuffer& fb, const DisplayState& s, const Header& h) {
+    const Ink ink = h.inverted ? Ink::OFF : Ink::ON;
+    if (h.inverted) fb.fillRect(0, 0, FULL, 10);
+    char label[LABEL_CHARS + 1];
+    snprintf(label, sizeof(label), "%s", h.label);
+    fb.text(1, 2, label, ink);
+    drawWifi(fb, s, ink);
+    if (h.clients) {
+        fb.bitmap(101, 2, DisplayGlyphs::MONITOR, ink);
+        char n[2] = {static_cast<char>(s.sys.nut_clients > 9 ? '+' : '0' + s.sys.nut_clients), '\0'};
+        fb.text(109, 2, n, ink);
+    }
+    if (h.bell && s.ups.beeper != DisplayBeeper::UNKNOWN) {
+        fb.bitmap(91, 1, DisplayGlyphs::BELL, ink);
+        if (s.ups.beeper == DisplayBeeper::OFF) {
+            for (int16_t i = 0; i < 8; i++) {
+                fb.setPixel(90 + i, 8 - i, ink);
+                fb.setPixel(91 + i, 8 - i, inverse(ink));
+            }
+        }
+    }
+    if (!h.inverted) fb.hline(0, 11, FULL);
+}
+
+Header headerFor(Screen screen, const DisplayState& s) {
+    switch (screen) {
+        case Screen::ON_BATTERY:
+        case Screen::LOW_BATTERY:
+            return {s.ups.status, true, true, true};
+        case Screen::DATA_STALE:
+            return {"DATA-STALE", false, true, false};
+        case Screen::SETUP_AP:
+            return {"SETUP AP", true, false, false};
+        case Screen::OTA:
+            return {"OTA UPDATE", false, false, false};
+        default:
+            return {s.ups.status, false, true, true};
+    }
+}
+
+// Battery icon at 0,15; on charge the fill grows from the charge to full, one step a second
+void drawBattery(FrameBuffer& fb, int16_t charge, bool charging, uint32_t sec) {
+    fb.frameRect(0, 15, 24, 14);
+    fb.fillRect(24, 19, 2, 6);
+    int32_t fill = charge < 0 ? 0 : roundDiv(20 * clampPercent(charge), 100);
+    if (charging) {
+        const int32_t steps = 20 - fill;
+        fill += steps ? static_cast<int32_t>(sec % static_cast<uint32_t>(steps + 1)) : 0;
+    }
+    fb.fillRect(2, 17, static_cast<int16_t>(fill), 10);
+    if (charging) fb.bitmap(9, 18, DisplayGlyphs::BOLT, Ink::XOR);
+}
+
+// Power history over rows 49..53, points joined by vertical lines; a plain line without data
+void drawHistory(FrameBuffer& fb, const PowerHistory* h) {
+    if (h == nullptr || h->count() == 0) {
+        fb.hline(0, PowerHistory::ROW_FLAT, FULL);
+        return;
+    }
+    bool has_prev = false;
+    uint8_t prev = 0;
+    for (uint8_t x = 0; x < PowerHistory::SIZE; x++) {
+        uint8_t row = 0;
+        if (!h->rowAt(x, row)) continue;
+        if (has_prev) {
+            const uint8_t top = prev < row ? prev : row;
+            const uint8_t bottom = prev < row ? row : prev;
+            fb.vline(x, top, bottom - top + 1);
+        } else {
+            fb.setPixel(x, row);
+        }
+        prev = row;
+        has_prev = true;
+    }
+}
+
+// IP and RSSI at row 55, or the Wi-Fi reconnection state when the STA link is down
+void drawNetworkLine(FrameBuffer& fb, const DisplayState& s) {
+    Line line;
+    if (!s.net.sta_up) {
+        if (s.net.sta_retry > 0) {
+            snprintf(line, sizeof(line), "Wi-Fi lost, retry %u", static_cast<unsigned>(s.net.sta_retry));
+            fb.text(0, 55, line);
+        } else {
+            fb.text(0, 55, "Wi-Fi lost");
+        }
+        return;
+    }
+    fb.text(0, 55, s.net.ip);
+    formatRssi(line, s.net.rssi_dbm);
+    fb.textRight(RIGHT, 55, line);
+}
+
+void drawPageFooter(FrameBuffer& fb, const char* text, const char* number) {
+    fb.text(0, 55, text);
+    fb.textRight(RIGHT, 55, number);
+}
+
+void drawBodyLine(FrameBuffer& fb, uint8_t index, const char* text) { fb.text(0, 14 + index * 8, text); }
+
+const char* beeperText(DisplayBeeper b) {
+    switch (b) {
+        case DisplayBeeper::ON: return "enabled";
+        case DisplayBeeper::OFF: return "disabled";
+        default: return "--";
+    }
+}
+
+const char* bootStepText(BootStep step, uint32_t now_ms) {
+    static const char* const DOTS[] = {"", ".", "..", "..."};
+    switch (step) {
+        case BootStep::DONE: return "ok";
+        case BootStep::IN_PROGRESS: return DOTS[(now_ms / 250) % 4];
+        default: return "";
+    }
+}
+
+}  // namespace
+
+void render(FrameBuffer& fb, Screen screen, DisplayPage page, const DisplayState& s, const ScreenContext& c) {
+    fb.clear();
+    if (page == DisplayPage::NETWORK && ScreenSelector::hasPages(screen)) {
+        drawNetworkPage(fb, s, screen);
+        return;
+    }
+    if (page == DisplayPage::SYSTEM && ScreenSelector::hasPages(screen)) {
+        drawSystemPage(fb, s, screen);
+        return;
+    }
+    switch (screen) {
+        case Screen::OTA: drawOta(fb, s); break;
+        case Screen::BOOT: drawBoot(fb, s, c); break;
+        case Screen::SETUP_AP: drawSetupAp(fb, s); break;
+        case Screen::LOW_BATTERY: drawOnBattery(fb, s, c, true); break;
+        case Screen::ON_BATTERY: drawOnBattery(fb, s, c, false); break;
+        case Screen::DATA_STALE: drawDataStale(fb, s, c); break;
+        case Screen::CHARGING: drawMain(fb, s, c, true); break;
+        case Screen::ONLINE: drawMain(fb, s, c, false); break;
+    }
+}
+
+void drawMain(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c, bool charging) {
+    drawHeader(fb, s, headerFor(charging ? Screen::CHARGING : Screen::ONLINE, s));
+    drawBattery(fb, s.ups.charge, charging, seconds(c));
+    Line line;
+    if (s.ups.charge < 0) snprintf(line, sizeof(line), " --");
+    else snprintf(line, sizeof(line), "%3ld", static_cast<long>(clampPercent(s.ups.charge)));
+    fb.segmentText(30, 13, line, FrameBuffer::SEG_SMALL);
+    fb.text(71, 24, "%");
+    fb.text(82, 13, "RT");
+    formatDuration(line, s.ups.runtime_s);
+    fb.textRight(RIGHT, 13, line);
+    formatValue(line, "", s.ups.realpower_w, " W");
+    fb.textRight(RIGHT, 22, line);
+    formatValue(line, "", s.ups.output_v, " V");
+    fb.textRight(RIGHT, 31, line);
+    fb.text(0, 40, "LD");
+    fb.frameRect(14, 39, 88, 9);
+    if (s.ups.load_pct > 0) fb.fillRect(16, 41, static_cast<int16_t>(roundDiv(84 * clampPercent(s.ups.load_pct), 100)), 5);
+    formatValue(line, "", s.ups.load_pct, "%");
+    fb.textRight(RIGHT, 40, line);
+    drawHistory(fb, c.history);
+    drawNetworkLine(fb, s);
+}
+
+void drawOnBattery(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c, bool low_battery) {
+    drawHeader(fb, s, headerFor(low_battery ? Screen::LOW_BATTERY : Screen::ON_BATTERY, s));
+    fb.text(1, 16, "RT");
+    if (low_battery) fb.bitmap(2, 30, DisplayGlyphs::WARNING);
+    Line line;
+    formatDuration(line, c.countdown_s);
+    const int16_t countdown_x = (FULL - FrameBuffer::segmentWidth(line, FrameBuffer::SEG_LARGE)) / 2 + 4;
+    fb.segmentText(countdown_x, 15, line, FrameBuffer::SEG_LARGE);
+    formatValue(line, "", s.ups.charge, "%");
+    fb.text(0, 45, line);
+    formatValue(line, "", s.ups.realpower_w, " W");
+    fb.textCentre(45, line);
+    formatValue(line, "LD ", s.ups.load_pct, "%");
+    fb.textRight(RIGHT, 45, line);
+    if (low_battery) {
+        // The only blinking element: inverted on even seconds
+        const bool band = seconds(c) % 2 == 0;
+        if (band) fb.fillRect(0, 55, FULL, 8);
+        fb.textCentre(56, "SHUTDOWN IMMINENT", band ? Ink::OFF : Ink::ON);
+        return;
+    }
+    // Mains trace: the history band becomes a dotted line while the mains are absent
+    if (c.history != nullptr) {
+        for (int16_t x = 0; x < FULL; x += 3) fb.setPixel(x, 53);
+    } else {
+        fb.hline(0, 53, FULL);
+    }
+    fb.text(0, 55, "OB since");
+    formatDuration(line, static_cast<int32_t>(c.on_battery_s));
+    fb.textRight(RIGHT, 55, line);
+}
+
+void drawDataStale(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
+    drawHeader(fb, s, headerFor(Screen::DATA_STALE, s));
+    // Unplugged plug: cable, plug body, pins, cross, and a socket moving 1 px every second
+    const int16_t g = static_cast<int16_t>(seconds(c) % 2);
+    fb.fillRect(1, 30, 11, 2);
+    fb.fillRect(12, 24, 10, 14);
+    fb.fillRect(22, 27, 5, 2);
+    fb.fillRect(22, 33, 5, 2);
+    fb.frameRect(36 + g, 23, 10, 16);
+    fb.fillRect(36 + g, 27, 3, 2);
+    fb.fillRect(36 + g, 33, 3, 2);
+    fb.bitmap(28, 28, DisplayGlyphs::UNPLUG_CROSS);
+    Line line;
+    fb.text(52, 15, "UPS USB");
+    fb.text(52, 25, "link lost");
+    Line since;
+    formatDuration(since, static_cast<int32_t>(s.ups.stale_since_s));
+    snprintf(line, sizeof(line), "since %s", since);
+    fb.text(52, 35, line);
+    if (s.ups.retry > 0) {
+        snprintf(line, sizeof(line), "retry #%u", static_cast<unsigned>(s.ups.retry));
+        fb.text(52, 45, line);
+    }
+    fb.hline(0, 53, FULL);
+    drawNetworkLine(fb, s);
+}
+
+void drawSetupAp(FrameBuffer& fb, const DisplayState& s) {
+    drawHeader(fb, s, headerFor(Screen::SETUP_AP, s));
+    Line line;
+    snprintf(line, sizeof(line), "SSID %s", s.net.ap_ssid);
+    fb.text(0, 14, line);
+    snprintf(line, sizeof(line), "PASS %s", s.net.ap_password);
+    fb.text(0, 24, line);
+    snprintf(line, sizeof(line), "WEB  %s", s.net.ap_ip);
+    fb.text(0, 34, line);
+    fb.hline(0, 45, FULL);
+    snprintf(line, sizeof(line), "%s", s.net.ap_reason);
+    fb.text(0, 48, line);
+    snprintf(line, sizeof(line), "joined: %u", static_cast<unsigned>(s.net.ap_stations));
+    fb.text(0, 56, line);
+}
+
+void drawOta(FrameBuffer& fb, const DisplayState& s) {
+    drawHeader(fb, s, headerFor(Screen::OTA, s));
+    Line line;
+    if (s.sys.ota_new_version[0] != '\0') {
+        snprintf(line, sizeof(line), "v%s > v%s", s.sys.version, s.sys.ota_new_version);
+    } else {
+        snprintf(line, sizeof(line), "from v%s", s.sys.version);
+    }
+    fb.textCentre(16, line);
+    const int32_t pct = clampPercent(s.sys.ota_percent);
+    fb.frameRect(4, 28, 119, 11);
+    fb.fillRect(6, 30, static_cast<int16_t>(roundDiv(115 * pct, 100)), 7);
+    snprintf(line, sizeof(line), "%ld%%", static_cast<long>(pct));
+    fb.textCentre(43, line);
+    fb.textCentre(55, "do not unplug");
+}
+
+void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
+    fb.textCentre(4, "ESP32 NUT", Ink::ON, 2);
+    Line line;
+    snprintf(line, sizeof(line), "v%s chatelp", s.sys.version);
+    fb.textCentre(22, line);
+    const char* const names[] = {"USB host", "Wi-Fi", "NUT server"};
+    const BootStep steps[] = {s.sys.boot_usb, s.sys.boot_wifi, s.sys.boot_nut};
+    for (uint8_t i = 0; i < 3; i++) {
+        const int16_t y = 35 + i * 9;
+        fb.text(8, y, names[i]);
+        fb.textRight(118, y, bootStepText(steps[i], c.now_ms));
+    }
+}
+
+void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen) {
+    drawHeader(fb, s, headerFor(screen, s));
+    Line line;
+    snprintf(line, sizeof(line), "SSID %s", s.net.ssid);
+    drawBodyLine(fb, 0, line);
+    snprintf(line, sizeof(line), "IP   %s", s.net.ip);
+    drawBodyLine(fb, 1, line);
+    snprintf(line, sizeof(line), "GW   %s", s.net.gateway);
+    drawBodyLine(fb, 2, line);
+    Line rssi;
+    formatRssi(rssi, s.net.rssi_dbm);
+    snprintf(line, sizeof(line), "RSSI %s  ch %u", rssi, static_cast<unsigned>(s.net.channel));
+    drawBodyLine(fb, 3, line);
+    snprintf(line, sizeof(line), "MAC %s", s.net.mac);
+    drawBodyLine(fb, 4, line);
+    snprintf(line, sizeof(line), "NUT %u clients", static_cast<unsigned>(s.sys.nut_clients));
+    drawPageFooter(fb, line, "2/3");
+}
+
+void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen) {
+    drawHeader(fb, s, headerFor(screen, s));
+    Line line;
+    snprintf(line, sizeof(line), "FW   v%s", s.sys.version);
+    drawBodyLine(fb, 0, line);
+    const uint32_t up = s.sys.uptime_s;
+    snprintf(line, sizeof(line), "UP   %lud %02lu:%02lu:%02lu", static_cast<unsigned long>(up / 86400),
+             static_cast<unsigned long>(up % 86400 / 3600), static_cast<unsigned long>(up % 3600 / 60),
+             static_cast<unsigned long>(up % 60));
+    drawBodyLine(fb, 1, line);
+    Line temp;
+    formatValue(temp, "CPU  ", s.sys.chip_temp_c, "C");
+    snprintf(line, sizeof(line), "%s  heap %luk", temp, static_cast<unsigned long>(s.sys.free_heap_kb));
+    drawBodyLine(fb, 2, line);
+    snprintf(line, sizeof(line), "UPS  %.*s", MODEL_CHARS, s.ups.model);
+    drawBodyLine(fb, 3, line);
+    snprintf(line, sizeof(line), "USB  %04x:%04x %s", s.ups.usb_vid, s.ups.usb_pid, s.ups.mfr);
+    drawBodyLine(fb, 4, line);
+    snprintf(line, sizeof(line), "beeper %s", beeperText(s.ups.beeper));
+    drawPageFooter(fb, line, "3/3");
+}
+
+}  // namespace ScreenRenderer

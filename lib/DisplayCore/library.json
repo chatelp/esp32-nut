@@ -1,0 +1,6 @@
+{
+  "name": "DisplayCore",
+  "version": "1.0.0",
+  "description": "Hardware-free core of the optional 128x64 SSD1306 status display: 1-bit frame buffer, fonts, screen choice, layouts, power history, BOOT button logic and display controller. Pure logic, no platform calls.",
+  "platforms": ["espressif32", "native"]
+}

@@ -1,0 +1,713 @@
+#include <unity.h>
+#include <stdio.h>
+#include <string.h>
+#include "DisplayState.h"
+#include "FrameBuffer.h"
+#include "PowerHistory.h"
+#include "ScreenSelector.h"
+#include "ScreenRenderer.h"
+
+// Screen choice, power history and layouts of the status display (docs/fork/oled-display.md).
+// Positions are the spec coordinates; text is compared with the same string drawn alone.
+
+static FrameBuffer fb;
+
+void setUp(void) { fb.clear(); }
+void tearDown(void) {}
+
+static DisplayState sample() {
+    DisplayState s = {};
+    s.ups.connected = true;
+    strcpy(s.ups.status, "OL");
+    s.ups.charge = 100;
+    s.ups.runtime_s = 1250;
+    s.ups.realpower_w = 112;
+    s.ups.load_pct = 17;
+    s.ups.output_v = 230;
+    s.ups.beeper = DisplayBeeper::ON;
+    strcpy(s.ups.model, "Ellipse PRO 1600 IEC");
+    strcpy(s.ups.mfr, "Eaton");
+    s.ups.usb_vid = 0x0463;
+    s.ups.usb_pid = 0xffff;
+    s.ups.stale_since_s = 42;
+    s.ups.retry = 3;
+    s.net.sta_up = true;
+    strcpy(s.net.ssid, "Maison");
+    strcpy(s.net.ip, "192.168.1.39");
+    strcpy(s.net.gateway, "192.168.1.1");
+    strcpy(s.net.mac, "34:85:18:9C:4E:21");
+    s.net.rssi_dbm = -58;
+    s.net.channel = 6;
+    s.net.sta_retry = 4;
+    strcpy(s.net.ap_ssid, "NUT_ESP32_Config");
+    strcpy(s.net.ap_password, "12345678");
+    strcpy(s.net.ap_ip, "192.168.4.1");
+    strcpy(s.net.ap_reason, "Wi-Fi not configured");
+    s.net.ap_stations = 1;
+    strcpy(s.sys.version, "1.22.0");
+    s.sys.uptime_s = 12 * 86400 + 4 * 3600 + 17 * 60 + 5;
+    s.sys.chip_temp_c = 47;
+    s.sys.free_heap_kb = 182;
+    s.sys.nut_clients = 2;
+    s.sys.boot_usb = BootStep::DONE;
+    s.sys.boot_wifi = BootStep::DONE;
+    s.sys.boot_nut = BootStep::DONE;
+    strcpy(s.sys.ota_new_version, "1.23.0");
+    return s;
+}
+
+static ScreenContext context() {
+    ScreenContext c = {};
+    c.now_ms = 0;
+    c.countdown_s = 1112;
+    c.on_battery_s = 134;
+    c.history = nullptr;
+    return c;
+}
+
+// ---- helpers ----
+
+static void assertRegion(const FrameBuffer& f, int16_t x, int16_t y, const char* const* rows, uint8_t count) {
+    char msg[48];
+    for (uint8_t j = 0; j < count; j++) {
+        for (uint8_t i = 0; rows[j][i] != '\0'; i++) {
+            snprintf(msg, sizeof(msg), "pixel %d,%d", x + i, y + j);
+            TEST_ASSERT_EQUAL_MESSAGE(rows[j][i] == '#', f.pixel(x + i, y + j), msg);
+        }
+    }
+}
+
+// The cells of `s` at (x, y) hold exactly that text, lit (ink ON) or dark on a lit band (OFF)
+static void assertTextAt(const FrameBuffer& f, int16_t x, int16_t y, const char* s, Ink ink = Ink::ON) {
+    FrameBuffer ref;
+    ref.text(x, y, s);
+    char msg[80];
+    const int16_t w = FrameBuffer::textWidth(s);
+    for (int16_t j = y; j < y + 7; j++) {
+        for (int16_t i = x; i < x + w; i++) {
+            snprintf(msg, sizeof(msg), "'%s' pixel %d,%d", s, i, j);
+            const bool expected = ink == Ink::ON ? ref.pixel(i, j) : !ref.pixel(i, j);
+            TEST_ASSERT_EQUAL_MESSAGE(expected, f.pixel(i, j), msg);
+        }
+    }
+}
+
+static void assertTextRightAt(const FrameBuffer& f, int16_t xr, int16_t y, const char* s, Ink ink = Ink::ON) {
+    assertTextAt(f, xr - FrameBuffer::textWidth(s) + 1, y, s, ink);
+}
+
+static void assertTextCentredAt(const FrameBuffer& f, int16_t y, const char* s, Ink ink = Ink::ON) {
+    assertTextAt(f, (127 - FrameBuffer::textWidth(s)) / 2, y, s, ink);
+}
+
+static bool rowLit(const FrameBuffer& f, int16_t y, int16_t x0, int16_t x1) {
+    for (int16_t x = x0; x <= x1; x++)
+        if (!f.pixel(x, y)) return false;
+    return true;
+}
+
+static bool regionDark(const FrameBuffer& f, int16_t x0, int16_t y0, int16_t x1, int16_t y1) {
+    for (int16_t y = y0; y <= y1; y++)
+        for (int16_t x = x0; x <= x1; x++)
+            if (f.pixel(x, y)) return false;
+    return true;
+}
+
+static void render(Screen screen, const DisplayState& s, const ScreenContext& c,
+                   DisplayPage page = DisplayPage::MAIN) {
+    ScreenRenderer::render(fb, screen, page, s, c);
+}
+
+// ---- screen selection ----
+
+void test_selector_priority_order(void) {
+    DisplayState s = sample();
+    TEST_ASSERT_EQUAL(Screen::ONLINE, ScreenSelector::select(s));
+    strcpy(s.ups.status, "OL CHRG");
+    TEST_ASSERT_EQUAL(Screen::CHARGING, ScreenSelector::select(s));
+    s.ups.stale = true;
+    TEST_ASSERT_EQUAL(Screen::DATA_STALE, ScreenSelector::select(s));
+    strcpy(s.ups.status, "OB DISCHRG");
+    TEST_ASSERT_EQUAL(Screen::ON_BATTERY, ScreenSelector::select(s));
+    strcpy(s.ups.status, "OB DISCHRG LB");
+    TEST_ASSERT_EQUAL(Screen::LOW_BATTERY, ScreenSelector::select(s));
+    s.net.ap_mode = true;
+    TEST_ASSERT_EQUAL(Screen::SETUP_AP, ScreenSelector::select(s));
+    s.sys.booting = true;
+    TEST_ASSERT_EQUAL(Screen::BOOT, ScreenSelector::select(s));
+    s.sys.ota_active = true;
+    TEST_ASSERT_EQUAL(Screen::OTA, ScreenSelector::select(s));
+}
+
+void test_selector_disconnected_ups_is_data_stale(void) {
+    DisplayState s = sample();
+    s.ups.connected = false;
+    s.ups.status[0] = '\0';
+    TEST_ASSERT_EQUAL(Screen::DATA_STALE, ScreenSelector::select(s));
+}
+
+void test_selector_matches_whole_status_tokens(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OL CHRG LB");  // low battery on mains: not the shutdown screen
+    TEST_ASSERT_EQUAL(Screen::CHARGING, ScreenSelector::select(s));
+    strcpy(s.ups.status, "OL BOOST");    // "OB" is not a token here
+    TEST_ASSERT_EQUAL(Screen::ONLINE, ScreenSelector::select(s));
+    TEST_ASSERT_TRUE(ScreenSelector::hasStatusToken("OB DISCHRG LB", "LB"));
+    TEST_ASSERT_FALSE(ScreenSelector::hasStatusToken("OL CHRGX", "CHRG"));
+}
+
+void test_selector_wifi_lost_stays_on_main_screen(void) {
+    DisplayState s = sample();
+    s.net.sta_up = false;
+    TEST_ASSERT_EQUAL(Screen::ONLINE, ScreenSelector::select(s));
+}
+
+void test_alert_screens_and_pages(void) {
+    TEST_ASSERT_TRUE(ScreenSelector::isAlert(Screen::OTA));
+    TEST_ASSERT_TRUE(ScreenSelector::isAlert(Screen::SETUP_AP));
+    TEST_ASSERT_TRUE(ScreenSelector::isAlert(Screen::LOW_BATTERY));
+    TEST_ASSERT_TRUE(ScreenSelector::isAlert(Screen::ON_BATTERY));
+    TEST_ASSERT_TRUE(ScreenSelector::isAlert(Screen::DATA_STALE));
+    TEST_ASSERT_FALSE(ScreenSelector::isAlert(Screen::BOOT));
+    TEST_ASSERT_FALSE(ScreenSelector::isAlert(Screen::CHARGING));
+    TEST_ASSERT_FALSE(ScreenSelector::isAlert(Screen::ONLINE));
+    TEST_ASSERT_TRUE(ScreenSelector::hasPages(Screen::ONLINE));
+    TEST_ASSERT_TRUE(ScreenSelector::hasPages(Screen::ON_BATTERY));
+    TEST_ASSERT_TRUE(ScreenSelector::hasPages(Screen::DATA_STALE));
+    TEST_ASSERT_FALSE(ScreenSelector::hasPages(Screen::BOOT));
+    TEST_ASSERT_FALSE(ScreenSelector::hasPages(Screen::OTA));
+    TEST_ASSERT_FALSE(ScreenSelector::hasPages(Screen::SETUP_AP));
+}
+
+// ---- power history ----
+
+void test_history_empty_has_no_samples(void) {
+    PowerHistory h;
+    uint8_t row = 0;
+    TEST_ASSERT_EQUAL_UINT8(0, h.count());
+    TEST_ASSERT_FALSE(h.rowAt(126, row));
+}
+
+void test_history_flat_window_draws_row_51_from_the_right(void) {
+    PowerHistory h;
+    h.add(112, 17);
+    h.add(112, 17);
+    uint8_t row = 0;
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
+    TEST_ASSERT_EQUAL_UINT8(51, row);
+    TEST_ASSERT_TRUE(h.rowAt(125, row));
+    TEST_ASSERT_EQUAL_UINT8(51, row);
+    TEST_ASSERT_FALSE(h.rowAt(124, row));
+}
+
+void test_history_autoscales_min_and_max(void) {
+    PowerHistory h;
+    h.add(100, 0);
+    h.add(150, 0);
+    h.add(125, 0);
+    h.add(110, 0);
+    uint8_t row = 0;
+    TEST_ASSERT_TRUE(h.rowAt(123, row));
+    TEST_ASSERT_EQUAL_UINT8(53, row);  // min
+    TEST_ASSERT_TRUE(h.rowAt(124, row));
+    TEST_ASSERT_EQUAL_UINT8(49, row);  // max
+    TEST_ASSERT_TRUE(h.rowAt(125, row));
+    TEST_ASSERT_EQUAL_UINT8(51, row);  // middle
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
+    TEST_ASSERT_EQUAL_UINT8(52, row);  // 53 - round(4 * 10 / 50) = 53 - 1
+}
+
+void test_history_keeps_the_last_127_samples(void) {
+    PowerHistory h;
+    h.add(500, 0);  // dropped once the window is full
+    for (int i = 0; i < 127; i++) h.add(static_cast<int16_t>(100 + (i % 2)), 0);
+    TEST_ASSERT_EQUAL_UINT8(127, h.count());
+    uint8_t row = 0;
+    TEST_ASSERT_TRUE(h.rowAt(0, row));
+    TEST_ASSERT_EQUAL_UINT8(53, row);  // 100 is the minimum, 500 is gone
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
+    TEST_ASSERT_EQUAL_UINT8(53, row);  // i = 126 -> 100
+    TEST_ASSERT_TRUE(h.rowAt(125, row));
+    TEST_ASSERT_EQUAL_UINT8(49, row);
+}
+
+void test_history_falls_back_to_load_and_restarts_on_source_change(void) {
+    PowerHistory h;
+    h.add(DISPLAY_UNKNOWN, 20);
+    h.add(DISPLAY_UNKNOWN, 30);
+    TEST_ASSERT_EQUAL_UINT8(2, h.count());
+    uint8_t row = 0;
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
+    TEST_ASSERT_EQUAL_UINT8(49, row);
+    h.add(112, 30);  // watts and percent do not share a scale
+    TEST_ASSERT_EQUAL_UINT8(1, h.count());
+    h.add(DISPLAY_UNKNOWN, DISPLAY_UNKNOWN);  // nothing to sample
+    TEST_ASSERT_EQUAL_UINT8(1, h.count());
+}
+
+// ---- header ----
+
+void test_header_on_mains(void) {
+    render(Screen::ONLINE, sample(), context());
+    assertTextAt(fb, 1, 2, "OL");
+    TEST_ASSERT_TRUE(rowLit(fb, 11, 0, 126));
+    TEST_ASSERT_FALSE(fb.pixel(127, 11));
+    // Bell 7x8 at 91,1
+    static const char* const BELL[] = {
+        "...#...", "..###..", ".#####.", ".#####.", ".#####.", "#######", ".......", "...#...",
+    };
+    assertRegion(fb, 91, 1, BELL, 8);
+    // Client monitor at 101,2 and count at 109,2
+    static const char* const MONITOR[] = {
+        "#######", "#.....#", "#.....#", "#.....#", "#######", "...#...", ".#####.",
+    };
+    assertRegion(fb, 101, 2, MONITOR, 7);
+    assertTextAt(fb, 109, 2, "2");
+    // Four bars, 2 px wide, heights 2/4/6/8, bottom at row 8
+    static const char* const BARS[] = {
+        "...........",
+        ".........##",
+        ".........##",
+        "......##.##",
+        "......##.##",
+        "...##.##.##",
+        "...##.##.##",
+        "##.##.##.##",
+        "##.##.##.##",
+    };
+    assertRegion(fb, 116, 0, BARS, 9);
+}
+
+void test_header_weak_signal_shows_dots_for_unlit_bars(void) {
+    DisplayState s = sample();
+    s.net.rssi_dbm = -75;  // 2 bars
+    render(Screen::ONLINE, s, context());
+    TEST_ASSERT_TRUE(fb.pixel(119, 5));
+    TEST_ASSERT_TRUE(fb.pixel(122, 8));
+    TEST_ASSERT_FALSE(fb.pixel(122, 7));
+    TEST_ASSERT_FALSE(fb.pixel(123, 8));
+    TEST_ASSERT_TRUE(fb.pixel(125, 8));
+    TEST_ASSERT_FALSE(fb.pixel(125, 7));
+}
+
+// No reconnection counter is known yet: a zero count is left out rather than shown
+void test_zero_retry_counts_are_left_out(void) {
+    DisplayState s = sample();
+    s.net.sta_up = false;
+    s.net.sta_retry = 0;
+    fb.clear();
+    render(Screen::ONLINE, s, context());
+    assertTextAt(fb, 0, 55, "Wi-Fi lost");
+    TEST_ASSERT_TRUE(regionDark(fb, 60, 55, 126, 62));
+    s = sample();
+    s.ups.connected = false;
+    s.ups.stale = true;
+    s.ups.retry = 0;
+    fb.clear();
+    render(Screen::DATA_STALE, s, context());
+    assertTextAt(fb, 52, 35, "since 00:42");
+    TEST_ASSERT_TRUE(regionDark(fb, 52, 45, 126, 52));
+}
+
+void test_header_wifi_lost_draws_cross(void) {
+    DisplayState s = sample();
+    s.net.sta_up = false;
+    s.sys.nut_clients = 0;
+    render(Screen::ONLINE, s, context());
+    static const char* const CROSS[] = {
+        // x 116..126, rows 1..8: cross 5x5 at 118,1 and a dot every 3 px from 117 on row 8
+        "..#...#....",
+        "...#.#.....",
+        "....#......",
+        "...#.#.....",
+        "..#...#....",
+        "...........",
+        "...........",
+        ".#..#..#..#",
+    };
+    assertRegion(fb, 116, 1, CROSS, 8);
+    assertTextAt(fb, 109, 2, "0");
+    assertTextAt(fb, 0, 55, "Wi-Fi lost, retry 4");
+}
+
+void test_header_beeper_disabled_is_struck_and_unknown_hidden(void) {
+    DisplayState s = sample();
+    s.ups.beeper = DisplayBeeper::OFF;
+    render(Screen::ONLINE, s, context());
+    for (int i = 0; i < 8; i++) {
+        TEST_ASSERT_TRUE(fb.pixel(90 + i, 8 - i));
+        TEST_ASSERT_FALSE(fb.pixel(91 + i, 8 - i));
+    }
+    s.ups.beeper = DisplayBeeper::UNKNOWN;
+    fb.clear();
+    render(Screen::ONLINE, s, context());
+    TEST_ASSERT_TRUE(regionDark(fb, 89, 0, 98, 9));
+}
+
+// ---- main screen ----
+
+void test_main_on_mains_layout(void) {
+    render(Screen::ONLINE, sample(), context());
+    // Battery frame, tip and full fill (20 px for 100 %)
+    TEST_ASSERT_TRUE(rowLit(fb, 15, 0, 23));
+    TEST_ASSERT_TRUE(rowLit(fb, 28, 0, 23));
+    TEST_ASSERT_TRUE(fb.pixel(24, 19));
+    TEST_ASSERT_TRUE(fb.pixel(25, 24));
+    TEST_ASSERT_FALSE(fb.pixel(24, 25));
+    TEST_ASSERT_TRUE(rowLit(fb, 17, 2, 21));
+    TEST_ASSERT_TRUE(rowLit(fb, 26, 2, 21));
+    TEST_ASSERT_FALSE(fb.pixel(22, 20));
+    // "100" in small seven segments at 30,13: '1' lights only its right strokes (x 38..39)
+    TEST_ASSERT_FALSE(fb.pixel(30, 17));
+    TEST_ASSERT_TRUE(fb.pixel(38, 15));
+    TEST_ASSERT_TRUE(fb.pixel(39, 28));
+    TEST_ASSERT_TRUE(fb.pixel(46, 13));  // '0' top segment at x 44 + 2
+    TEST_ASSERT_FALSE(fb.pixel(44, 13)); // empty corner
+    assertTextAt(fb, 71, 24, "%");
+    assertTextAt(fb, 82, 13, "RT");
+    assertTextRightAt(fb, 126, 13, "20:50");
+    assertTextRightAt(fb, 126, 22, "112 W");
+    assertTextRightAt(fb, 126, 31, "230 V");
+    // Load bar: 17 % of 84 px = 14 px
+    assertTextAt(fb, 0, 40, "LD");
+    TEST_ASSERT_TRUE(rowLit(fb, 39, 14, 101));
+    TEST_ASSERT_TRUE(rowLit(fb, 47, 14, 101));
+    TEST_ASSERT_TRUE(rowLit(fb, 41, 16, 29));
+    TEST_ASSERT_TRUE(rowLit(fb, 45, 16, 29));
+    TEST_ASSERT_FALSE(fb.pixel(30, 43));
+    assertTextRightAt(fb, 126, 40, "17%");
+    // No history: plain line on row 51
+    TEST_ASSERT_TRUE(rowLit(fb, 51, 0, 126));
+    TEST_ASSERT_FALSE(fb.pixel(127, 51));
+    assertTextAt(fb, 0, 55, "192.168.1.39");
+    assertTextRightAt(fb, 126, 55, "-58dBm");
+    // Column 127 and row 63 stay free for the pixel shift
+    for (int16_t y = 0; y < 64; y++) TEST_ASSERT_FALSE(fb.pixel(127, y));
+    for (int16_t x = 0; x < 128; x++) TEST_ASSERT_FALSE(fb.pixel(x, 63));
+}
+
+void test_main_runtime_over_one_hour_and_unknown_values(void) {
+    DisplayState s = sample();
+    s.ups.runtime_s = 3600 + 5 * 60;
+    render(Screen::ONLINE, s, context());
+    assertTextRightAt(fb, 126, 13, "1h05");
+    fb.clear();
+    s.ups.runtime_s = DISPLAY_UNKNOWN;
+    s.ups.realpower_w = DISPLAY_UNKNOWN;
+    s.ups.charge = DISPLAY_UNKNOWN;
+    render(Screen::ONLINE, s, context());
+    assertTextRightAt(fb, 126, 13, "--:--");
+    assertTextRightAt(fb, 126, 22, "-- W");
+    TEST_ASSERT_TRUE(regionDark(fb, 2, 17, 21, 26));  // empty battery
+    TEST_ASSERT_TRUE(rowLit(fb, 22, 46, 51));         // '-' middle bars of " --"
+}
+
+void test_main_charging_golden_battery_with_bolt(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OL CHRG");
+    s.ups.charge = 64;  // fill 13 px
+    render(Screen::CHARGING, s, context());
+    static const char* const BATTERY[] = {
+        "########################..",
+        "#......................#..",
+        "#.#############........#..",
+        "#.##########..#........#..",
+        "#.#########..##........###",
+        "#.########..###........###",
+        "#.#######.....#........###",
+        "#.#########..##........###",
+        "#.########..###........###",
+        "#.#######..####........###",
+        "#.#############........#..",
+        "#.#############........#..",
+        "#......................#..",
+        "########################..",
+    };
+    assertRegion(fb, 0, 15, BATTERY, 14);
+    assertTextAt(fb, 1, 2, "OL CHRG");
+}
+
+void test_main_charging_fill_grows_one_step_per_second(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OL CHRG");
+    s.ups.charge = 64;
+    ScreenContext c = context();
+    c.now_ms = 3000;  // 13 + 3 = 16 px
+    render(Screen::CHARGING, s, c);
+    TEST_ASSERT_TRUE(fb.pixel(17, 17));
+    TEST_ASSERT_FALSE(fb.pixel(18, 17));
+    fb.clear();
+    c.now_ms = 8000;  // 7 steps to full, then back to the charge: 8 % 8 = 0
+    render(Screen::CHARGING, s, c);
+    TEST_ASSERT_TRUE(fb.pixel(14, 17));
+    TEST_ASSERT_FALSE(fb.pixel(15, 17));
+}
+
+void test_main_draws_power_history_band(void) {
+    PowerHistory h;
+    h.add(100, 0);
+    h.add(200, 0);
+    h.add(100, 0);
+    ScreenContext c = context();
+    c.history = &h;
+    render(Screen::ONLINE, sample(), c);
+    TEST_ASSERT_TRUE(fb.pixel(124, 53));
+    // Consecutive points are joined by a vertical line
+    for (int16_t y = 49; y <= 53; y++) TEST_ASSERT_TRUE(fb.pixel(125, y));
+    for (int16_t y = 49; y <= 53; y++) TEST_ASSERT_TRUE(fb.pixel(126, y));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 49, 123, 53));
+}
+
+void test_main_empty_history_draws_plain_line(void) {
+    PowerHistory h;
+    ScreenContext c = context();
+    c.history = &h;
+    render(Screen::ONLINE, sample(), c);
+    TEST_ASSERT_TRUE(rowLit(fb, 51, 0, 126));
+}
+
+// ---- on battery ----
+
+void test_on_battery_layout(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OB DISCHRG");
+    s.ups.charge = 87;
+    s.ups.realpower_w = 124;
+    s.ups.load_pct = 19;
+    PowerHistory h;
+    ScreenContext c = context();
+    c.history = &h;
+    render(Screen::ON_BATTERY, s, c);
+    // Inverted header 127x10 with dark text, no separator
+    TEST_ASSERT_TRUE(fb.pixel(0, 0));
+    TEST_ASSERT_TRUE(fb.pixel(126, 9));
+    TEST_ASSERT_FALSE(fb.pixel(127, 0));
+    TEST_ASSERT_FALSE(fb.pixel(0, 10));
+    assertTextAt(fb, 1, 2, "OB DISCHRG", Ink::OFF);
+    TEST_ASSERT_FALSE(fb.pixel(60, 11));
+    assertTextAt(fb, 1, 16, "RT");
+    // "18:32" large, centred: x = floor((127 - 84) / 2) + 4 = 25, top at 15
+    TEST_ASSERT_TRUE(fb.pixel(25 + 13, 15 + 3));   // '1' right stroke
+    TEST_ASSERT_FALSE(fb.pixel(25, 15 + 3));
+    TEST_ASSERT_TRUE(fb.pixel(25 + 20 + 3, 15));   // '8' top segment
+    TEST_ASSERT_TRUE(fb.pixel(25 + 40 + 2, 15 + 7));  // colon
+    assertTextAt(fb, 0, 45, "87%");
+    assertTextCentredAt(fb, 45, "124 W");
+    assertTextRightAt(fb, 126, 45, "LD 19%");
+    // Dotted mains trace on row 53, one pixel every 3
+    TEST_ASSERT_TRUE(fb.pixel(0, 53));
+    TEST_ASSERT_FALSE(fb.pixel(1, 53));
+    TEST_ASSERT_TRUE(fb.pixel(3, 53));
+    TEST_ASSERT_TRUE(fb.pixel(126, 53));
+    assertTextAt(fb, 0, 55, "OB since");
+    assertTextRightAt(fb, 126, 55, "02:14");
+    TEST_ASSERT_TRUE(regionDark(fb, 2, 30, 10, 37));  // no warning sign
+    // With the history setting off, a plain line replaces the dotted trace
+    fb.clear();
+    render(Screen::ON_BATTERY, s, context());
+    TEST_ASSERT_TRUE(rowLit(fb, 53, 0, 126));
+}
+
+void test_on_battery_unknown_runtime_shows_dashes(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OB DISCHRG");
+    ScreenContext c = context();
+    c.countdown_s = DISPLAY_UNKNOWN;
+    render(Screen::ON_BATTERY, s, c);
+    // "--:--": middle bars at y 15 + 12, first digit at x 25
+    TEST_ASSERT_TRUE(fb.pixel(25 + 3, 27));
+    TEST_ASSERT_FALSE(fb.pixel(25 + 3, 15));
+}
+
+void test_low_battery_band_blinks_at_1_hz(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OB DISCHRG LB");
+    s.ups.charge = 9;
+    ScreenContext c = context();
+    c.countdown_s = 161;
+    render(Screen::LOW_BATTERY, s, c);
+    assertTextAt(fb, 1, 2, "OB DISCHRG LB", Ink::OFF);
+    static const char* const WARN[] = {
+        "....#....", "...#.#...", "...#.#...", "..#.#.#..",
+        "..#.#.#..", ".#.....#.", ".#..#..#.", "#########",
+    };
+    assertRegion(fb, 2, 30, WARN, 8);
+    // Even second: inverted band 0,55 127x8 with dark text
+    TEST_ASSERT_TRUE(fb.pixel(0, 55));
+    TEST_ASSERT_TRUE(fb.pixel(126, 62));
+    TEST_ASSERT_FALSE(fb.pixel(127, 55));
+    assertTextCentredAt(fb, 56, "SHUTDOWN IMMINENT", Ink::OFF);
+    TEST_ASSERT_FALSE(fb.pixel(3, 53));  // no mains trace
+    fb.clear();
+    c.now_ms = 1000;
+    render(Screen::LOW_BATTERY, s, c);
+    TEST_ASSERT_FALSE(fb.pixel(0, 55));
+    assertTextCentredAt(fb, 56, "SHUTDOWN IMMINENT");
+}
+
+// ---- other screens ----
+
+void test_data_stale_layout_and_moving_socket(void) {
+    DisplayState s = sample();
+    s.ups.stale = true;
+    render(Screen::DATA_STALE, s, context());
+    assertTextAt(fb, 1, 2, "DATA-STALE");
+    TEST_ASSERT_TRUE(regionDark(fb, 89, 0, 98, 9));  // no bell
+    assertTextAt(fb, 109, 2, "2");
+    TEST_ASSERT_TRUE(fb.pixel(1, 30));    // cable
+    TEST_ASSERT_TRUE(fb.pixel(12, 24));   // plug
+    TEST_ASSERT_TRUE(fb.pixel(26, 27));   // pins
+    TEST_ASSERT_TRUE(fb.pixel(28, 28));   // cross
+    TEST_ASSERT_TRUE(fb.pixel(29, 29));
+    TEST_ASSERT_TRUE(fb.pixel(36, 23));   // socket at x 36 on even seconds
+    TEST_ASSERT_FALSE(fb.pixel(46, 23));
+    assertTextAt(fb, 52, 15, "UPS USB");
+    assertTextAt(fb, 52, 25, "link lost");
+    assertTextAt(fb, 52, 35, "since 00:42");
+    assertTextAt(fb, 52, 45, "retry #3");
+    TEST_ASSERT_TRUE(rowLit(fb, 53, 0, 126));
+    assertTextAt(fb, 0, 55, "192.168.1.39");
+    fb.clear();
+    ScreenContext c = context();
+    c.now_ms = 1000;
+    render(Screen::DATA_STALE, s, c);
+    TEST_ASSERT_FALSE(fb.pixel(36, 23));
+    TEST_ASSERT_TRUE(fb.pixel(37, 23));
+    TEST_ASSERT_TRUE(fb.pixel(46, 23));
+}
+
+void test_setup_ap_layout(void) {
+    DisplayState s = sample();
+    s.net.ap_mode = true;
+    s.net.sta_up = false;
+    render(Screen::SETUP_AP, s, context());
+    assertTextAt(fb, 1, 2, "SETUP AP", Ink::OFF);
+    TEST_ASSERT_FALSE(fb.pixel(125, 1));  // four bars drawn dark on the band
+    assertTextAt(fb, 0, 14, "SSID NUT_ESP32_Config");
+    assertTextAt(fb, 0, 24, "PASS 12345678");
+    assertTextAt(fb, 0, 34, "WEB  192.168.4.1");
+    TEST_ASSERT_TRUE(rowLit(fb, 45, 0, 126));
+    assertTextAt(fb, 0, 48, "Wi-Fi not configured");
+    assertTextAt(fb, 0, 56, "joined: 1");
+    TEST_ASSERT_FALSE(fb.pixel(127, 14));
+}
+
+void test_ota_layout(void) {
+    DisplayState s = sample();
+    s.sys.ota_active = true;
+    s.sys.ota_percent = 40;
+    render(Screen::OTA, s, context());
+    assertTextAt(fb, 1, 2, "OTA UPDATE");
+    TEST_ASSERT_TRUE(regionDark(fb, 89, 0, 115, 9));  // Wi-Fi only
+    TEST_ASSERT_TRUE(rowLit(fb, 11, 0, 126));
+    assertTextCentredAt(fb, 16, "v1.22.0 > v1.23.0");
+    TEST_ASSERT_TRUE(rowLit(fb, 28, 4, 122));
+    TEST_ASSERT_TRUE(rowLit(fb, 30, 6, 51));  // 40 % of 115 = 46 px
+    TEST_ASSERT_FALSE(fb.pixel(52, 30));
+    assertTextCentredAt(fb, 43, "40%");
+    assertTextCentredAt(fb, 55, "do not unplug");
+}
+
+// A web upload does not tell the new version: only the current one is shown
+void test_ota_without_new_version(void) {
+    DisplayState s = sample();
+    s.sys.ota_active = true;
+    s.sys.ota_new_version[0] = '\0';
+    render(Screen::OTA, s, context());
+    assertTextCentredAt(fb, 16, "from v1.22.0");
+}
+
+void test_boot_layout_and_animated_dots(void) {
+    DisplayState s = sample();
+    s.sys.booting = true;
+    s.sys.boot_usb = BootStep::DONE;
+    s.sys.boot_wifi = BootStep::IN_PROGRESS;
+    s.sys.boot_nut = BootStep::PENDING;
+    ScreenContext c = context();
+    c.now_ms = 750;  // three dots: one more every 250 ms, four phases
+    render(Screen::BOOT, s, c);
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 0, 126, 3));
+    // "ESP32 NUT" x2: width 106, x = 10
+    TEST_ASSERT_TRUE(fb.pixel(10, 4));
+    TEST_ASSERT_FALSE(fb.pixel(9, 4));
+    TEST_ASSERT_TRUE(fb.pixel(11, 17));
+    assertTextCentredAt(fb, 22, "v1.22.0 chatelp");
+    assertTextAt(fb, 8, 35, "USB host");
+    assertTextRightAt(fb, 118, 35, "ok");
+    assertTextAt(fb, 8, 44, "Wi-Fi");
+    assertTextRightAt(fb, 118, 44, "...");
+    assertTextAt(fb, 8, 53, "NUT server");
+    TEST_ASSERT_TRUE(regionDark(fb, 70, 53, 126, 62));
+    fb.clear();
+    c.now_ms = 1000;  // no dot
+    render(Screen::BOOT, s, c);
+    TEST_ASSERT_TRUE(regionDark(fb, 70, 44, 126, 51));
+}
+
+void test_network_page(void) {
+    render(Screen::ONLINE, sample(), context(), DisplayPage::NETWORK);
+    assertTextAt(fb, 1, 2, "OL");
+    assertTextAt(fb, 0, 14, "SSID Maison");
+    assertTextAt(fb, 0, 22, "IP   192.168.1.39");
+    assertTextAt(fb, 0, 30, "GW   192.168.1.1");
+    assertTextAt(fb, 0, 38, "RSSI -58dBm  ch 6");
+    assertTextAt(fb, 0, 46, "MAC 34:85:18:9C:4E:21");
+    assertTextAt(fb, 0, 55, "NUT 2 clients");
+    assertTextRightAt(fb, 126, 55, "2/3");
+}
+
+void test_system_page(void) {
+    render(Screen::ONLINE, sample(), context(), DisplayPage::SYSTEM);
+    assertTextAt(fb, 0, 14, "FW   v1.22.0");
+    assertTextAt(fb, 0, 22, "UP   12d 04:17:05");
+    assertTextAt(fb, 0, 30, "CPU  47C  heap 182k");
+    assertTextAt(fb, 0, 38, "UPS  Ellipse PRO 1600");  // model truncated to 16 characters
+    assertTextAt(fb, 0, 46, "USB  0463:ffff Eaton");
+    assertTextAt(fb, 0, 55, "beeper enabled");
+    assertTextRightAt(fb, 126, 55, "3/3");
+}
+
+void test_page_on_battery_keeps_inverted_header(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OB DISCHRG");
+    render(Screen::ON_BATTERY, s, context(), DisplayPage::NETWORK);
+    assertTextAt(fb, 1, 2, "OB DISCHRG", Ink::OFF);
+    assertTextAt(fb, 0, 14, "SSID Maison");
+}
+
+int main(int, char**) {
+    UNITY_BEGIN();
+    RUN_TEST(test_selector_priority_order);
+    RUN_TEST(test_selector_disconnected_ups_is_data_stale);
+    RUN_TEST(test_selector_matches_whole_status_tokens);
+    RUN_TEST(test_selector_wifi_lost_stays_on_main_screen);
+    RUN_TEST(test_alert_screens_and_pages);
+    RUN_TEST(test_history_empty_has_no_samples);
+    RUN_TEST(test_history_flat_window_draws_row_51_from_the_right);
+    RUN_TEST(test_history_autoscales_min_and_max);
+    RUN_TEST(test_history_keeps_the_last_127_samples);
+    RUN_TEST(test_history_falls_back_to_load_and_restarts_on_source_change);
+    RUN_TEST(test_header_on_mains);
+    RUN_TEST(test_header_weak_signal_shows_dots_for_unlit_bars);
+    RUN_TEST(test_header_wifi_lost_draws_cross);
+    RUN_TEST(test_zero_retry_counts_are_left_out);
+    RUN_TEST(test_header_beeper_disabled_is_struck_and_unknown_hidden);
+    RUN_TEST(test_main_on_mains_layout);
+    RUN_TEST(test_main_runtime_over_one_hour_and_unknown_values);
+    RUN_TEST(test_main_charging_golden_battery_with_bolt);
+    RUN_TEST(test_main_charging_fill_grows_one_step_per_second);
+    RUN_TEST(test_main_draws_power_history_band);
+    RUN_TEST(test_main_empty_history_draws_plain_line);
+    RUN_TEST(test_on_battery_layout);
+    RUN_TEST(test_on_battery_unknown_runtime_shows_dashes);
+    RUN_TEST(test_low_battery_band_blinks_at_1_hz);
+    RUN_TEST(test_data_stale_layout_and_moving_socket);
+    RUN_TEST(test_setup_ap_layout);
+    RUN_TEST(test_ota_layout);
+    RUN_TEST(test_ota_without_new_version);
+    RUN_TEST(test_boot_layout_and_animated_dots);
+    RUN_TEST(test_network_page);
+    RUN_TEST(test_system_page);
+    RUN_TEST(test_page_on_battery_keeps_inverted_header);
+    return UNITY_END();
+}

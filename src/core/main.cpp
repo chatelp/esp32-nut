@@ -29,6 +29,9 @@
 #include "network/syslog_output.h"
 #include "network/ntp_clock.h"
 #include "core/time_settings_store.h"
+#include "core/display_settings_store.h"
+#include "display/display_service.h"
+#include <Wire.h>
 
 USBHostUPS usb_ups;
 ConfigManager config_mgr;
@@ -48,6 +51,10 @@ static BoardSettingsStore board_settings_store;
 static HostnameStore hostname_store;
 static StaticIpStore static_ip_store;  // US-162
 static EthSpiStore eth_spi_store;  // US-126
+// Optional SSD1306 status display (docs/fork/oled-display.md), off until enabled in the web UI
+static DisplaySettingsStore display_settings_store;
+static Ssd1306Panel display_panel(Wire);
+static DisplayService display_service(display_panel);
 
 // Custom variables of the NUT Server page, NVS "nutovr" (US-115). Read by the NUT server
 // and replaced by the web server, both from loop(): no lock needed
@@ -272,6 +279,9 @@ void setup() {
     BoardSettings board_settings = board_settings_store.load(board());
     diagnostic_led.setBrightness(ledBrightness(board_settings.led_level));
     diagnostic_led.setUserEnabled(board_settings.led_on);
+    // Status display first, so the boot screen covers the whole setup
+    const DisplaySettings display_settings = display_settings_store.load(board());
+    display_service.begin(board(), display_settings);
     auto_shutdown.setEnabled(board_settings.auto_shutdown);
     if (board_settings.auto_shutdown) {
         AppLogger::log("INFO", "[MAIN] Automatic shutdown on low battery enabled");
@@ -351,6 +361,14 @@ void setup() {
     web_server.setHostnameStore(&hostname_store, saved_hostname);
     web_server.setStaticIpStore(&static_ip_store, static_ip, net_plan.static_ip);
     web_server.setEthSpi(&eth_spi_store, eth_spi, net_mode);
+    if (hasDisplayOption(board())) {
+        web_server.setDisplay(&display_settings_store, display_settings,
+                              [](const DisplaySettings& s) { display_service.apply(s); });
+        web_server.setOtaProgress([](bool active, uint8_t percent, const char* new_version) {
+            display_service.setOta(active, percent, new_version);
+        });
+    }
+    display_service.setSources({ &usb_ups, &network_mgr, &nut_server, &chip_temperature.reading() });
     web_server.setStatusLed(&diagnostic_led);
     web_server.setAutoShutdown(&auto_shutdown);
     nut_override_store.load(nut_overrides);
@@ -366,6 +384,7 @@ void setup() {
     if (net_plan.link == BootLink::WIFI_ACCESS_POINT) {
         is_ap_mode = true;
         AppLogger::log("WARN", "[MAIN] Starting in AP mode...");
+        display_service.setApReason(manual_ap_triggered ? "double reset" : "Wi-Fi not configured");
         network_mgr.begin(board(), net_plan, "", "", saved_hostname);
         // Only the double reset with a valid config has a normal mode to go back to;
         // manual_ap is already cleared, so the restart boots in STA (PDR 0001 D7)
@@ -391,6 +410,7 @@ void setup() {
         web_server.setUPS(&usb_ups);
         web_server.begin(false);
     }
+    display_service.setBootStep(BootItem::WIFI, BootStep::IN_PROGRESS);
     // Boards without Wi-Fi have no AP: the double reset opens the recovery window (US-091)
     if (net_plan.recovery_window) web_server.openRecoveryWindow(millis());
 
@@ -419,6 +439,7 @@ void setup() {
     // The host loads the saved values once, before the first connection (US-067)
     usb_ups.setDriverVarStore(&driver_var_store);
 
+    display_service.setBootStep(BootItem::USB_HOST, BootStep::IN_PROGRESS);
     // Delay USB host initialization on cold boot to allow the UPS USB interface to stabilize
     // Many UPS devices (like APC) take a few seconds to properly handle USB requests after power on.
     uint32_t wait_until = 3000;
@@ -444,6 +465,7 @@ void setup() {
         AppLogger::log("ERROR", "[MAIN] ERROR: USBHostUPS initialization failed!");
     } else {
         AppLogger::log("INFO", "[MAIN] USBHostUPS initialized correctly.");
+        display_service.setBootStep(BootItem::USB_HOST, BootStep::DONE);
 #if NUT_USB_DIAG
         // Optional build: log every device the USB host enumerates (src/core/usb_diag.cpp)
         usbDiagBegin();
@@ -464,6 +486,7 @@ void setup() {
             AppLogger::log("ERROR", "[MAIN] ERROR: NUTServer initialization failed!");
         } else {
             AppLogger::log("INFO", "[MAIN] NUTServer started correctly on port 3493.");
+            display_service.setBootStep(BootItem::NUT_SERVER, BootStep::DONE);
         }
     }
 }
@@ -481,6 +504,8 @@ void loop() {
     network_mgr.loop();
     MemDiag::loop(now);
     ntp_clock.poll(now);
+    // Before the early return for an invalid config: the display tells that state too
+    display_service.loop(now);
 
     // Before the early return for an invalid config (the timer is disabled there anyway)
     if (ap_timeout.isEnabled()) {

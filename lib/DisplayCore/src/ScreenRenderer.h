@@ -1,0 +1,43 @@
+#ifndef SCREEN_RENDERER_H
+#define SCREEN_RENDERER_H
+
+#include <stdint.h>
+#include "DisplayState.h"
+#include "FrameBuffer.h"
+#include "PowerHistory.h"
+#include "ScreenSelector.h"
+
+// Pages of the BOOT button: Main > Network (2/3) > System (3/3) > Main
+enum class DisplayPage : uint8_t { MAIN, NETWORK, SYSTEM };
+
+// What the layouts need beyond the sampled state; computed by the DisplayController
+struct ScreenContext {
+    uint32_t now_ms;              // clock of the animations (charge fill, LB band, socket, dots)
+    int32_t countdown_s;          // local runtime countdown on battery; DISPLAY_UNKNOWN if unknown
+    uint32_t on_battery_s;        // time since the switch to battery
+    const PowerHistory* history;  // nullptr when the power history setting is off
+};
+
+/**
+ * @brief Layouts of docs/fork/oled-display.md, one function per screen, drawing at the spec
+ * coordinates (the mockup decides a pixel when the two disagree). Stateless: the same state
+ * and context always give the same frame. Text is formatted on the stack, never allocated.
+ */
+namespace ScreenRenderer {
+
+// Clears the frame, then draws the page (Network, System) or the screen
+void render(FrameBuffer& fb, Screen screen, DisplayPage page, const DisplayState& s, const ScreenContext& c);
+
+void drawMain(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c, bool charging);
+void drawOnBattery(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c, bool low_battery);
+void drawDataStale(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c);
+void drawSetupAp(FrameBuffer& fb, const DisplayState& s);
+void drawOta(FrameBuffer& fb, const DisplayState& s);
+void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c);
+// The pages keep the header of the current screen, so the UPS status stays visible
+void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen);
+void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen);
+
+}  // namespace ScreenRenderer
+
+#endif  // SCREEN_RENDERER_H

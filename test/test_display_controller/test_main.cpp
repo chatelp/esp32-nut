@@ -1,0 +1,399 @@
+#include <unity.h>
+#include <string.h>
+#include "ButtonLogic.h"
+#include "DisplayController.h"
+#include "ScreenRenderer.h"
+
+// BOOT button, pages, night mode, auto-off, pixel shift, countdown and history of the status
+// display (docs/fork/oled-display.md, "Screen selection and refresh", "BOOT button",
+// "Burn-in protection", "Power history")
+
+static const uint32_t TICK = 50;  // the adapter calls update() about every 50 ms
+
+static DisplayController ctl;
+static uint32_t now;
+
+static DisplayOptions options(bool pixel_shift = false, uint8_t auto_off_min = 0) {
+    DisplayOptions o;
+    o.pixel_shift = pixel_shift;
+    o.auto_off_min = auto_off_min;
+    o.history = true;
+    o.button = true;
+    return o;
+}
+
+void setUp(void) {
+    ctl = DisplayController();
+    ctl.configure(options());
+    now = 1000;
+}
+void tearDown(void) {}
+
+static DisplayState online() {
+    DisplayState s = {};
+    s.ups.connected = true;
+    strcpy(s.ups.status, "OL");
+    s.ups.charge = 100;
+    s.ups.runtime_s = 1250;
+    s.ups.realpower_w = 112;
+    s.ups.load_pct = 17;
+    s.ups.output_v = 230;
+    s.ups.beeper = DisplayBeeper::ON;
+    s.net.sta_up = true;
+    strcpy(s.net.ip, "192.168.1.39");
+    s.net.rssi_dbm = -58;
+    s.sys.nut_clients = 2;
+    s.sys.boot_usb = BootStep::DONE;
+    s.sys.boot_wifi = BootStep::DONE;
+    s.sys.boot_nut = BootStep::DONE;
+    strcpy(s.sys.version, "1.22.0");
+    return s;
+}
+
+static DisplayState onBattery() {
+    DisplayState s = online();
+    strcpy(s.ups.status, "OB DISCHRG");
+    s.ups.runtime_s = 1112;
+    return s;
+}
+
+static void runFor(const DisplayState& s, uint32_t ms, bool pressed = false) {
+    for (uint32_t t = 0; t < ms; t += TICK) {
+        now += TICK;
+        ctl.update(s, pressed, now);
+    }
+}
+
+static void shortPress(const DisplayState& s) {
+    runFor(s, 200, true);
+    runFor(s, 100, false);
+}
+
+static void longPress(const DisplayState& s) {
+    runFor(s, 2100, true);
+    runFor(s, 100, false);
+}
+
+static FrameBuffer expected(Screen screen, const DisplayState& s, const ScreenContext& c,
+                            DisplayPage page = DisplayPage::MAIN) {
+    FrameBuffer f;
+    ScreenRenderer::render(f, screen, page, s, c);
+    return f;
+}
+
+// ---- button ----
+
+void test_button_short_press_fires_on_release(void) {
+    ButtonLogic b;
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, 0));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, 50));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, 300));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 350));
+    TEST_ASSERT_EQUAL(ButtonEvent::SHORT, b.update(false, 400));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 450));
+}
+
+void test_button_ignores_bounces_shorter_than_debounce(void) {
+    ButtonLogic b;
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, 0));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 10));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, 20));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 25));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 100));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 200));
+}
+
+void test_button_long_press_fires_once_while_held(void) {
+    ButtonLogic b;
+    ButtonEvent seen = ButtonEvent::NONE;
+    uint32_t t = 0;
+    for (; t < 1950; t += 50) TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, t));
+    for (; t <= 2100 && seen == ButtonEvent::NONE; t += 50) seen = b.update(true, t);
+    TEST_ASSERT_EQUAL(ButtonEvent::LONG, seen);
+    for (; t < 4000; t += 50) TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, t));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, t));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, t + 50));
+}
+
+void test_button_survives_millis_wrap(void) {
+    ButtonLogic b;
+    const uint32_t start = 0xFFFFFFFFu - 60;
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, start));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, start + 50));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, start + 200));
+    TEST_ASSERT_EQUAL(ButtonEvent::SHORT, b.update(false, start + 250));
+}
+
+// ---- pages ----
+
+void test_short_press_cycles_pages(void) {
+    const DisplayState s = online();
+    runFor(s, 100);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::SYSTEM, ctl.page());
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, nullptr},
+                                             DisplayPage::SYSTEM));
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+void test_page_returns_to_main_after_30_s(void) {
+    const DisplayState s = online();
+    runFor(s, 100);
+    shortPress(s);
+    runFor(s, 29000);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    runFor(s, 1000);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+void test_status_change_returns_to_main(void) {
+    DisplayState s = online();
+    runFor(s, 100);
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    strcpy(s.ups.status, "OL CHRG");
+    runFor(s, 50);
+    TEST_ASSERT_EQUAL(Screen::CHARGING, ctl.screen());
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+void test_no_pages_on_setup_ap(void) {
+    DisplayState s = online();
+    s.net.ap_mode = true;
+    runFor(s, 100);
+    shortPress(s);
+    TEST_ASSERT_EQUAL(Screen::SETUP_AP, ctl.screen());
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+void test_button_setting_off_ignores_presses(void) {
+    DisplayOptions o = options();
+    o.button = false;
+    ctl.configure(o);
+    const DisplayState s = online();
+    runFor(s, 100);
+    shortPress(s);
+    longPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+    TEST_ASSERT_TRUE(ctl.panelOn());
+}
+
+// ---- night mode and auto-off ----
+
+void test_long_press_toggles_night_mode(void) {
+    const DisplayState s = online();
+    runFor(s, 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    longPress(s);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    longPress(s);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+}
+
+void test_short_press_wakes_without_changing_page(void) {
+    const DisplayState s = online();
+    runFor(s, 100);
+    longPress(s);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    shortPress(s);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+void test_alert_wakes_night_mode_until_it_clears(void) {
+    DisplayState s = online();
+    runFor(s, 100);
+    longPress(s);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    const DisplayState ob = onBattery();
+    DisplayState lb = onBattery();
+    strcpy(lb.ups.status, "OB DISCHRG LB");
+    DisplayState stale = online();
+    stale.ups.stale = true;
+    DisplayState ap = online();
+    ap.net.ap_mode = true;
+    DisplayState ota = online();
+    ota.sys.ota_active = true;
+    const DisplayState* cases[] = {&ob, &lb, &stale, &ap, &ota};
+    for (const DisplayState* a : cases) {
+        runFor(*a, 50);
+        TEST_ASSERT_TRUE(ctl.panelOn());
+        runFor(s, 50);
+        TEST_ASSERT_FALSE(ctl.panelOn());
+    }
+}
+
+void test_auto_off_after_idle_time_and_wake(void) {
+    ctl.configure(options(false, 10));
+    const DisplayState s = online();
+    runFor(s, 10UL * 60 * 1000 - 1000);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    runFor(s, 2000);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    runFor(onBattery(), 50);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    runFor(s, 50);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    shortPress(s);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+    runFor(s, 9UL * 60 * 1000);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+}
+
+void test_auto_off_never_keeps_panel_on(void) {
+    const DisplayState s = online();
+    runFor(s, 2UL * 3600 * 1000);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+}
+
+// ---- frame, dirty flag and pixel shift ----
+
+void test_frame_dirty_only_when_it_changes(void) {
+    DisplayState s = online();
+    runFor(s, 50);
+    TEST_ASSERT_TRUE(ctl.frameDirty());
+    ctl.clearDirty();
+    runFor(s, 500);
+    TEST_ASSERT_FALSE(ctl.frameDirty());
+    s.ups.load_pct = 18;
+    runFor(s, 50);
+    TEST_ASSERT_TRUE(ctl.frameDirty());
+}
+
+void test_frame_dirty_when_panel_turns_on(void) {
+    const DisplayState s = online();
+    runFor(s, 100);
+    longPress(s);
+    ctl.clearDirty();
+    longPress(s);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    TEST_ASSERT_TRUE(ctl.frameDirty());
+}
+
+void test_pixel_shift_cycles_every_60_s(void) {
+    ctl.configure(options(true));
+    const DisplayState s = online();
+    runFor(s, 50);
+    // The separator of row 11 spans columns 0..126
+    TEST_ASSERT_TRUE(ctl.frame().pixel(0, 11));
+    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 11));
+    runFor(s, 60000);  // (1,0)
+    TEST_ASSERT_FALSE(ctl.frame().pixel(0, 11));
+    TEST_ASSERT_TRUE(ctl.frame().pixel(127, 11));
+    runFor(s, 60000);  // (1,1)
+    TEST_ASSERT_FALSE(ctl.frame().pixel(1, 11));
+    TEST_ASSERT_TRUE(ctl.frame().pixel(1, 12));
+    TEST_ASSERT_TRUE(ctl.frame().pixel(127, 12));
+    runFor(s, 60000);  // (0,1)
+    TEST_ASSERT_TRUE(ctl.frame().pixel(0, 12));
+    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 12));
+    runFor(s, 60000);  // (0,0)
+    TEST_ASSERT_TRUE(ctl.frame().pixel(0, 11));
+}
+
+void test_pixel_shift_off_keeps_frame_in_place(void) {
+    const DisplayState s = online();
+    runFor(s, 61000);
+    TEST_ASSERT_TRUE(ctl.frame().pixel(0, 11));
+    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 11));
+}
+
+// ---- countdown, outage timer and history ----
+
+void test_countdown_decreases_locally_and_resets_on_new_runtime(void) {
+    PowerHistory h;  // any history: the band is drawn as the dotted mains trace on battery
+    DisplayState s = onBattery();
+    runFor(s, 50);
+    runFor(s, 5000);
+    TEST_ASSERT_EQUAL(Screen::ON_BATTERY, ctl.screen());
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ON_BATTERY, s, ScreenContext{now, 1107, 5, &h}));
+    s.ups.runtime_s = 1090;
+    runFor(s, 2000);
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ON_BATTERY, s, ScreenContext{now, 1089, 7, &h}));
+}
+
+void test_countdown_stops_at_zero(void) {
+    PowerHistory h;
+    DisplayState s = onBattery();
+    s.ups.runtime_s = 2;
+    runFor(s, 5050);
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ON_BATTERY, s, ScreenContext{now, 0, 5, &h}));
+}
+
+void test_on_battery_timer_restarts_at_each_outage(void) {
+    PowerHistory h;
+    const DisplayState ob = onBattery();
+    runFor(ob, 50);
+    runFor(ob, 3000);
+    runFor(online(), 10000);
+    runFor(ob, 50);
+    runFor(ob, 2000);
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ON_BATTERY, ob, ScreenContext{now, 1110, 2, &h}));
+}
+
+void test_history_samples_every_30_s(void) {
+    DisplayState s = online();
+    PowerHistory h;
+    runFor(s, 50);      // first sample at once
+    h.add(112, 17);
+    s.ups.realpower_w = 150;
+    runFor(s, 29900);   // 29.9 s after the first sample: none yet
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, &h}));
+    runFor(s, 100);     // 30 s
+    h.add(150, 17);
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, &h}));
+}
+
+void test_history_setting_off_draws_plain_line(void) {
+    DisplayOptions o = options();
+    o.history = false;
+    ctl.configure(o);
+    const DisplayState s = online();
+    runFor(s, 50);
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, nullptr}));
+}
+
+void test_history_skips_stale_data(void) {
+    DisplayState s = online();
+    s.ups.stale = true;
+    runFor(s, 31000);
+    s.ups.stale = false;
+    runFor(s, 50);
+    PowerHistory h;
+    h.add(112, 17);
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, &h}));
+}
+
+int main(int, char**) {
+    UNITY_BEGIN();
+    RUN_TEST(test_button_short_press_fires_on_release);
+    RUN_TEST(test_button_ignores_bounces_shorter_than_debounce);
+    RUN_TEST(test_button_long_press_fires_once_while_held);
+    RUN_TEST(test_button_survives_millis_wrap);
+    RUN_TEST(test_short_press_cycles_pages);
+    RUN_TEST(test_page_returns_to_main_after_30_s);
+    RUN_TEST(test_status_change_returns_to_main);
+    RUN_TEST(test_no_pages_on_setup_ap);
+    RUN_TEST(test_button_setting_off_ignores_presses);
+    RUN_TEST(test_long_press_toggles_night_mode);
+    RUN_TEST(test_short_press_wakes_without_changing_page);
+    RUN_TEST(test_alert_wakes_night_mode_until_it_clears);
+    RUN_TEST(test_auto_off_after_idle_time_and_wake);
+    RUN_TEST(test_auto_off_never_keeps_panel_on);
+    RUN_TEST(test_frame_dirty_only_when_it_changes);
+    RUN_TEST(test_frame_dirty_when_panel_turns_on);
+    RUN_TEST(test_pixel_shift_cycles_every_60_s);
+    RUN_TEST(test_pixel_shift_off_keeps_frame_in_place);
+    RUN_TEST(test_countdown_decreases_locally_and_resets_on_new_runtime);
+    RUN_TEST(test_countdown_stops_at_zero);
+    RUN_TEST(test_on_battery_timer_restarts_at_each_outage);
+    RUN_TEST(test_history_samples_every_30_s);
+    RUN_TEST(test_history_setting_off_draws_plain_line);
+    RUN_TEST(test_history_skips_stale_data);
+    return UNITY_END();
+}
