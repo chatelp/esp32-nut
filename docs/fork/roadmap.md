@@ -1,0 +1,45 @@
+---
+type: plan
+title: "Fork roadmap"
+description: "Lists the features planned in the fork, starting with MQTT publishing and Home Assistant discovery."
+tags: [fork, roadmap, mqtt, home-assistant]
+---
+
+# Fork roadmap
+
+This document lists the work planned in the fork. Each item becomes a topic branch and, when it is
+of general use, a pull request to upstream.
+
+## 1. MQTT and Home Assistant discovery
+
+Upstream already analysed MQTT in [Supporto MQTT (stato UPS e log)](../plans/mqtt-support.md)
+(2026-10-20, not scheduled). The fork follows that analysis so that the work can be proposed
+upstream unchanged:
+
+- client: `esp-mqtt`, already in the precompiled Arduino core (no new dependency);
+- configuration in `ConfigManager` (broker URI, port, user, password, base topic, TLS, interval,
+  discovery on/off); password never returned by the API; new Web UI tab behind the login (ADR 0009);
+- topics `esp32-nut/<id>/status`, `esp32-nut/<id>/state` (JSON), `esp32-nut/<id>/availability`
+  (Last Will `online` / `offline`);
+- publication at a fixed interval and immediately on a change of `ups.status`;
+- Home Assistant discovery under `homeassistant/sensor/<id>/.../config`.
+
+Phases, in order:
+
+1. State publication, configuration, Last Will.
+2. Home Assistant discovery (main value for this installation).
+3. Logs over MQTT as a second `ILogOutput` (ADR 0012).
+4. Commands over MQTT: out of scope until the security model is agreed with upstream.
+
+Before starting: open or comment an upstream issue to agree on the design with the maintainer, as
+`AGENTS.md` requires for architectural additions.
+
+## 2. Hardware validation
+
+- Validate the Heemol board (XH-S3E module) with the Ellipse ECO 650 and report the result
+  upstream (tested models list).
+- Record the `usb_diagnostics.json` export of the Ellipse ECO 650 for future regression tests.
+
+## Backlog
+
+- Build target using the full 16 MB flash and the PSRAM of the N16R8 module, if a feature needs it.

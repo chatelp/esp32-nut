@@ -17,4 +17,5 @@ Questa directory raccoglie la documentazione del progetto **esp32-nut**, organiz
 - [Concepts](concepts/index.md) - Documentazione concettuale, architettura generale e compliance.
 - [Plans](plans/index.md) - Piani di migrazione, refactoring o sviluppo.
 - [Release Notes](releases/index.md) - Template e regole per scrivere le release notes.
+- [Fork](fork/index.md) - Documentation specific to the chatelp/esp32-nut fork (hardware, setup, roadmap).
 - [Tracking](tracking/index.md) - Note di lavoro locali su issue, PR, release e US (non versionate).
