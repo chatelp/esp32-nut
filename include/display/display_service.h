@@ -77,7 +77,7 @@ private:
     uint32_t _last_sample_ms = 0;
     uint32_t _last_tick_ms = 0;
     bool _sampled = false;
-    bool _panel_lit = true;
+    bool _panel_lit = false;
     bool _needs_frame = false;
     bool _ups_ok = false;
     uint32_t _ups_lost_ms = 0;

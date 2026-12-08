@@ -83,7 +83,8 @@ void DisplayService::startPanel() {
     }
     _panel.setContrast(displayContrast(_settings.brightness));
     _panel.setRotated180(_settings.rotate_180);
-    _panel_lit = true;
+    // begin() leaves the panel off: tick() turns it on after the first frame
+    _panel_lit = false;
     if (_settings.button && _board && _board->display.button >= 0) {
         pinMode(_board->display.button, INPUT_PULLUP);
     }
@@ -217,14 +218,15 @@ void DisplayService::tick(uint32_t now_ms) {
     _last_tick_ms = now_ms;
     _controller.update(_state, buttonPressed(), now_ms);
     const bool lit = _controller.panelOn();
-    if (lit != _panel_lit) {
-        _panel.setOn(lit);
-        _panel_lit = lit;
-    }
+    // Frame first, then the panel on: never show the RAM left from before
     if (lit && (_controller.frameDirty() || _needs_frame)) {
         if (_panel.writeFrame(_controller.frame().data())) {
             _controller.clearDirty();
             _needs_frame = false;
         }
+    }
+    if (lit != _panel_lit && !_needs_frame) {
+        _panel.setOn(lit);
+        _panel_lit = lit;
     }
 }
