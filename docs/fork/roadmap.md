@@ -46,6 +46,12 @@ Before starting: open or comment an upstream issue to agree on the design with t
 - Report the result upstream (tested models list): pending.
 - Record the `usb_diagnostics.json` export of the Ellipse ECO 650 for future regression tests.
 
+## 3. OLED status display
+
+Optional SSD1306 128×64 display (SDA GPIO 8, SCL GPIO 9) with the BOOT button for pages, off by
+default. Design approved on 2026-12-08: [OLED status display](oled-display.md). Implementation
+pending; the driver library choice is to be agreed with the maintainer first.
+
 ## Backlog
 
 - Build target using the full 16 MB flash and the PSRAM of the N16R8 module, if a feature needs it.

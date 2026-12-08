@@ -17,3 +17,4 @@ upstream merges stay conflict-free.
 * [Setup guide](setup.md) - Soldering, flashing, first boot, wiring and NUT client configuration.
 * [Development environment](development.md) - Building, testing and flashing from source on macOS.
 * [Roadmap](roadmap.md) - Planned fork features, starting with MQTT and Home Assistant discovery.
+* [OLED status display](oled-display.md) - Screens, data, refresh, burn-in rules, button and pixel layouts of the optional 128x64 SSD1306 display.

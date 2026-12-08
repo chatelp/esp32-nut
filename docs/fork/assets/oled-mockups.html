@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écran OLED ESP32-NUT</title>
+<meta name="claude:search" content="Pixel-accurate mockups of a 128x64 monochrome SSD1306 OLED screen for an ESP32 bridge that reports a UPS to Network UPS Tools. Each screen state (boot, on mains, charging, on battery countdown, low battery, UPS disconnected, Wi-Fi lost, access point setup, OTA update) is rendered with visible pixels, with controls for panel colour, brightness, pixel shift and rotation, plus animated geek extras.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review for one person who builds the thing
+   IDEA the SSD1306 module itself: blue PCB, black glass, lit pixels, four header pins
+   PICTURE a wall of real modules, each showing one screen state at true 128x64 pixels
+   COLOUR white ground, ink, PCB blue #1d4fa3, pixel colour from the chosen panel
+   TYPE Hanken Grotesk for everything
+   LAYOUT title + controls strip, then a 2-3 column grid of modules; one column on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#141518,#e9eaec);--mute:light-dark(#5b5f66,#a1a5ac);--line:light-dark(#e2e3e6,#2a2c30);--pcb:#1d4fa3;--pcbd:#163c7c;--chip:light-dark(#f2f3f5,#1b1c1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lede{color:var(--mute);font-size:17px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-top:18px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--chip)}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;padding:8px 12px;min-height:40px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--pcb);color:#fff}
+.seg button:focus-visible,input:focus-visible{outline:2px solid var(--pcb);outline-offset:2px}
+input[type=range]{accent-color:var(--pcb);width:140px}
+input[type=checkbox]{accent-color:var(--pcb);width:20px;height:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:28px 24px;margin-top:26px}
+.card h3{font-size:18px;margin:12px 0 2px;line-height:1.25}
+.card h3 code{font-size:14px;font-weight:500;color:var(--pcb);margin-left:6px}
+:root[data-theme=dark] .card h3 code{color:#7ea6ec}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .card h3 code{color:#7ea6ec}}
+.card p{font-size:15px;color:var(--mute);margin:0}
+.mod{background:linear-gradient(160deg,var(--pcb),var(--pcbd));border-radius:6px;padding:16px 14px 14px;position:relative;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.pins{display:flex;justify-content:center;gap:16px;margin:-6px 0 8px;font:500 10px/1 "Hanken Grotesk",sans-serif;color:#cfe0ff}
+.pins span{display:flex;flex-direction:column;align-items:center;gap:3px}
+.pins span::before{content:"";width:8px;height:8px;border-radius:50%;background:#d6b25a;box-shadow:inset 0 0 0 2px #8a6b22}
+.hole{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px #c9a64e}
+.h1{left:6px;top:6px}.h2{right:6px;top:6px}.h3{left:6px;bottom:6px}.h4{right:6px;bottom:6px}
+.glass{background:#050607;border-radius:3px;padding:6px;box-shadow:inset 0 0 0 1px #000,0 1px 0 rgba(255,255,255,.15)}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;transition:transform .3s}
+.real canvas{width:21.74mm;margin:0 auto}
+.real .glass{width:max-content;margin:0 auto}
+.rot canvas{transform:rotate(180deg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 32px;margin-top:14px}
+.rules div{border-top:3px solid var(--pcb);padding-top:10px}
+.rules h3{font-size:17px;margin:0 0 6px}
+.rules ul{margin:0;padding-left:18px;font-size:15px}
+.rules li{margin-bottom:4px}
+.geek{background:var(--chip);border-block:1px solid var(--line)}
+.webui{border:1px solid var(--line);border-radius:10px;padding:16px;max-width:560px;background:var(--bg);font-size:15px}
+.webui h3{margin:0 0 10px;font-size:17px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.row span:last-child{color:var(--mute);white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.pick{display:inline-block;font-size:13px;font-weight:700;background:var(--pcb);color:#fff;border-radius:4px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>Écran OLED du pont ESP32-NUT</h1>
+<p class="lede">SSD1306 0,96″, 128×64 pixels, I²C (SDA GPIO 8, SCL GPIO 9). Chaque module ci-dessous affiche un état au pixel près, avec les polices réelles (5×7 et 7 segments). Valeurs d'exemple tirées de l'Eaton Ellipse ECO 650.</p>
+<div class="ctl" role="group" aria-label="Simulation">
+<label>Dalle <span class="seg" id="col"><button data-c="w" aria-pressed="false">Blanche</button><button data-c="b" aria-pressed="true">Bleue</button><button data-c="y" aria-pressed="false">Jaune/bleue</button></span></label>
+<label for="lum">Luminosité <input type="range" id="lum" min="10" max="100" value="55"></label>
+<label><input type="checkbox" id="shift" checked> Décalage anti-marquage</label>
+<label><input type="checkbox" id="rot"> Rotation 180°</label>
+<label><input type="checkbox" id="real"> Taille réelle</label>
+</div>
+<div class="grid" id="screens"></div>
+</div></section>
+
+<section class="band geek"><div class="wrap">
+<h2>Le petit truc geek</h2>
+<p>La bande sous la barre de charge, pilotée par de vraies valeurs NUT. L'Ellipse ECO ne remonte ni tension ni fréquence d'entrée (seulement <code>output.voltage</code> fixe à 230,0) : les valeurs qui bougent vraiment sont <code>ups.load</code> et <code>ups.realpower</code>. Deux façons de s'en servir.</p>
+<div class="grid" id="geek"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Règles d'affichage</h2>
+<div class="rules">
+<div><h3>Priorité des écrans</h3><ul>
+<li>OTA › démarrage › mode AP › LB › OB › UPS perdu › OL CHRG › OL.</li>
+<li>« Wi-Fi perdu » ne change pas d'écran : il remplace la ligne IP du bas et barre l'icône Wi-Fi.</li>
+<li>Changement d'écran instantané dès que <code>ups.status</code> change, sans transition.</li></ul></div>
+<div><h3>Rafraîchissement</h3><ul>
+<li>Valeurs relues chaque seconde ; l'écran n'est renvoyé à l'I²C que si l'image a changé.</li>
+<li>Sur batterie, le compte à rebours descend chaque seconde et se recale sur chaque <code>battery.runtime</code> reçu.</li>
+<li>Clignotements à 1 Hz (bandeau LB uniquement).</li></ul></div>
+<div><h3>Anti-marquage</h3><ul>
+<li>Toujours allumé, luminosité basse par défaut.</li>
+<li>Décalage de tout l'écran d'1 pixel toutes les 60 s, cycle de 4 positions (la mise en page garde 1 px libre à droite et en bas).</li>
+<li>Aucune grande zone allumée en permanence : les bandeaux inversés n'existent qu'en alerte.</li>
+<li>Réglages dans le Web UI (ci-dessous).</li></ul></div>
+<div><h3>Bouton BOOT (GPIO 0)</h3><ul>
+<li>Appui court : page suivante, Principal › Réseau › Système › Principal.</li>
+<li>Retour automatique à l'écran principal après 30 s ; tout changement de <code>ups.status</code> y ramène aussitôt.</li>
+<li>Appui long (2 s) : écran éteint ou rallumé (mode nuit). Une alerte le rallume quand même.</li>
+<li>RST n'est pas utilisable : il redémarre la puce.</li></ul></div>
+<div><h3>Polices et grille</h3><ul>
+<li>Texte : 5×7 dans une cellule 6×8, soit 21 colonnes.</li>
+<li>Chiffres : 7 segments tracés en rectangles, 10×18 (trait 2) et 16×28 (trait 3).</li>
+<li>Titres démarrage et OTA : 5×7 agrandie ×2.</li>
+<li>Aucune police externe : tout est dessiné avec des pixels et des rectangles.</li></ul></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Réglages dans le Web UI</h2>
+<p>Nouvelle carte « Display » dans les réglages, derrière la connexion. Écran désactivé par défaut.</p>
+<div class="webui">
+<h3>Display (SSD1306 128×64)</h3>
+<div class="row"><span>Enabled</span><span>off (default)</span></div>
+<div class="row"><span>I²C pins SDA / SCL · address</span><span>8 / 9 · 0x3C</span></div>
+<div class="row"><span>Brightness</span><span>1–5 (default 2)</span></div>
+<div class="row"><span>Rotation</span><span>0° / 180°</span></div>
+<div class="row"><span>Pixel shift</span><span>on (default)</span></div>
+<div class="row"><span>Auto-off after</span><span>never (default), 10 min, 1 h · wakes on alert</span></div>
+<div class="row"><span>Geek extras</span><span>per option, see above</span></div>
+</div>
+<p class="note">Les valeurs affichées sont des exemples. Le SSID et le mot de passe du mode AP sont ceux par défaut du firmware.</p>
+</div></section>
+
+<script>
+{
+const W=128,H=64;
+const FH={' ':'00000000000000','!':'04040404040004','%':'18190204081303','(':'02040808080402',')':'08040202020408','+':'0004041F040400',',':'0000000C0C0408','-':'0000001F000000','.':'00000000000C0C','/':'00010204081000','0':'0E11131519110E','1':'040C040404040E','2':'0E11010204081F','3':'1F02040201110E','4':'02060A121F0202','5':'1F101E0101110E','6':'0608101E11110E','7':'1F010204080808','8':'0E11110E11110E','9':'0E11110F01020C',':':'000C0C000C0C00','<':'02040810080402','=':'00001F001F0000','>':'08040201020408','?':'0E110102040004','#':'0A0A1F0A1F0A0A',A:'0E1111111F1111',B:'1E11111E11111E',C:'0E11101010110E',D:'1C12111111121C',E:'1F10101E10101F',F:'1F10101E101010',G:'0E11101711110F',H:'1111111F111111',I:'0E04040404040E',J:'0702020202120C',K:'11121418141211',L:'1010101010101F',M:'111B1515111111',N:'11111915131111',O:'0E11111111110E',P:'1E11111E101010',Q:'0E11111115120D',R:'1E11111E141211',S:'0F10100E01011E',T:'1F040404040404',U:'1111111111110E',V:'11111111110A04',W:'1111111515150A',X:'11110A040A1111',Y:'1111110A040404',Z:'1F01020408101F',_:'0000000000001F',a:'00000E010F110F',b:'1010161911111E',c:'00000E1010110E',d:'01010D1311110F',e:'00000E111F100E',f:'0609081C080808',g:'000F11110F010E',h:'10101619111111',i:'04000C0404040E',j:'0200060202120C',k:'10101214181412',l:'0C04040404040E',m:'00001A15151111',n:'00001619111111',o:'00000E1111110E',p:'00001E111E1010',q:'00000D130F0101',r:'00001619101010',s:'00000E100E011E',t:'08081C08080906',u:'0000111111130D',v:'00001111110A04',w:'0000111115150A',x:'0000110A040A11',y:'000011110F010E',z:'00001F0204081F'};
+const F={};for(const k in FH){const s=FH[k].replace(/\s/g,'');F[k]=[];for(let i=0;i<7;i++)F[k].push(parseInt(s.substr(i*2,2),16)||0)}
+const SEG=[0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F];
+class FB{
+constructor(){this.p=new Uint8Array(W*H)}
+px(x,y,c=1){if(x<0||x>=W||y<0||y>=H)return;const i=y*W+x;this.p[i]=c==='x'?1-this.p[i]:c}
+rect(x,y,w,h,c=1){for(let j=0;j<h;j++)for(let i=0;i<w;i++)this.px(x+i,y+j,c)}
+hl(x,y,w,c=1){this.rect(x,y,w,1,c)}
+frame(x,y,w,h,c=1){this.hl(x,y,w,c);this.hl(x,y+h-1,w,c);this.rect(x,y,1,h,c);this.rect(x+w-1,y,1,h,c)}
+text(x,y,s,c=1,k=1){for(const ch of s){const g=F[ch]||F['?'];for(let r=0;r<7;r++)for(let b=0;b<5;b++)if(g[r]>>(4-b)&1)this.rect(x+b*k,y+r*k,k,k,c);x+=6*k}}
+tw(s,k=1){return s.length*6*k-k}
+textR(xr,y,s,c=1,k=1){this.text(xr-this.tw(s,k)+1,y,s,c,k)}
+textC(y,s,c=1,k=1){this.text(Math.floor((127-this.tw(s,k))/2),y,s,c,k)}
+bmp(x,y,rows,c=1){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='#')this.px(x+i,y+j,c)})}
+digit(x,y,w,h,t,d,c=1){const m=SEG[d];if(m===undefined)return;const mid=Math.floor((h-t)/2);
+if(m&1)this.rect(x+t,y,w-2*t,t,c);if(m&2)this.rect(x+w-t,y+t,t,mid-t,c);if(m&4)this.rect(x+w-t,y+mid+t,t,h-2*t-mid,c);
+if(m&8)this.rect(x+t,y+h-t,w-2*t,t,c);if(m&16)this.rect(x,y+mid+t,t,h-2*t-mid,c);if(m&32)this.rect(x,y+t,t,mid-t,c);if(m&64)this.rect(x+t,y+mid,w-2*t,t,c)}
+big(x,y,s,w,h,t,c=1){for(const ch of s){if(ch===':'){this.rect(x+2,y+Math.floor(h*.28),t,t,c);this.rect(x+2,y+Math.floor(h*.66),t,t,c);x+=t+5}else{if(ch!==' ')this.digit(x,y,w,h,t,+ch,c);x+=w+4}}}
+bigW(s,w,t){let n=0;for(const ch of s)n+=ch===':'?t+5:w+4;return n-4}
+}
+const mmss=s=>{s=Math.max(0,Math.round(s));if(s>=3600)return Math.floor(s/3600)+'h'+String(Math.floor(s%3600/60)).padStart(2,'0');return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const BELL=['...#...','..###..','.#####.','.#####.','.#####.','#######','.......','...#...'];
+const MON=['#######','#.....#','#.....#','#.....#','#######','...#...','.#####.'];
+const BOLT=['...##','..##.','.##..','#####','..##.','.##..','##...'];
+const WARN=['....#....','...#.#...','...#.#...','..#.#.#..','..#.#.#..','.#.....#.','.#..#..#.','#########'];
+function hdr(fb,st,o={}){const c=o.inv?0:1;
+if(o.inv)fb.rect(0,0,127,10,1);fb.text(1,2,st,c);
+const wl=o.wifi??3;
+if(wl==='x'){for(let i=0;i<4;i++)fb.px(117+i*3,8,c);fb.bmp(118,1,['#...#','.#.#.','..#..','.#.#.','#...#'],c)}
+else for(let i=0;i<4;i++){const hh=2+i*2;if(i<wl+1)fb.rect(116+i*3,9-hh,2,hh,c);else fb.px(116+i*3,8,c)}
+if(o.cl!==undefined){fb.bmp(101,2,MON,c);fb.text(109,2,String(o.cl),c)}
+if(o.beep!==undefined){fb.bmp(91,1,BELL,c);if(!o.beep){for(let i=0;i<8;i++){fb.px(90+i,8-i,c);fb.px(91+i,8-i,1-c)}}}
+if(!o.inv)fb.hl(0,11,127)}
+function batt(fb,x,y,pct,chg,f){fb.frame(x,y,24,14);fb.rect(x+24,y+4,2,6);let fill=Math.round(20*pct/100);
+if(chg&&f!==undefined){const steps=20-fill;fill+=steps?(Math.floor(f/8)%(steps+1)):0}
+fb.rect(x+2,y+2,fill,10);if(chg)fb.bmp(x+9,y+3,BOLT,'x')}
+const HIST=(()=>{let s=7,a=[];for(let i=0;i<400;i++){s=s*16807%2147483647;const r=s/2147483647;const spike=i%90>70&&i%90<78?40:0;a.push(Math.round(104+r*12+spike))}return a})();
+function trace(fb,y,on,f,o={}){
+if(!on){for(let x=0;x<127;x+=3)fb.px(x,y);return}
+if(S.traceMode==='hist'){const off=Math.floor(f/4)%273,win=HIST.slice(off,off+127),lo=Math.min(...win),hi=Math.max(...win);let py=null;
+win.forEach((v,x)=>{const yy=hi===lo?y:y+2-Math.round(4*(v-lo)/(hi-lo));if(py!==null)for(let k=Math.min(py,yy);k<=Math.max(py,yy);k++)fb.px(x,k);else fb.px(x,yy);py=yy});return}
+const ld=o.ld??17,w=o.w??112,amp=Math.max(1,Math.min(2,Math.round(2*Math.sqrt(ld/25))));const ph=f*w/40;
+for(let x=0;x<127;x++)fb.px(x,y+Math.round(amp*Math.sin((x+ph)/16*2*Math.PI)))}
+const S={geekTrace:true,traceMode:'wave'};
+function ol(fb,f,o){hdr(fb,o.st,{wifi:o.wifi??3,cl:o.cl??2,beep:true});batt(fb,0,15,o.pct,o.chg,f);
+const p=String(o.pct).padStart(3,' ');fb.big(30,13,p,10,18,2);fb.text(71,24,'%');
+fb.text(82,13,'RT');fb.textR(126,13,mmss(o.rt));fb.textR(126,22,o.w+' W');fb.textR(126,31,o.v+' V');
+fb.text(0,40,'LD');fb.frame(14,39,88,9);fb.rect(16,41,Math.round(84*o.ld/100),5);fb.textR(126,40,o.ld+'%');
+if(S.geekTrace)trace(fb,51,true,f,o);else fb.hl(0,51,127);
+if(o.wifi==='x')fb.text(0,55,'Wi-Fi lost, retry '+o.retry);else{fb.text(0,55,'192.168.1.39');fb.textR(126,55,'-58dBm')}}
+function ob(fb,f,o){const sec=Math.floor(f/8);hdr(fb,o.st,{inv:true,cl:2,beep:true,warn:o.lb});
+const rt=o.rt-sec,s=mmss(rt);fb.text(1,16,'RT');if(o.lb)fb.bmp(2,30,WARN);fb.big(Math.floor((127-fb.bigW(s,16,3))/2)+4,15,s,16,28,3);
+fb.text(0,45,o.pct+'%');fb.textC(45,o.w+' W');fb.textR(126,45,'LD '+o.ld+'%');
+if(o.lb){if(sec%2===0){fb.rect(0,55,127,8);fb.textC(56,'SHUTDOWN IMMINENT',0)}else fb.textC(56,'SHUTDOWN IMMINENT')}
+else{if(S.geekTrace)trace(fb,53,false,f);else fb.hl(0,53,127);fb.text(0,55,'OB since');fb.textR(126,55,mmss(o.since+sec))}}
+const SCR=[
+{t:'Démarrage',c:'boot',d:'Pendant les premières secondes : version, puis les trois étapes (hôte USB, Wi-Fi, serveur NUT) passent à ok.',r:(fb,f)=>{fb.textC(4,'ESP32 NUT',1,2);fb.textC(22,'v1.22.0 chatelp');const st=Math.floor(f/8)%5;
+['USB host','Wi-Fi','NUT server'].forEach((n,i)=>{const y=35+i*9;fb.text(8,y,n);fb.textR(118,y,st>i?'ok':st===i?'.'.repeat(f%8>>1):'')})}},
+{t:'Sur secteur',c:'OL',d:'Écran permanent. Charge batterie en grand, autonomie (mm:ss), puissance, tension de sortie, barre de charge, historique de ups.realpower sur 1 h. En bas : IP et signal Wi-Fi.',r:(fb,f)=>ol(fb,f,{st:'OL',pct:100,rt:1250,w:112,v:230,ld:17})},
+{t:'En charge',c:'OL CHRG',d:'Même disposition ; la batterie se remplit jusqu\'au bout, éclair en vidéo inverse.',r:(fb,f)=>ol(fb,f,{st:'OL CHRG',pct:64,chg:true,rt:790,w:118,v:229,ld:18})},
+{t:'Sur batterie',c:'OB DISCHRG',d:'Bandeau inversé. Autonomie restante en très grand, qui décompte chaque seconde. Dessous : charge, puissance, charge de sortie et durée de la coupure.',r:(fb,f)=>ob(fb,f,{st:'OB DISCHRG',pct:87,rt:1112,w:124,ld:19,since:134})},
+{t:'Batterie faible',c:'OB DISCHRG LB',d:'Comme sur batterie, avec le triangle d\'alerte ; la ligne du bas clignote à 1 Hz.',r:(fb,f)=>ob(fb,f,{st:'OB DISCHRG LB',lb:true,pct:9,rt:161,w:131,ld:21})},
+{t:'UPS déconnecté',c:'DATA-STALE',d:'Plus de données USB. Prise débranchée, depuis quand, tentatives. Le réseau reste affiché en bas.',r:(fb,f)=>{hdr(fb,'DATA-STALE',{cl:2});const g=Math.floor(f/8)%2;
+fb.rect(1,30,11,2);fb.rect(12,24,10,14);fb.rect(22,27,5,2);fb.rect(22,33,5,2);fb.frame(36+g,23,10,16);fb.rect(36+g,27,3,2);fb.rect(36+g,33,3,2);
+fb.bmp(28,28,['#.#','.#.','#.#'],1);
+fb.text(52,15,'UPS USB');fb.text(52,25,'link lost');fb.text(52,35,'since 00:42');fb.text(52,45,'retry #3');fb.hl(0,53,127);fb.text(0,55,'192.168.1.39');fb.textR(126,55,'-58dBm')}},
+{t:'Wi-Fi perdu',c:'OL + Wi-Fi ✕',d:'L\'UPS va bien mais le réseau est tombé : icône barrée, 0 client NUT, la ligne IP devient l\'état de reconnexion.',r:(fb,f)=>ol(fb,f,{st:'OL',pct:100,rt:1250,w:112,v:230,ld:17,wifi:'x',cl:0,retry:4})},
+{t:'Mode configuration',c:'SETUP AP',d:'Point d\'accès ouvert : tout ce qu\'il faut pour s\'y connecter depuis le téléphone, sans chercher dans la doc.',r:(fb,f)=>{hdr(fb,'SETUP AP',{inv:true,wifi:3});
+fb.text(0,14,'SSID NUT_ESP32_Config');fb.text(0,24,'PASS 12345678');fb.text(0,34,'WEB  192.168.4.1');fb.hl(0,45,127);fb.text(0,48,'Wi-Fi not configured');fb.text(0,56,'joined: 1')}},
+{t:'Page Réseau',c:'bouton BOOT, 2/3',d:'Sur appui court. Le bandeau reste celui de l\'état UPS ; le corps détaille la connexion et le serveur NUT.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});
+['SSID Maison','IP   192.168.1.39','GW   192.168.1.1','RSSI -58dBm  ch 6','MAC 34:85:18:9C:4E:21'].forEach((l,i)=>fb.text(0,14+i*8,l));fb.text(0,55,'NUT 2 clients');fb.textR(126,55,'2/3')}},
+{t:'Page Système',c:'bouton BOOT, 3/3',d:'Second appui. Firmware, uptime, température de la puce, mémoire libre, modèle d\'onduleur et lien USB, bip.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});
+['FW   v1.22.0','UP   12d 04:17:'+String(f>>3&63).padStart(2,'0'),'CPU  47C  heap 182k','UPS  Ellipse ECO 650','USB  0463:ffff Eaton'].forEach((l,i)=>fb.text(0,14+i*8,l));fb.text(0,55,'beeper enabled');fb.textR(126,55,'3/3')}},
+{t:'Mise à jour',c:'OTA',d:'Version actuelle et nouvelle, progression, et la consigne qui compte.',r:(fb,f)=>{hdr(fb,'OTA UPDATE',{});fb.textC(16,'v1.22.0 > v1.23.0');const p=(Math.floor(f/2)%101);
+fb.frame(4,28,119,11);fb.rect(6,30,Math.round(115*p/100),7);fb.textC(43,p+'%');fb.textC(55,'do not unplug')}}];
+const MASK={sleep:['....#......#....','....#......#....','....#......#....','..############..','.#............#.','#..............#','#..............#','#..###....###..#','#..............#','#......##......#','#..............#','.#............#.','..############..','.......##.......','.......##.......','.....####.......'],
+scared:['....#......#....','....#......#....','....#......#....','..############..','.#............#.','#..###....###..#','#..#.#....#.#..#','#..###....###..#','#..............#','#......##......#','#.....#..#.....#','.#.....##.....#.','..############..','.......##.......','.......##.......','.......####.....'],
+dead:['....#......#....','....#......#....','....#......#....','..############..','.#............#.','#..#.#....#.#..#','#...#......#...#','#..#.#....#.#..#','#..............#','#....######....#','#..............#','.#............#.','..############..','.......##.......','.......##.......','.....####.......']};
+function scale(fb,x,y,rows,k){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='#')fb.rect(x+i*k,y+j*k,k,k)})}
+let life=null;
+function lifeStep(){const w=64,h=32;if(!life){life=new Uint8Array(w*h);let s=1250;for(let i=0;i<w*h;i++){s=s*16807%2147483647;life[i]=s%5===0?1:0}}
+const n=new Uint8Array(w*h);let alive=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let c=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(i||j)c+=life[((y+j+h)%h)*w+(x+i+w)%w];const v=life[y*w+x];n[y*w+x]=(c===3||(v&&c===2))?1:0;alive+=n[y*w+x]}
+life=n;if(alive<40)life=null}
+const GEEK=[
+{t:'Onde pilotée par la charge',pick:'non retenue',d:'Sinusoïde qui défile sur secteur : sa hauteur suit ups.load, sa vitesse suit ups.realpower. Le Mac mini en plein calcul fait monter et accélérer la vague. À plat en pointillés sur batterie.',r:(fb,f)=>{S.traceMode='wave';const w=f%64<32?112:186,ld=f%64<32?17:29;ol(fb,f,{st:'OL',pct:100,rt:1250,w,v:230,ld})}},
+{t:'Historique de puissance',pick:'retenue',d:'La même bande devient un vrai oscilloscope : ups.realpower, un point toutes les 30 s, soit environ 1 h sur 127 pixels, échelle automatique. On voit les réveils du Mac et les disques qui démarrent.',r:(fb,f)=>{S.traceMode='hist';ol(fb,f,{st:'OL',pct:100,rt:1250,w:112,v:230,ld:17})}}];
+const COL={w:['#eef6ff','#eef6ff'],b:['#5fc8ff','#5fc8ff'],y:['#ffd23a','#5fc8ff']};
+let col='b',lum=.55,shift=true,frame=0;
+const cards=[];
+function mk(root,list){root.innerHTML=list.map((s,i)=>`<article class="card"><div class="mod"><i class="hole h1"></i><i class="hole h2"></i><i class="hole h3"></i><i class="hole h4"></i><div class="pins"><span>GND</span><span>VCC</span><span>SCL</span><span>SDA</span></div><div class="glass"><canvas width="1" height="1" aria-label="Écran ${s.t}"></canvas></div></div><h3>${s.t}${s.c?`<code>${s.c}</code>`:''}${s.pick?`<span class="pick">${s.pick}</span>`:''}</h3><p>${s.d}</p></article>`).join('');
+root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:list[i]}))}
+mk(document.getElementById('screens'),SCR);mk(document.getElementById('geek'),GEEK);
+function paint(c){const fb=new FB();S.traceMode='hist';c.s.r(fb,frame);const cv=c.cv;const dpr=window.devicePixelRatio||1;const real=document.body.classList.contains('real');
+const cw=(real?82:cv.parentElement.clientWidth-12)*dpr;const k=Math.max(2,Math.floor(cw/W*100)/100);const pw=Math.round(W*k),ph=Math.round(H*k);
+if(cv.width!==pw){cv.width=pw;cv.height=ph}const x=cv.getContext('2d');x.fillStyle='#050607';x.fillRect(0,0,pw,ph);
+const sh=shift?[[0,0],[1,0],[1,1],[0,1]][Math.floor(frame/24)%4]:[0,0];const g=k>3?k*.14:0;
+for(let y=0;y<H;y++){const cc=COL[col][y<16?0:1];for(let xx=0;xx<W;xx++){const on=fb.p[y*W+xx];const px=xx+sh[0],py=y+sh[1];if(px>=W||py>=H)continue;
+if(on){x.globalAlpha=lum;x.fillStyle=cc}else{x.globalAlpha=1;x.fillStyle='#0c0f12'}if(!on&&k<4)continue;x.fillRect(px*k+g/2,py*k+g/2,k-g,k-g)}}x.globalAlpha=1;
+cv.style.filter=`drop-shadow(0 0 ${(2*lum).toFixed(1)}px ${COL[col][1]}66)`}
+const all=()=>cards.forEach(paint);
+document.getElementById('col').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;col=b.dataset.c;document.querySelectorAll('#col button').forEach(o=>o.setAttribute('aria-pressed',o===b));all()});
+document.getElementById('lum').addEventListener('input',e=>{lum=e.target.value/100;all()});
+document.getElementById('shift').addEventListener('change',e=>{shift=e.target.checked;all()});
+document.getElementById('rot').addEventListener('change',e=>{document.body.classList.toggle('rot',e.target.checked)});
+document.getElementById('real').addEventListener('change',e=>{document.body.classList.toggle('real',e.target.checked);cards.forEach(c=>c.cv.width=1);all()});
+const ro=new ResizeObserver(()=>{cards.forEach(c=>c.cv.width=1);all()});ro.observe(document.body);
+all();
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{frame++;all()},125);
+}
+</script>
+</body>
+</html>
