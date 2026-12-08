@@ -30,9 +30,19 @@ The Heemol board is a clone of the VCC-GND Studio **YD-ESP32-S3** (DevKitC-1 for
   (USB-to-serial through a WCH **CH343P**);
 - WS2812 RGB LED on GPIO48, RST and BOOT buttons, `IN-OUT` and `RGB` solder jumpers on the top
   side, `USB-OTG` jumper on the underside;
-- module marked **sparkleIoT XH-S3E N16R8** (16 MB flash, 8 MB PSRAM), not an Espressif
-  ESP32-S3-WROOM-1. The chip is an ESP32-S3; the module brand is the only deviation from the
-  original YD board.
+- module with an ESP32-S3, 16 MB flash and 8 MB PSRAM (N16R8), not an Espressif
+  ESP32-S3-WROOM-1.
+
+The unit received on 2026-12-08 differs from the product photos in two markings, with the same
+layout and the same silkscreen labels:
+
+- the PCB underside reads **678AB V0.0.1** instead of the YD-ESP32-S3 marking;
+- the module shield reads **ESP32-S3-N16R8 "Wifi+BT MODEL"** (no brand); it has both a PCB
+  antenna and an IPEX (u.FL) connector.
+
+Port identification on this unit: with the module on the right and the components facing up,
+the **upper** USB-C is `USB` (native) and the **lower** one, next to the USB-to-serial chip, is
+`COM`. The underside silkscreen prints `USB` and `COM` next to each port.
 
 The `esp32-s3-standard` build targets an 8 MB DIO flash layout. It runs on the 16 MB module and
 uses the first 8 MB; PSRAM is not used by that build.
@@ -48,6 +58,14 @@ the upstream README requires for generic dual USB-C boards.
 - `RGB` (top side): bridge it to enable the status LED.
 - `IN-OUT` (top side): connects USB 5 V to the `5Vin` header pin. Not needed.
 
+On the unit received on 2026-12-08, all three jumpers are open. The `USB-OTG` pads are on the
+underside, between the two `USB` and `COM` labels.
+
+Once `USB-OTG` is bridged, the VBUS of the native port is tied to the board's 5 V rail. Do not
+connect both ports to two different 5 V sources at the same time (for example the computer on
+`USB` and the charger on `COM`). Flash through the `COM` port, with the native port connected
+to the UPS or left free.
+
 Sources: [YD-ESP32-S3 repository](https://github.com/vcc-gnd/YD-ESP32-S3) (board photos, both
 sides), [YD-ESP32-S3 schematic V1.4](https://mischianti.org/wp-content/uploads/2023/08/YD-ESP32-S3-SCH-V1.4.pdf),
 upstream README "Hardware Requirements & Wiring".
@@ -56,7 +74,9 @@ upstream README "Hardware Requirements & Wiring".
 
 The case is two screwed parts and is delivered unassembled: solder the jumpers before closing it.
 Both USB-C ports exit through separate slots on the same side. The module has an IPEX connector
-and the kit ships an external antenna: connect it.
+and the kit ships an external antenna: connect it. The module also has a PCB antenna; which of
+the two is active depends on a 0 Ω resistor on the module. Compare the Wi-Fi signal shown in
+the web UI with and without the external antenna to know which one is in use.
 
 ## Power
 
