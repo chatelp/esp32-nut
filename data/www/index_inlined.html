@@ -2387,6 +2387,8 @@ body.auth-page {
     background: rgba(0, 0, 0, 0.2);
     transition: opacity 0.3s;
 }
+/* display:grid overrides the [hidden] of the browser (BOOT button row of the status display) */
+.board-row[hidden] { display: none; }
 .board-label {
     display: flex;
     flex-direction: column;
@@ -4784,6 +4786,170 @@ body.auth-page {
                                 </svg>
                                 <span id="led-error-text"></span>
                             </div>
+                        </section>
+
+                        <!-- Optional SSD1306 status display (docs/fork/oled-display.md): shown only when
+                             GET /api/display answers 200 with available:true. Applied immediately, no restart -->
+                        <section class="board-section" id="display-section" aria-labelledby="display-title" hidden>
+                            <div class="cred-section" id="display-title">Status display</div>
+
+                            <p class="board-hint">A 128×64 SSD1306 OLED panel on I²C shows the UPS state, the charge,
+                                the load and the network address. Applied immediately, no restart.</p>
+
+                            <form class="rlog-form" id="display-form" novalidate>
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Display</span>
+                                        <span class="board-hint">Off by default. A panel that does not answer only
+                                            stays dark: the NUT server and the Web UI keep working.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-enabled" aria-label="Status display on">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-enabled-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="rlog-fields">
+                                    <div class="form-group">
+                                        <label for="display-sda">SDA GPIO</label>
+                                        <div class="set-field" id="f-display-sda">
+                                            <input type="text" id="display-sda" inputmode="numeric" maxlength="3"
+                                                autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="display-scl">SCL GPIO</label>
+                                        <div class="set-field" id="f-display-scl">
+                                            <input type="text" id="display-scl" inputmode="numeric" maxlength="3"
+                                                autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="display-address">I²C address</label>
+                                        <div class="set-field" id="f-display-address">
+                                            <select id="display-address">
+                                                <option value="60">0x3C</option>
+                                                <option value="61">0x3D</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="display-auto-off">Auto-off</label>
+                                        <div class="set-field" id="f-display-auto-off">
+                                            <select id="display-auto-off">
+                                                <option value="0">Never</option>
+                                                <option value="10">After 10 min</option>
+                                                <option value="60">After 1 h</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Brightness</span>
+                                        <span class="board-hint">Contrast of the panel.</span>
+                                    </div>
+                                    <div class="board-control level-control">
+                                        <div class="level-picker" id="display-level-picker" role="radiogroup"
+                                            aria-label="Display brightness level">
+                                            <button type="button" class="level" role="radio" data-level="1" aria-checked="false"><span class="level-bar"></span><span class="level-num">1</span></button>
+                                            <button type="button" class="level" role="radio" data-level="2" aria-checked="false"><span class="level-bar"></span><span class="level-num">2</span></button>
+                                            <button type="button" class="level" role="radio" data-level="3" aria-checked="false"><span class="level-bar"></span><span class="level-num">3</span></button>
+                                            <button type="button" class="level" role="radio" data-level="4" aria-checked="false"><span class="level-bar"></span><span class="level-num">4</span></button>
+                                            <button type="button" class="level" role="radio" data-level="5" aria-checked="false"><span class="level-bar"></span><span class="level-num">5</span></button>
+                                        </div>
+                                        <div class="level-scale">
+                                            <span>Min</span>
+                                            <span class="level-readout" id="display-level-readout"></span>
+                                            <span>Max</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Rotate 180°</span>
+                                        <span class="board-hint">For a panel mounted upside down.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-rotate" aria-label="Rotate 180°">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-rotate-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Pixel shift</span>
+                                        <span class="board-hint">Moves the picture by a pixel from time to time, so the
+                                            OLED does not burn in.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-pixel-shift" aria-label="Pixel shift">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-pixel-shift-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Power history</span>
+                                        <span class="board-hint">A band with the recent ups.realpower values.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-history" aria-label="Power history">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-history-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <!-- Only when the board has a BOOT button ("has_button") -->
+                                <div class="board-row" id="row-display-button" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">BOOT button</span>
+                                        <span class="board-hint">A short press shows the next page, or turns the
+                                            display back on; a 2 s press turns it off or on (night mode).</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-button" aria-label="BOOT button">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-button-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <!-- Client-side check, or the 400 {"error"} of POST /api/display -->
+                                <div class="auth-alert" id="display-error" role="alert" hidden>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10" />
+                                        <path d="M12 8v4M12 16h.01" />
+                                    </svg>
+                                    <span id="display-error-text"></span>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-primary" id="btn-save-display" disabled>
+                                        <span class="glow"></span>
+                                        <span class="btn-label">Save</span>
+                                    </button>
+                                    <span class="cmd-result" id="display-result" aria-live="polite"></span>
+                                </div>
+                            </form>
+
+                            <!-- "default_pins" of GET /api/display, filled by bundle.js -->
+                            <p class="auth-fineprint">Wiring: SDA and SCL to the GPIOs above (<span
+                                    id="display-default-pins">--</span> by default), VCC to 3V3, GND to GND.</p>
                         </section>
 
                         <!-- UPS USB port (only if the profile has 2+ USB host ports) -->
@@ -10788,6 +10954,281 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
         if (activeTab && activeTab.getAttribute('data-target') === 'board') loadFwcheck();
+    }
+
+    // --- Status display section of Board Settings (docs/fork/oled-display.md). GET /api/display
+    // when the tab opens: the section appears only with a 200 answer and available:true. Save
+    // sends every setting with POST /api/display; the firmware applies it without a restart.
+    // A 400 {"error"} is shown as it is, with a red frame on the GPIO field it names ---
+    const displaySection = document.getElementById('display-section');
+    if (displaySection) {
+        const D = (id) => document.getElementById(id);
+        const DISPLAY_RESULT_MS = 4000;
+        const DISPLAY_SPINNER = '<span class="cmd-spinner"></span>';
+        const DISPLAY_SWITCHES = [
+            ['enabled', 'display-enabled'],
+            ['rotate_180', 'display-rotate'],
+            ['pixel_shift', 'display-pixel-shift'],
+            ['history', 'display-history'],
+            ['button', 'display-button']
+        ];
+        const DISPLAY_PIN_FIELDS = { sda: 'f-display-sda', scl: 'f-display-scl' };
+        const displayLevelBtns = Array.from(D('display-level-picker').querySelectorAll('.level'));
+        const btnSave = D('btn-save-display');
+        const result = D('display-result');
+
+        let display = null;         // last GET /api/display, with the values saved since
+        let displayLevel = 2;       // brightness chosen in the picker
+        let displaySaving = false;
+        let displayLoadSeq = 0;
+        let displayTimers = [];
+
+        function pinText(pin) {
+            return Number.isInteger(pin) ? String(pin) : '';
+        }
+
+        // "8" -> 8; "", "8.5", "x" -> null
+        function parsePin(text) {
+            const t = text.trim();
+            return /^\d{1,3}$/.test(t) ? Number(t) : null;
+        }
+
+        // The settings as the form shows them now, in the shape of the POST body
+        function formValues() {
+            const v = {
+                sda: parsePin(D('display-sda').value),
+                scl: parsePin(D('display-scl').value),
+                address: Number(D('display-address').value),
+                brightness: displayLevel,
+                auto_off_min: Number(D('display-auto-off').value)
+            };
+            DISPLAY_SWITCHES.forEach(([key, id]) => { v[key] = D(id).checked; });
+            if (!display.has_button) v.button = false;
+            return v;
+        }
+
+        function savedValues() {
+            const v = {};
+            ['sda', 'scl', 'address', 'brightness', 'auto_off_min'].forEach(k => {
+                v[k] = Number.isInteger(display[k]) ? display[k] : null;
+            });
+            DISPLAY_SWITCHES.forEach(([key]) => { v[key] = display[key] === true; });
+            if (!display.has_button) v.button = false;
+            return v;
+        }
+
+        function displayDirty() {
+            if (!display) return false;
+            const now = formValues();
+            const saved = savedValues();
+            return Object.keys(saved).some(k => now[k] !== saved[k]);
+        }
+
+        function renderSwitchStates() {
+            DISPLAY_SWITCHES.forEach(([, id]) => {
+                const on = D(id).checked;
+                D(id + '-state').textContent = on ? 'On' : 'Off';
+                D(id + '-state').classList.toggle('on', on);
+            });
+        }
+
+        function renderLevel() {
+            displayLevelBtns.forEach(b => {
+                const n = Number(b.dataset.level);
+                b.setAttribute('aria-checked', String(n === displayLevel));
+                b.classList.toggle('lit', n <= displayLevel);
+            });
+            D('display-level-readout').textContent = `Level ${displayLevel}`;
+        }
+
+        function refreshControls() {
+            renderSwitchStates();
+            renderLevel();
+            const controls = displaySection.querySelectorAll('input, select, .level');
+            controls.forEach(c => { c.disabled = displaySaving; });
+            btnSave.disabled = displaySaving || !displayDirty();
+        }
+
+        function hideError() {
+            D('display-error').hidden = true;
+            Object.values(DISPLAY_PIN_FIELDS).forEach(id => {
+                D(id).classList.remove('invalid');
+                D(id).querySelector('input').removeAttribute('aria-invalid');
+            });
+        }
+
+        // fields: keys of DISPLAY_PIN_FIELDS to frame in red
+        function showError(fields, text) {
+            hideError();
+            D('display-error-text').textContent = text;
+            D('display-error').hidden = false;
+            fields.forEach(k => {
+                D(DISPLAY_PIN_FIELDS[k]).classList.add('invalid');
+                D(DISPLAY_PIN_FIELDS[k]).querySelector('input').setAttribute('aria-invalid', 'true');
+            });
+        }
+
+        // The GPIO fields an error of the firmware names: "... for SDA ...", "both SDA and
+        // SCL", or "GPIO n does not exist" (the field holding n)
+        function errorFields(message, v) {
+            const fields = [];
+            if (/\bSDA\b/.test(message)) fields.push('sda');
+            if (/\bSCL\b/.test(message)) fields.push('scl');
+            const m = /^GPIO (-?\d+) does not exist/.exec(message);
+            if (m) ['sda', 'scl'].forEach(k => { if (v[k] === Number(m[1])) fields.push(k); });
+            return fields;
+        }
+
+        function clearResult() {
+            displayTimers.forEach(clearTimeout);
+            displayTimers = [];
+            result.className = 'cmd-result';
+            result.textContent = '';
+        }
+
+        function showResult(text) {
+            clearResult();
+            result.className = 'cmd-result success';
+            result.textContent = `✓ ${text}`;
+            displayTimers.push(setTimeout(() => result.classList.add('fade'), DISPLAY_RESULT_MS));
+            displayTimers.push(setTimeout(clearResult, DISPLAY_RESULT_MS + 600));
+        }
+
+        // Controls back to the saved values
+        function renderForm() {
+            DISPLAY_SWITCHES.forEach(([key, id]) => { D(id).checked = display[key] === true; });
+            D('display-sda').value = pinText(display.sda);
+            D('display-scl').value = pinText(display.scl);
+            D('display-address').value = display.address === 61 ? '61' : '60';
+            D('display-auto-off').value = [10, 60].includes(display.auto_off_min) ? String(display.auto_off_min) : '0';
+            const level = Number(display.brightness);
+            displayLevel = Number.isInteger(level) && level >= 1 && level <= displayLevelBtns.length ? level : 2;
+            D('row-display-button').hidden = display.has_button !== true;
+            const def = display.default_pins || {};
+            D('display-default-pins').textContent = Number.isInteger(def.sda) && Number.isInteger(def.scl)
+                ? `SDA ${def.sda}, SCL ${def.scl}` : '--';
+            D('display-sda').placeholder = pinText(def.sda);
+            D('display-scl').placeholder = pinText(def.scl);
+            hideError();
+            refreshControls();
+        }
+
+        async function loadDisplay() {
+            if (sessionExpired) return;
+            const seq = ++displayLoadSeq;
+            let data = null;
+            try {
+                const res = await apiFetch('/api/display', { cache: 'no-store' });
+                if (res.ok) data = await res.json();
+            } catch (err) {
+                console.error('Failed to fetch display settings:', err);
+            }
+            if (seq !== displayLoadSeq || displaySaving) return;
+            // 404 (board without a display), older firmware or a failed read: no section
+            if (!data || typeof data !== 'object' || data.available !== true) {
+                display = null;
+                displaySection.hidden = true;
+                return;
+            }
+            display = data;
+            displaySection.hidden = false;
+            clearResult();
+            renderForm();
+        }
+
+        function edited() {
+            hideError();
+            clearResult();
+            refreshControls();
+        }
+
+        // Same checks as the firmware for what the browser can know (the reserved GPIOs
+        // are left to the firmware, which names them in its error)
+        function validate(v) {
+            if (v.sda === null) return [['sda'], 'Enter the GPIO number of SDA'];
+            if (v.scl === null) return [['scl'], 'Enter the GPIO number of SCL'];
+            if (v.sda === v.scl) return [['sda', 'scl'], `GPIO ${v.sda} is used for both SDA and SCL`];
+            return null;
+        }
+
+        function setSaveButton(spinner) {
+            btnSave.innerHTML = '<span class="glow"></span>' + (spinner ? DISPLAY_SPINNER : '');
+            const span = document.createElement('span');
+            span.className = 'btn-label';
+            span.textContent = spinner ? 'Saving...' : 'Save';
+            btnSave.appendChild(span);
+        }
+
+        D('display-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!display || displaySaving || !displayDirty()) return;
+            clearResult();
+            const v = formValues();
+            const err = validate(v);
+            if (err) {
+                showError(err[0], err[1]);
+                D(DISPLAY_PIN_FIELDS[err[0][0]]).querySelector('input').focus();
+                return;
+            }
+            hideError();
+            displaySaving = true;
+            setSaveButton(true);
+            refreshControls();
+            let message = 'Network error';
+            try {
+                const res = await apiFetch('/api/display', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(v)
+                });
+                let json = null;
+                try { json = await res.json(); } catch (x) { json = null; }
+                if (res.status === 200 && json && json.success === true) {
+                    message = null;
+                } else {
+                    message = json && typeof json.error === 'string' && json.error !== ''
+                        ? json.error : `Failed (HTTP ${res.status})`;
+                }
+            } catch (x) {
+                console.error('Display settings save error:', x);
+            }
+            displaySaving = false;
+            setSaveButton(false);
+            if (sessionExpired) return;
+            if (message !== null) {
+                // The form keeps what the user typed, so the named field can be fixed
+                refreshControls();
+                showError(errorFields(message, v), message);
+                return;
+            }
+            Object.assign(display, v);
+            renderForm();
+            showResult(v.enabled ? 'Saved · applied now' : 'Saved · display off');
+        });
+
+        DISPLAY_SWITCHES.forEach(([, id]) => D(id).addEventListener('change', edited));
+        ['display-sda', 'display-scl'].forEach(id => D(id).addEventListener('input', edited));
+        ['display-address', 'display-auto-off'].forEach(id => D(id).addEventListener('change', edited));
+        D('display-level-picker').addEventListener('click', (e) => {
+            const btn = e.target.closest('.level');
+            if (!btn || btn.disabled) return;
+            displayLevel = Number(btn.dataset.level);
+            edited();
+        });
+        // Arrow keys move along the radiogroup, as for the LED
+        D('display-level-picker').addEventListener('keydown', (e) => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || displaySaving) return;
+            e.preventDefault();
+            const next = Math.min(displayLevelBtns.length,
+                Math.max(1, displayLevel + (e.key === 'ArrowRight' ? 1 : -1)));
+            displayLevelBtns[next - 1].focus();
+            displayLevelBtns[next - 1].click();
+        });
+
+        tabs.forEach(tab => tab.addEventListener('click', () => {
+            if (tab.getAttribute('data-target') === 'board') loadDisplay();
+        }));
+        if (activeTab && activeTab.getAttribute('data-target') === 'board') loadDisplay();
     }
 
     // --- US-117: Time section of Board Settings (ADR 0009). GET /api/time when the tab opens

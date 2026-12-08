@@ -81,6 +81,16 @@ struct UsbConfig {
     UsbPort ports[2];
 };
 
+// Optional SSD1306 status display wired by the user (docs/fork/oled-display.md). The I2C pins
+// are a user setting (display_settings.h); these are their initial values. A zero-filled
+// option (available = false) means the board offers no display.
+struct DisplayOption {
+    bool available;
+    int8_t sda;
+    int8_t scl;
+    int8_t button;  // user button read at run time (BOOT), -1 = none
+};
+
 struct BoardDefaults {
     const char* ap_ssid;
     const char* ap_password;
@@ -100,6 +110,7 @@ struct BoardConfig {
     LedConfig led;
     UsbConfig usb;
     BoardDefaults defaults;
+    DisplayOption display;
 };
 
 // The profile of the board this image was built for

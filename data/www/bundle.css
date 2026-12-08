@@ -2375,6 +2375,8 @@ body.auth-page {
     background: rgba(0, 0, 0, 0.2);
     transition: opacity 0.3s;
 }
+/* display:grid overrides the [hidden] of the browser (BOOT button row of the status display) */
+.board-row[hidden] { display: none; }
 .board-label {
     display: flex;
     flex-direction: column;

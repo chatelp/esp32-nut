@@ -234,6 +234,15 @@ Un ESP32-S3 può usare l'Ethernet via cavo con un modulo SPI W5500: un modulo es
 | Waveshare ESP32-S3-ETH / ESP32-S3-POE-ETH | 13 | 11 | 12 | 14 | 10 | 9 | USB-C, non documentata come host: può servire un adattatore OTG | [Wiki Waveshare](https://www.waveshare.com/wiki/ESP32-S3-ETH), provata con il modulo PoE ([#64](https://github.com/maverick1982/esp32-nut/issues/64)) |
 | LilyGO T-ETH-Lite S3 | 10 | 12 | 11 | 9 | 13 | 14 | Non nota | [`utilities.h`](https://github.com/Xinyuan-LilyGO/LilyGO-T-ETH-Series) (il wiki riporta valori diversi) |
 
+### Display di stato (ESP32-S3)
+
+La DevKit ESP32-S3 può pilotare un pannello OLED SSD1306 da 0,96" (128×64, I²C) facoltativo, che mostra lo stato dell'UPS, la carica, il carico e l'indirizzo di rete della scheda.
+
+- **Collegamento**: SDA al GPIO 8, SCL al GPIO 9, VCC a 3V3, GND a GND. La maggior parte dei pannelli risponde all'indirizzo I²C `0x3C`; alcuni usano `0x3D`.
+- **Spento per impostazione predefinita**: si attiva nella scheda **Board Settings**, sezione **Status display**. Le impostazioni si applicano subito, senza riavvio: GPIO di SDA e SCL, indirizzo I²C, luminosità (1-5), rotazione di 180°, spostamento dei pixel contro il burn-in, spegnimento automatico (mai, 10 min o 1 h), storico della potenza e pulsante BOOT.
+- **Pin non ammessi**: la pagina rifiuta i GPIO riservati dalla scheda (porta USB dell'UPS, flash e PSRAM, console seriale, LED di stato, pulsante BOOT) e lo stesso GPIO per SDA e SCL. Un pannello che non risponde resta soltanto spento: il server NUT e la Web UI continuano a funzionare.
+- **Pulsante BOOT**: se abilitato, una pressione breve mostra la pagina successiva (Main, Network, System), oppure riaccende il display; una pressione di 2 s spegne o accende il display (modalità notte). Mentre il display è spento, un allarme (a batteria, batteria scarica, dati non aggiornati) lo riaccende.
+
 ### Case in Stampa 3D (Opzionale)
 
 Trasforma la tua scheda ESP32-S3 nuda in un prodotto finito! Abbiamo disegnato un case elegante da stampare in 3D.

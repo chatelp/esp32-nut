@@ -4945,6 +4945,281 @@ document.addEventListener('DOMContentLoaded', () => {
         if (activeTab && activeTab.getAttribute('data-target') === 'board') loadFwcheck();
     }
 
+    // --- Status display section of Board Settings (docs/fork/oled-display.md). GET /api/display
+    // when the tab opens: the section appears only with a 200 answer and available:true. Save
+    // sends every setting with POST /api/display; the firmware applies it without a restart.
+    // A 400 {"error"} is shown as it is, with a red frame on the GPIO field it names ---
+    const displaySection = document.getElementById('display-section');
+    if (displaySection) {
+        const D = (id) => document.getElementById(id);
+        const DISPLAY_RESULT_MS = 4000;
+        const DISPLAY_SPINNER = '<span class="cmd-spinner"></span>';
+        const DISPLAY_SWITCHES = [
+            ['enabled', 'display-enabled'],
+            ['rotate_180', 'display-rotate'],
+            ['pixel_shift', 'display-pixel-shift'],
+            ['history', 'display-history'],
+            ['button', 'display-button']
+        ];
+        const DISPLAY_PIN_FIELDS = { sda: 'f-display-sda', scl: 'f-display-scl' };
+        const displayLevelBtns = Array.from(D('display-level-picker').querySelectorAll('.level'));
+        const btnSave = D('btn-save-display');
+        const result = D('display-result');
+
+        let display = null;         // last GET /api/display, with the values saved since
+        let displayLevel = 2;       // brightness chosen in the picker
+        let displaySaving = false;
+        let displayLoadSeq = 0;
+        let displayTimers = [];
+
+        function pinText(pin) {
+            return Number.isInteger(pin) ? String(pin) : '';
+        }
+
+        // "8" -> 8; "", "8.5", "x" -> null
+        function parsePin(text) {
+            const t = text.trim();
+            return /^\d{1,3}$/.test(t) ? Number(t) : null;
+        }
+
+        // The settings as the form shows them now, in the shape of the POST body
+        function formValues() {
+            const v = {
+                sda: parsePin(D('display-sda').value),
+                scl: parsePin(D('display-scl').value),
+                address: Number(D('display-address').value),
+                brightness: displayLevel,
+                auto_off_min: Number(D('display-auto-off').value)
+            };
+            DISPLAY_SWITCHES.forEach(([key, id]) => { v[key] = D(id).checked; });
+            if (!display.has_button) v.button = false;
+            return v;
+        }
+
+        function savedValues() {
+            const v = {};
+            ['sda', 'scl', 'address', 'brightness', 'auto_off_min'].forEach(k => {
+                v[k] = Number.isInteger(display[k]) ? display[k] : null;
+            });
+            DISPLAY_SWITCHES.forEach(([key]) => { v[key] = display[key] === true; });
+            if (!display.has_button) v.button = false;
+            return v;
+        }
+
+        function displayDirty() {
+            if (!display) return false;
+            const now = formValues();
+            const saved = savedValues();
+            return Object.keys(saved).some(k => now[k] !== saved[k]);
+        }
+
+        function renderSwitchStates() {
+            DISPLAY_SWITCHES.forEach(([, id]) => {
+                const on = D(id).checked;
+                D(id + '-state').textContent = on ? 'On' : 'Off';
+                D(id + '-state').classList.toggle('on', on);
+            });
+        }
+
+        function renderLevel() {
+            displayLevelBtns.forEach(b => {
+                const n = Number(b.dataset.level);
+                b.setAttribute('aria-checked', String(n === displayLevel));
+                b.classList.toggle('lit', n <= displayLevel);
+            });
+            D('display-level-readout').textContent = `Level ${displayLevel}`;
+        }
+
+        function refreshControls() {
+            renderSwitchStates();
+            renderLevel();
+            const controls = displaySection.querySelectorAll('input, select, .level');
+            controls.forEach(c => { c.disabled = displaySaving; });
+            btnSave.disabled = displaySaving || !displayDirty();
+        }
+
+        function hideError() {
+            D('display-error').hidden = true;
+            Object.values(DISPLAY_PIN_FIELDS).forEach(id => {
+                D(id).classList.remove('invalid');
+                D(id).querySelector('input').removeAttribute('aria-invalid');
+            });
+        }
+
+        // fields: keys of DISPLAY_PIN_FIELDS to frame in red
+        function showError(fields, text) {
+            hideError();
+            D('display-error-text').textContent = text;
+            D('display-error').hidden = false;
+            fields.forEach(k => {
+                D(DISPLAY_PIN_FIELDS[k]).classList.add('invalid');
+                D(DISPLAY_PIN_FIELDS[k]).querySelector('input').setAttribute('aria-invalid', 'true');
+            });
+        }
+
+        // The GPIO fields an error of the firmware names: "... for SDA ...", "both SDA and
+        // SCL", or "GPIO n does not exist" (the field holding n)
+        function errorFields(message, v) {
+            const fields = [];
+            if (/\bSDA\b/.test(message)) fields.push('sda');
+            if (/\bSCL\b/.test(message)) fields.push('scl');
+            const m = /^GPIO (-?\d+) does not exist/.exec(message);
+            if (m) ['sda', 'scl'].forEach(k => { if (v[k] === Number(m[1])) fields.push(k); });
+            return fields;
+        }
+
+        function clearResult() {
+            displayTimers.forEach(clearTimeout);
+            displayTimers = [];
+            result.className = 'cmd-result';
+            result.textContent = '';
+        }
+
+        function showResult(text) {
+            clearResult();
+            result.className = 'cmd-result success';
+            result.textContent = `✓ ${text}`;
+            displayTimers.push(setTimeout(() => result.classList.add('fade'), DISPLAY_RESULT_MS));
+            displayTimers.push(setTimeout(clearResult, DISPLAY_RESULT_MS + 600));
+        }
+
+        // Controls back to the saved values
+        function renderForm() {
+            DISPLAY_SWITCHES.forEach(([key, id]) => { D(id).checked = display[key] === true; });
+            D('display-sda').value = pinText(display.sda);
+            D('display-scl').value = pinText(display.scl);
+            D('display-address').value = display.address === 61 ? '61' : '60';
+            D('display-auto-off').value = [10, 60].includes(display.auto_off_min) ? String(display.auto_off_min) : '0';
+            const level = Number(display.brightness);
+            displayLevel = Number.isInteger(level) && level >= 1 && level <= displayLevelBtns.length ? level : 2;
+            D('row-display-button').hidden = display.has_button !== true;
+            const def = display.default_pins || {};
+            D('display-default-pins').textContent = Number.isInteger(def.sda) && Number.isInteger(def.scl)
+                ? `SDA ${def.sda}, SCL ${def.scl}` : '--';
+            D('display-sda').placeholder = pinText(def.sda);
+            D('display-scl').placeholder = pinText(def.scl);
+            hideError();
+            refreshControls();
+        }
+
+        async function loadDisplay() {
+            if (sessionExpired) return;
+            const seq = ++displayLoadSeq;
+            let data = null;
+            try {
+                const res = await apiFetch('/api/display', { cache: 'no-store' });
+                if (res.ok) data = await res.json();
+            } catch (err) {
+                console.error('Failed to fetch display settings:', err);
+            }
+            if (seq !== displayLoadSeq || displaySaving) return;
+            // 404 (board without a display), older firmware or a failed read: no section
+            if (!data || typeof data !== 'object' || data.available !== true) {
+                display = null;
+                displaySection.hidden = true;
+                return;
+            }
+            display = data;
+            displaySection.hidden = false;
+            clearResult();
+            renderForm();
+        }
+
+        function edited() {
+            hideError();
+            clearResult();
+            refreshControls();
+        }
+
+        // Same checks as the firmware for what the browser can know (the reserved GPIOs
+        // are left to the firmware, which names them in its error)
+        function validate(v) {
+            if (v.sda === null) return [['sda'], 'Enter the GPIO number of SDA'];
+            if (v.scl === null) return [['scl'], 'Enter the GPIO number of SCL'];
+            if (v.sda === v.scl) return [['sda', 'scl'], `GPIO ${v.sda} is used for both SDA and SCL`];
+            return null;
+        }
+
+        function setSaveButton(spinner) {
+            btnSave.innerHTML = '<span class="glow"></span>' + (spinner ? DISPLAY_SPINNER : '');
+            const span = document.createElement('span');
+            span.className = 'btn-label';
+            span.textContent = spinner ? 'Saving...' : 'Save';
+            btnSave.appendChild(span);
+        }
+
+        D('display-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!display || displaySaving || !displayDirty()) return;
+            clearResult();
+            const v = formValues();
+            const err = validate(v);
+            if (err) {
+                showError(err[0], err[1]);
+                D(DISPLAY_PIN_FIELDS[err[0][0]]).querySelector('input').focus();
+                return;
+            }
+            hideError();
+            displaySaving = true;
+            setSaveButton(true);
+            refreshControls();
+            let message = 'Network error';
+            try {
+                const res = await apiFetch('/api/display', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(v)
+                });
+                let json = null;
+                try { json = await res.json(); } catch (x) { json = null; }
+                if (res.status === 200 && json && json.success === true) {
+                    message = null;
+                } else {
+                    message = json && typeof json.error === 'string' && json.error !== ''
+                        ? json.error : `Failed (HTTP ${res.status})`;
+                }
+            } catch (x) {
+                console.error('Display settings save error:', x);
+            }
+            displaySaving = false;
+            setSaveButton(false);
+            if (sessionExpired) return;
+            if (message !== null) {
+                // The form keeps what the user typed, so the named field can be fixed
+                refreshControls();
+                showError(errorFields(message, v), message);
+                return;
+            }
+            Object.assign(display, v);
+            renderForm();
+            showResult(v.enabled ? 'Saved · applied now' : 'Saved · display off');
+        });
+
+        DISPLAY_SWITCHES.forEach(([, id]) => D(id).addEventListener('change', edited));
+        ['display-sda', 'display-scl'].forEach(id => D(id).addEventListener('input', edited));
+        ['display-address', 'display-auto-off'].forEach(id => D(id).addEventListener('change', edited));
+        D('display-level-picker').addEventListener('click', (e) => {
+            const btn = e.target.closest('.level');
+            if (!btn || btn.disabled) return;
+            displayLevel = Number(btn.dataset.level);
+            edited();
+        });
+        // Arrow keys move along the radiogroup, as for the LED
+        D('display-level-picker').addEventListener('keydown', (e) => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || displaySaving) return;
+            e.preventDefault();
+            const next = Math.min(displayLevelBtns.length,
+                Math.max(1, displayLevel + (e.key === 'ArrowRight' ? 1 : -1)));
+            displayLevelBtns[next - 1].focus();
+            displayLevelBtns[next - 1].click();
+        });
+
+        tabs.forEach(tab => tab.addEventListener('click', () => {
+            if (tab.getAttribute('data-target') === 'board') loadDisplay();
+        }));
+        if (activeTab && activeTab.getAttribute('data-target') === 'board') loadDisplay();
+    }
+
     // --- US-117: Time section of Board Settings (ADR 0009). GET /api/time when the tab opens
     // and after Save; while the tab is visible, again every 10 s for the state only. The form
     // is never overwritten while the user is editing it. The select is filled from

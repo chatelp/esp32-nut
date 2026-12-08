@@ -784,6 +784,108 @@ int WebApiJson::checkEthSpiBody(JsonVariantConst body, const BoardConfig& board,
     return 0;
 }
 
+// --- Optional SSD1306 status display (docs/fork/oled-display.md) ---
+
+static void setPinOrNull(JsonObject obj, const char* key, int pin) {
+    if (pin >= 0) {
+        obj[key] = pin;
+    } else {
+        obj[key] = nullptr;
+    }
+}
+
+String WebApiJson::displaySettingsJson(const BoardConfig& board, const DisplaySettings& settings) {
+    JsonDocument doc;
+    doc["available"] = hasDisplayOption(board);
+    doc["has_button"] = hasDisplayOption(board) && board.display.button >= 0;
+    JsonObject defaults = doc["default_pins"].to<JsonObject>();
+    setPinOrNull(defaults, "sda", hasDisplayOption(board) ? board.display.sda : -1);
+    setPinOrNull(defaults, "scl", hasDisplayOption(board) ? board.display.scl : -1);
+    doc["enabled"] = settings.enabled;
+    setPinOrNull(doc.as<JsonObject>(), "sda", settings.sda);
+    setPinOrNull(doc.as<JsonObject>(), "scl", settings.scl);
+    doc["address"] = settings.address;
+    doc["brightness"] = settings.brightness;
+    doc["rotate_180"] = settings.rotate_180;
+    doc["pixel_shift"] = settings.pixel_shift;
+    doc["auto_off_min"] = settings.auto_off_min;
+    doc["history"] = settings.history;
+    doc["button"] = settings.button;
+    std::string out;
+    serializeJson(doc, out);
+    return String(out.c_str());
+}
+
+// Optional bool key: false when present with another type
+static bool readDisplayBool(JsonObjectConst body, const char* key, bool& value) {
+    JsonVariantConst v = body[key];
+    if (v.isUnbound()) return true;
+    if (!v.is<bool>()) return false;
+    value = v.as<bool>();
+    return true;
+}
+
+// Optional integer key: false when present with another type (true, 2.5, "8", null)
+static bool readDisplayInt(JsonObjectConst body, const char* key, bool& present, long& value) {
+    JsonVariantConst v = body[key];
+    present = !v.isUnbound();
+    if (!present) return true;
+    if (!v.is<long>()) return false;
+    value = v.as<long>();
+    return true;
+}
+
+// Optional uint8_t setting: a value outside 0-255 becomes 255, which no display setting
+// accepts, so 257 never wraps to a valid 1
+static bool readDisplayByte(JsonObjectConst body, const char* key, uint8_t& value) {
+    bool present = false;
+    long v = 0;
+    if (!readDisplayInt(body, key, present, v)) return false;
+    if (present) value = (v < 0 || v > 255) ? 255 : (uint8_t)v;
+    return true;
+}
+
+// Optional GPIO: 0 with the pin set, else 400 with the error in response
+static int readDisplayPin(JsonObjectConst body, const char* key, int8_t& pin, String& response) {
+    bool present = false;
+    long gpio = 0;
+    if (!readDisplayInt(body, key, present, gpio)) return sendError(response, 400, "Invalid request");
+    if (!present) return 0;
+    if (gpio < -128 || gpio > 127) {
+        // Outside int8_t: the same message the check gives for a GPIO the chip lacks
+        char msg[64];
+        snprintf(msg, sizeof(msg), "GPIO %ld does not exist on this board", gpio);
+        return sendError(response, 400, msg);
+    }
+    pin = (int8_t)gpio;
+    return 0;
+}
+
+int WebApiJson::checkDisplayBody(JsonVariantConst body, const BoardConfig& board, const DisplaySettings& current,
+                                 DisplaySettings& next, String& response) {
+    next = current;
+    if (!body.is<JsonObjectConst>()) return sendError(response, 400, "Invalid request");
+    JsonObjectConst obj = body.as<JsonObjectConst>();
+    DisplaySettings candidate = current;
+    const bool types_ok = readDisplayBool(obj, "enabled", candidate.enabled) &&
+                          readDisplayBool(obj, "rotate_180", candidate.rotate_180) &&
+                          readDisplayBool(obj, "pixel_shift", candidate.pixel_shift) &&
+                          readDisplayBool(obj, "history", candidate.history) &&
+                          readDisplayBool(obj, "button", candidate.button) &&
+                          readDisplayByte(obj, "address", candidate.address) &&
+                          readDisplayByte(obj, "brightness", candidate.brightness) &&
+                          readDisplayByte(obj, "auto_off_min", candidate.auto_off_min);
+    if (!types_ok) return sendError(response, 400, "Invalid request");
+    if (int status = readDisplayPin(obj, "sda", candidate.sda, response)) return status;
+    if (int status = readDisplayPin(obj, "scl", candidate.scl, response)) return status;
+
+    DisplayCheck check;
+    if (!checkDisplaySettings(board, candidate, check)) return sendError(response, 400, check.message);
+    next = candidate;
+    response = "{\"success\":true}";
+    return 0;
+}
+
 int WebApiJson::checkHostnameBody(JsonVariantConst body, String& next, String& response) {
     JsonVariantConst value = body["hostname"];
     if (!value.is<const char*>()) return sendError(response, 400, "Invalid request");

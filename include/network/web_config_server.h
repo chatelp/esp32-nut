@@ -19,6 +19,7 @@
 #include "core/hostname_store.h"
 #include "core/static_ip_store.h"
 #include "core/eth_spi_store.h"
+#include "core/display_settings_store.h"
 #include "core/nut_override_store.h"
 #include "NUTServer.h"
 #include "network/auth_platform.h"
@@ -55,6 +56,16 @@ public:
     void setStaticIpStore(StaticIpStore* store, const StaticIpConfig& saved, bool in_use);
     // W5500 of the Network page (US-126): store, settings and link mode (US-127) loaded at boot
     void setEthSpi(EthSpiStore* store, const EthSpiSettings& settings, NetworkMode mode);
+    // Status display (docs/fork/oled-display.md): store and settings loaded at boot, and the
+    // callback that applies saved settings live. The web server does not own the display:
+    // the composition root passes what to call after a successful save (may be empty)
+    using DisplayApply = std::function<void(const DisplaySettings&)>;
+    void setDisplay(DisplaySettingsStore* store, const DisplaySettings& settings, DisplayApply apply);
+    // Progress of a firmware upload for the status display: active, percent (0-100) and the
+    // version read from the new image ("" until known). Called from the upload handler;
+    // active false when the upload fails or is aborted
+    using OtaProgressHook = std::function<void(bool active, uint8_t percent, const char* new_version)>;
+    void setOtaProgress(OtaProgressHook hook) { ota_progress = std::move(hook); }
     // Custom variables of the NUT Server page (US-115): the list the NUT server reads,
     // replaced after it is saved, in the same task as the NUT server
     // and ignorelb (US-158), the flag the NUT server and the USB host read
@@ -104,6 +115,11 @@ private:
     NetworkMode eth_mode = NetworkMode::AUTO;
     void handleGetEthSpi();
     void handleSetEthSpi();
+    DisplaySettingsStore* display_store = nullptr;
+    DisplaySettings display_settings = {};
+    DisplayApply display_apply;
+    void handleGetDisplay();
+    void handleSetDisplay();
     NvsNutOverrideStore* nut_override_store = nullptr;
     std::vector<NutOverride>* nut_overrides = nullptr;
     bool* nut_ignorelb = nullptr; // US-158
@@ -184,6 +200,9 @@ private:
     bool ota_upload_started = false;
     // millis() a UPLOAD_FILE_START: durata dell'upload nel log di successo (US-085)
     uint32_t ota_start_ms = 0;
+    OtaProgressHook ota_progress;
+    char ota_new_version[16] = {};
+    void reportOta(bool active, uint8_t percent);
     // Dati, stato e comandi dell'UPS; usb_ups resta solo per l'export della diagnostica USB
     IUpsSource* ups_source = nullptr;
     USBHostUPS* usb_ups = nullptr;

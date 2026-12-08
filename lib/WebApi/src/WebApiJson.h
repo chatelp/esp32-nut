@@ -6,6 +6,7 @@
 #include "IUpsSource.h"
 #include "board/board_settings.h"
 #include "board/eth_spi_settings.h"
+#include "board/display_settings.h"
 #include "core/auto_shutdown.h"
 #include "core/task_stacks.h"
 #include "core/mem_diag_data.h"
@@ -217,6 +218,19 @@ public:
                                NetworkMode current_mode, EthSpiSettings& next, NetworkMode& next_mode,
                                bool& restart, String& response);
     static constexpr const char* INVALID_NETWORK_MODE_ERROR = "Invalid network mode";
+
+    // GET /api/display (docs/fork/oled-display.md): the board capability "available",
+    // "has_button" (BOOT button), "default_pins":{"sda","scl"} (null without a display), then
+    // the settings: "enabled","sda","scl" (null when not set),"address" (60 = 0x3C or 61),
+    // "brightness" (1-5),"rotate_180","pixel_shift","auto_off_min" (0, 10 or 60),"history",
+    // "button"
+    static String displaySettingsJson(const BoardConfig& board, const DisplaySettings& settings);
+    // POST /api/display: the setting keys of displaySettingsJson(), each optional (missing keeps
+    // current). 0 with next filled and response {"success":true}; otherwise next = current and
+    // 400 {"error"}: "Invalid request" (body not an object, a key of the wrong type: bool for
+    // the switches, integer for the numbers) or the message of checkDisplaySettings()
+    static int checkDisplayBody(JsonVariantConst body, const BoardConfig& board, const DisplaySettings& current,
+                                DisplaySettings& next, String& response);
 
     // Error of POST /api/network/hostname for a name outside NetHostname::isValid (US-113)
     static constexpr const char* INVALID_HOSTNAME_ERROR =

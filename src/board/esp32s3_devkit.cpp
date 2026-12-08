@@ -19,6 +19,7 @@ static const BoardConfig ESP32S3_DEVKIT = {
     { 48, 38 },
     { 1, { { "otg", "USB OTG", 0 } } },  // single USB OTG peripheral
     { "NUT_ESP32_Config", "12345678", true, 3, 0, NetworkMode::WIFI },
+    { true, 8, 9, 0 },  // display: SDA 8, SCL 9, BOOT button on GPIO 0
 };
 
 const BoardConfig& board() {

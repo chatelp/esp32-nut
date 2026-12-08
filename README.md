@@ -234,6 +234,15 @@ An ESP32-S3 can use wired Ethernet through a W5500 SPI module: an external modul
 | Waveshare ESP32-S3-ETH / ESP32-S3-POE-ETH | 13 | 11 | 12 | 14 | 10 | 9 | USB-C, not documented as a host port: an OTG adapter may be needed | [Waveshare wiki](https://www.waveshare.com/wiki/ESP32-S3-ETH), tested with the PoE module ([#64](https://github.com/maverick1982/esp32-nut/issues/64)) |
 | LilyGO T-ETH-Lite S3 | 10 | 12 | 11 | 9 | 13 | 14 | Not known | [`utilities.h`](https://github.com/Xinyuan-LilyGO/LilyGO-T-ETH-Series) (the wiki gives different values) |
 
+### Status display (ESP32-S3)
+
+The ESP32-S3 DevKit can drive an optional 0.96" SSD1306 OLED panel (128×64, I²C) that shows the UPS state, the charge, the load and the network address of the board.
+
+- **Wiring**: SDA to GPIO 8, SCL to GPIO 9, VCC to 3V3, GND to GND. Most panels answer at I²C address `0x3C`; some use `0x3D`.
+- **Off by default**: turn it on in the **Board Settings** tab, section **Status display**. The settings are applied at once, without a restart: SDA and SCL GPIOs, I²C address, brightness (1-5), rotation by 180°, pixel shift against burn-in, auto-off (never, 10 min or 1 h), power history and BOOT button.
+- **Pins that cannot be used**: the page refuses the GPIOs the board reserves (USB port of the UPS, flash and PSRAM, serial console, status LED, BOOT button) and the same GPIO for SDA and SCL. A panel that does not answer only stays dark: the NUT server and the Web UI keep working.
+- **BOOT button**: when enabled, a short press shows the next page (Main, Network, System), or turns the display back on; a 2 s press turns the display off or on (night mode). While the display is off, an alert (on battery, low battery, stale data) turns it back on.
+
 ### 3D Printed Case (Optional)
 
 Turn your bare ESP32-S3 board into a finished product! We have designed a sleek 3D-printable case for this project.

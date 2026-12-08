@@ -13,6 +13,7 @@
 #include "core/task_stack_probe.h"
 #include "core/log_dispatcher.h"
 #include "LogSince.h"
+#include "OtaProgress.h"
 #include "core/chip_temp_sampler.h"
 #include "network/web_assets.h"
 #include <Update.h>
@@ -139,6 +140,12 @@ void WebConfigServer::begin(bool isAPMode) {
     if (board().spi_eth.available) {
         server.on("/api/network/eth", HTTP_GET, guarded([this]() { handleGetEthSpi(); }));
         server.on("/api/network/eth", HTTP_POST, guarded([this]() { handleSetEthSpi(); }));
+    }
+    // Status display (docs/fork/oled-display.md), only on boards that offer it (404 on the
+    // others); not public in AuthPolicy, so protected by the login (ADR 0009)
+    if (hasDisplayOption(board())) {
+        server.on("/api/display", HTTP_GET, guarded([this]() { handleGetDisplay(); }));
+        server.on("/api/display", HTTP_POST, guarded([this]() { handleSetDisplay(); }));
     }
     // Remote logging of the System Logs page (US-116): not public in AuthPolicy (ADR 0009),
     // so protected by the login
@@ -612,6 +619,49 @@ void WebConfigServer::handleSetEthSpi() {
                    next.enabled ? "enabled" : "disabled", networkModeName(next_mode));
     should_restart = true;
     restart_request_time = millis();
+}
+
+// --- Status display (docs/fork/oled-display.md) ---
+
+void WebConfigServer::setDisplay(DisplaySettingsStore* store, const DisplaySettings& settings, DisplayApply apply) {
+    display_store = store;
+    display_settings = settings;
+    display_apply = std::move(apply);
+}
+
+void WebConfigServer::reportOta(bool active, uint8_t percent) {
+    if (ota_progress) ota_progress(active, percent, ota_new_version);
+}
+
+void WebConfigServer::handleGetDisplay() {
+    server.send(200, "application/json", WebApiJson::displaySettingsJson(board(), display_settings));
+}
+
+void WebConfigServer::handleSetDisplay() {
+    if (!requireJson()) return;
+    JsonDocument doc;
+    if (!server.hasArg("plain") || deserializeJson(doc, server.arg("plain"))) {
+        server.send(400, "application/json", "{\"error\":\"Invalid request\"}");
+        return;
+    }
+    DisplaySettings next;
+    String response;
+    if (int status = WebApiJson::checkDisplayBody(doc, board(), display_settings, next, response)) {
+        server.send(status, "application/json", response);
+        return;
+    }
+    if (next != display_settings) {
+        if (!display_store || !display_store->save(next)) {
+            server.send(500, "application/json", "{\"error\":\"Failed to save the display settings\"}");
+            return;
+        }
+        display_settings = next;
+        AppLogger::log("INFO", "[DISPLAY] Settings saved (%s, SDA %d, SCL %d, 0x%02X) by '%s'",
+                       next.enabled ? "enabled" : "disabled", next.sda, next.scl, next.address,
+                       webUiUser().c_str());
+        if (display_apply) display_apply(next);
+    }
+    server.send(200, "application/json", response);
 }
 
 // --- Remote logging of the System Logs page (US-116, ADR 0012) ---
@@ -1149,6 +1199,8 @@ void WebConfigServer::handleOTAUpload() {
         }
         AppLogger::log("INFO", String("[OTA] Upload started: ") + upload.filename);
         ota_start_ms = millis();
+        ota_new_version[0] = '\0';
+        reportOta(true, 0);
         uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
         if (!Update.begin(maxSketchSpace, U_FLASH)) { //start with max available size
             Update.printError(Serial);
@@ -1163,23 +1215,30 @@ void WebConfigServer::handleOTAUpload() {
             if (upload.buf[0] != 0xE9) {
                 AppLogger::log("ERROR", "[OTA] Invalid magic byte");
                 Update.abort();
+                reportOta(false, 0);
                 return;
             }
+            otaImageVersion(upload.buf, upload.currentSize, ota_new_version, sizeof(ota_new_version));
         }
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
             Update.printError(Serial);
         }
+        const int length = server.clientContentLength();
+        reportOta(true, otaPercent(upload.totalSize + upload.currentSize, length > 0 ? (size_t)length : 0));
     } else if (upload.status == UPLOAD_FILE_END) {
         if (Update.end(true)) { //true to set the size to the current progress
             AppLogger::log("INFO", String("[OTA] Success: ") + String(upload.totalSize) + " bytes in " +
                                    String(millis() - ota_start_ms) + " ms");
+            reportOta(true, 100);
         } else {
             Update.printError(Serial);
             AppLogger::log("ERROR", "[OTA] Error at the end");
+            reportOta(false, 0);
         }
     } else if (upload.status == UPLOAD_FILE_ABORTED) {
         // Il handler finale non viene chiamato: il flag non deve valere per la richiesta dopo
         Update.abort();
+        reportOta(false, 0);
         ota_upload_started = false;
         AppLogger::log("ERROR", "[OTA] Upload aborted");
     }

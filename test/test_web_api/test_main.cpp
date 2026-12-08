@@ -2045,6 +2045,112 @@ void test_eth_spi_body_us126_overload_ignores_the_mode(void) {
     TEST_ASSERT_FALSE(restart);
 }
 
+// --- GET/POST /api/display: optional SSD1306 status display (docs/fork/oled-display.md) ---
+
+static int displayStatus(const char* json, const BoardConfig& b, const DisplaySettings& current,
+                         DisplaySettings& next, String& out) {
+    JsonDocument doc;
+    TEST_ASSERT_FALSE(deserializeJson(doc, json));
+    out = "";
+    return WebApiJson::checkDisplayBody(doc, b, current, next, out);
+}
+
+void test_display_json_defaults(void) {
+    String json = WebApiJson::displaySettingsJson(board(), displayDefaultsFor(board()));
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"available\":true,\"has_button\":true,\"default_pins\":{\"sda\":8,\"scl\":9},\"enabled\":false,"
+        "\"sda\":8,\"scl\":9,\"address\":60,\"brightness\":2,\"rotate_180\":false,\"pixel_shift\":true,"
+        "\"auto_off_min\":0,\"history\":true,\"button\":true}",
+        json.c_str());
+}
+
+void test_display_json_board_without_display(void) {
+    JsonDocument doc;
+    TEST_ASSERT_FALSE(deserializeJson(doc, WebApiJson::displaySettingsJson(P4_LIKE, displayDefaultsFor(P4_LIKE))));
+    TEST_ASSERT_FALSE(doc["available"].as<bool>());
+    TEST_ASSERT_FALSE(doc["has_button"].as<bool>());
+    TEST_ASSERT_TRUE(doc["default_pins"]["sda"].isNull());
+    TEST_ASSERT_TRUE(doc["default_pins"]["scl"].isNull());
+    TEST_ASSERT_TRUE(doc["sda"].isNull());
+    TEST_ASSERT_FALSE(doc["enabled"].as<bool>());
+    TEST_ASSERT_FALSE(doc["button"].as<bool>());
+}
+
+void test_display_body_valid_full(void) {
+    DisplaySettings next = {};
+    String out;
+    TEST_ASSERT_EQUAL(0, displayStatus("{\"enabled\":true,\"sda\":4,\"scl\":5,\"address\":61,\"brightness\":5,"
+                                       "\"rotate_180\":true,\"pixel_shift\":false,\"auto_off_min\":60,"
+                                       "\"history\":false,\"button\":false}",
+                                       board(), displayDefaultsFor(board()), next, out));
+    TEST_ASSERT_EQUAL_STRING("{\"success\":true}", out.c_str());
+    DisplaySettings expected = { true, 4, 5, 0x3D, 5, true, false, 60, false, false };
+    TEST_ASSERT_TRUE(next == expected);
+}
+
+void test_display_body_missing_keys_keep_current(void) {
+    DisplaySettings current = displayDefaultsFor(board());
+    current.brightness = 4;
+    DisplaySettings next = {};
+    String out;
+    TEST_ASSERT_EQUAL(0, displayStatus("{\"enabled\":true}", board(), current, next, out));
+    DisplaySettings expected = current;
+    expected.enabled = true;
+    TEST_ASSERT_TRUE(next == expected);
+}
+
+void test_display_body_invalid_requests(void) {
+    const char* bodies[] = { "[]", "5", "{\"enabled\":1}", "{\"enabled\":null}", "{\"sda\":\"8\"}",
+                             "{\"scl\":9.5}", "{\"address\":\"0x3C\"}", "{\"brightness\":true}",
+                             "{\"rotate_180\":\"yes\"}", "{\"pixel_shift\":0}", "{\"auto_off_min\":null}",
+                             "{\"history\":1}", "{\"button\":\"on\"}" };
+    const DisplaySettings current = displayDefaultsFor(board());
+    for (const char* json : bodies) {
+        DisplaySettings next = current;
+        next.brightness = 5;  // must come back to current
+        String out;
+        TEST_ASSERT_EQUAL_MESSAGE(400, displayStatus(json, board(), current, next, out), json);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("{\"error\":\"Invalid request\"}", out.c_str(), json);
+        TEST_ASSERT_TRUE_MESSAGE(next == current, json);
+    }
+}
+
+void test_display_body_check_messages(void) {
+    const DisplaySettings current = displayDefaultsFor(board());
+    struct Case { const char* body; const char* error; };
+    const Case cases[] = {
+        { "{\"sda\":19}", "{\"error\":\"GPIO 19 cannot be used for SDA: USB port of the UPS\"}" },
+        { "{\"scl\":48}", "{\"error\":\"GPIO 48 cannot be used for SCL: status LED\"}" },
+        { "{\"sda\":0}", "{\"error\":\"GPIO 0 cannot be used for SDA: BOOT button\"}" },
+        { "{\"sda\":9}", "{\"error\":\"GPIO 9 is used for both SDA and SCL\"}" },
+        { "{\"sda\":300}", "{\"error\":\"GPIO 300 does not exist on this board\"}" },
+        { "{\"scl\":-5}", "{\"error\":\"GPIO -5 does not exist on this board\"}" },
+        { "{\"address\":62}", "{\"error\":\"I2C address must be 0x3C or 0x3D\"}" },
+        // 316 = 0x13C: must not wrap to a valid 0x3C
+        { "{\"address\":316}", "{\"error\":\"I2C address must be 0x3C or 0x3D\"}" },
+        { "{\"brightness\":0}", "{\"error\":\"Brightness must be between 1 and 5\"}" },
+        // 257 must not wrap to a valid 1
+        { "{\"brightness\":257}", "{\"error\":\"Brightness must be between 1 and 5\"}" },
+        { "{\"brightness\":-1}", "{\"error\":\"Brightness must be between 1 and 5\"}" },
+        { "{\"auto_off_min\":30}", "{\"error\":\"Auto-off must be 0, 10 or 60 minutes\"}" },
+        { "{\"auto_off_min\":266}", "{\"error\":\"Auto-off must be 0, 10 or 60 minutes\"}" },
+    };
+    for (const Case& c : cases) {
+        DisplaySettings next = {};
+        String out;
+        TEST_ASSERT_EQUAL_MESSAGE(400, displayStatus(c.body, board(), current, next, out), c.body);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE(c.error, out.c_str(), c.body);
+        TEST_ASSERT_TRUE_MESSAGE(next == current, c.body);
+    }
+}
+
+void test_display_body_board_without_display(void) {
+    DisplaySettings next = {};
+    String out;
+    TEST_ASSERT_EQUAL(400, displayStatus("{\"enabled\":true}", P4_LIKE, displayDefaultsFor(P4_LIKE), next, out));
+    TEST_ASSERT_EQUAL_STRING("{\"error\":\"No display support on this board\"}", out.c_str());
+}
+
 void test_network_links_with_w5500(void) {
     JsonDocument on;
     WebApiJson::networkLinksJson(on["links"].to<JsonArray>(), board(), true);
@@ -3213,6 +3319,13 @@ int main(int argc, char **argv) {
     RUN_TEST(test_eth_spi_body_forbidden_pin_wins_over_a_valid_mode);
     RUN_TEST(test_eth_spi_json_active_without_connection);
     RUN_TEST(test_eth_spi_body_us126_overload_ignores_the_mode);
+    RUN_TEST(test_display_json_defaults);
+    RUN_TEST(test_display_json_board_without_display);
+    RUN_TEST(test_display_body_valid_full);
+    RUN_TEST(test_display_body_missing_keys_keep_current);
+    RUN_TEST(test_display_body_invalid_requests);
+    RUN_TEST(test_display_body_check_messages);
+    RUN_TEST(test_display_body_board_without_display);
     RUN_TEST(test_network_links_with_w5500);
     RUN_TEST(test_remote_log_json);
     RUN_TEST(test_remote_log_body_full_update);

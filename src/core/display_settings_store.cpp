@@ -1,0 +1,58 @@
+#include "core/display_settings_store.h"
+#include <Preferences.h>
+#include "core/nvs_namespace.h"
+#include "core/app_logger.h"
+
+static const char* kNamespace = "display";
+static const char* kKeyOn = "on";
+static const char* kKeySda = "sda";
+static const char* kKeyScl = "scl";
+static const char* kKeyAddress = "addr";
+static const char* kKeyLevel = "level";
+static const char* kKeyRotate = "rot180";
+static const char* kKeyPixelShift = "pxshift";
+static const char* kKeyAutoOff = "autooff";
+static const char* kKeyHistory = "history";
+static const char* kKeyButton = "button";
+
+DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
+    DisplaySettings s = displayDefaultsFor(board);
+    Preferences prefs;
+    // Read-only: begin() fails while the namespace does not exist, i.e. nothing saved yet
+    if (!NvsNamespace::beginRead(prefs, kNamespace)) return s;
+    s.enabled = prefs.getBool(kKeyOn, s.enabled);
+    s.sda = prefs.getChar(kKeySda, s.sda);
+    s.scl = prefs.getChar(kKeyScl, s.scl);
+    s.address = prefs.getUChar(kKeyAddress, s.address);
+    s.brightness = prefs.getUChar(kKeyLevel, s.brightness);
+    s.rotate_180 = prefs.getBool(kKeyRotate, s.rotate_180);
+    s.pixel_shift = prefs.getBool(kKeyPixelShift, s.pixel_shift);
+    s.auto_off_min = prefs.getUChar(kKeyAutoOff, s.auto_off_min);
+    s.history = prefs.getBool(kKeyHistory, s.history);
+    s.button = prefs.getBool(kKeyButton, s.button);
+    prefs.end();
+    const DisplaySettings clean = sanitizeDisplay(board, s);
+    if (s.enabled && !clean.enabled) {
+        DisplayCheck check;
+        checkDisplaySettings(board, s, check);
+        AppLogger::log("WARN", "[DISPLAY] Saved display pins not valid: display disabled (%s)", check.message);
+    }
+    return clean;
+}
+
+bool DisplaySettingsStore::save(const DisplaySettings& settings) {
+    Preferences prefs;
+    if (!prefs.begin(kNamespace, false)) return false;
+    bool ok = prefs.putBool(kKeyOn, settings.enabled) > 0 &&
+              prefs.putChar(kKeySda, settings.sda) > 0 &&
+              prefs.putChar(kKeyScl, settings.scl) > 0 &&
+              prefs.putUChar(kKeyAddress, settings.address) > 0 &&
+              prefs.putUChar(kKeyLevel, settings.brightness) > 0 &&
+              prefs.putBool(kKeyRotate, settings.rotate_180) > 0 &&
+              prefs.putBool(kKeyPixelShift, settings.pixel_shift) > 0 &&
+              prefs.putUChar(kKeyAutoOff, settings.auto_off_min) > 0 &&
+              prefs.putBool(kKeyHistory, settings.history) > 0 &&
+              prefs.putBool(kKeyButton, settings.button) > 0;
+    prefs.end();
+    return ok;
+}

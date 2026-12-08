@@ -1,0 +1,202 @@
+import { test, expect, Page } from '@playwright/test';
+import { serveIndex } from './support/webui';
+
+// Status display section of Board Settings (docs/fork/oled-display.md). GET/POST
+// /api/display are mocked with the shape of WebApiJson::displaySettingsJson(); the section
+// is shown only with available:true, and every save sends all the settings.
+
+interface DisplayJson {
+  available: boolean;
+  has_button: boolean;
+  default_pins: { sda: number | null; scl: number | null };
+  enabled: boolean;
+  sda: number | null;
+  scl: number | null;
+  address: number;
+  brightness: number;
+  rotate_180: boolean;
+  pixel_shift: boolean;
+  auto_off_min: number;
+  history: boolean;
+  button: boolean;
+}
+
+interface Mock {
+  display: DisplayJson | null;  // null: 404, as on a board without a display
+  posts: Record<string, unknown>[];
+  gets: number;
+  postStatus: number;
+  postError: string;
+}
+
+function s3Display(): DisplayJson {
+  return {
+    available: true, has_button: true, default_pins: { sda: 8, scl: 9 },
+    enabled: false, sda: 8, scl: 9, address: 60, brightness: 2, rotate_180: false,
+    pixel_shift: true, auto_off_min: 0, history: true, button: true,
+  };
+}
+
+let mock: Mock;
+
+async function routeAll(page: Page) {
+  await serveIndex(page);
+  await page.route('**/api/config', route => route.fulfill({ json: {} }));
+  await page.route('**/api/system-status', route => route.fulfill({
+    json: { wifi: { status: 'Connected', ssid: 'lab', ip: '192.168.1.50' }, ups: { status: 'Connected' } },
+  }));
+  await page.route('**/api/auth/status', route => route.fulfill({
+    json: { configured: true, authenticated: true, ap_mode: false, username: 'admin' },
+  }));
+  await page.route('**/api/board', route => route.fulfill({
+    json: {
+      id: 'esp32s3_devkit', label: 'ESP32-S3 DevKitC-1',
+      led: { present: true, on: true, level: 3, levels: 5 },
+      usb: { ports: [{ id: 'otg', label: 'USB OTG' }], port: 'otg' },
+      auto_shutdown: { on: false, available: true },
+    },
+  }));
+  await page.route('**/api/display', route => {
+    const req = route.request();
+    if (req.method() === 'GET') {
+      mock.gets++;
+      if (!mock.display) return route.fulfill({ status: 404, body: 'Not found' });
+      return route.fulfill({ json: mock.display });
+    }
+    const body = req.postDataJSON() as Record<string, unknown>;
+    mock.posts.push(body);
+    if (mock.postStatus !== 200) {
+      return route.fulfill({ status: mock.postStatus, json: { error: mock.postError } });
+    }
+    Object.assign(mock.display!, body);
+    return route.fulfill({ json: { success: true } });
+  });
+}
+
+// The checkbox is hidden behind the slider: click the switch, as a user does
+async function toggle(page: Page, id: string) {
+  await page.locator(`label.switch:has(#${id})`).click();
+}
+
+async function openBoardTab(page: Page) {
+  await page.goto('http://esp32.local/');
+  await page.locator('button.tab[data-target="board"]').click();
+  await expect(page.locator('#content-board')).toHaveClass(/active/);
+}
+
+test.describe('Status display section', () => {
+  test.beforeEach(async ({ page }) => {
+    mock = { display: s3Display(), posts: [], gets: 0, postStatus: 200, postError: '' };
+    await routeAll(page);
+  });
+
+  test('shows the saved settings; Save is enabled only after a change', async ({ page }) => {
+    await openBoardTab(page);
+    const section = page.locator('#display-section');
+    await expect(section).toBeVisible();
+    expect(mock.gets).toBe(1);
+    await expect(page.locator('#display-enabled')).not.toBeChecked();
+    await expect(page.locator('#display-enabled-state')).toHaveText('Off');
+    await expect(page.locator('#display-sda')).toHaveValue('8');
+    await expect(page.locator('#display-scl')).toHaveValue('9');
+    await expect(page.locator('#display-address')).toHaveValue('60');
+    await expect(page.locator('#display-auto-off')).toHaveValue('0');
+    await expect(page.locator('#display-level-picker button[data-level="2"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#display-pixel-shift')).toBeChecked();
+    await expect(page.locator('#display-history')).toBeChecked();
+    await expect(page.locator('#row-display-button')).toBeVisible();
+    await expect(page.locator('#display-button')).toBeChecked();
+    await expect(page.locator('#display-default-pins')).toHaveText('SDA 8, SCL 9');
+    await expect(page.locator('#btn-save-display')).toBeDisabled();
+
+    await toggle(page, 'display-enabled');
+    await expect(page.locator('#display-enabled-state')).toHaveText('On');
+    await expect(page.locator('#btn-save-display')).toBeEnabled();
+    await toggle(page, 'display-enabled');
+    await expect(page.locator('#btn-save-display')).toBeDisabled();
+  });
+
+  test('Save sends every setting and applies without a restart', async ({ page }) => {
+    await openBoardTab(page);
+    await toggle(page, 'display-enabled');
+    await page.locator('#display-sda').fill('4');
+    await page.locator('#display-scl').fill('5');
+    await page.locator('#display-address').selectOption('61');
+    await page.locator('#display-auto-off').selectOption('60');
+    await page.locator('#display-level-picker button[data-level="5"]').click();
+    await toggle(page, 'display-rotate');
+    await toggle(page, 'display-pixel-shift');
+    await toggle(page, 'display-history');
+    await toggle(page, 'display-button');
+    await page.locator('#btn-save-display').click();
+
+    await expect(page.locator('#display-result')).toContainText('Saved · applied now');
+    expect(mock.posts).toEqual([{
+      enabled: true, sda: 4, scl: 5, address: 61, brightness: 5, rotate_180: true,
+      pixel_shift: false, auto_off_min: 60, history: false, button: false,
+    }]);
+    await expect(page.locator('#btn-save-display')).toBeDisabled();
+    await expect(page.locator('#display-level-readout')).toHaveText('Level 5');
+  });
+
+  test('client-side checks stop the POST and frame the field', async ({ page }) => {
+    await openBoardTab(page);
+    await page.locator('#display-sda').fill('');
+    await page.locator('#btn-save-display').click();
+    await expect(page.locator('#display-error-text')).toHaveText('Enter the GPIO number of SDA');
+    await expect(page.locator('#f-display-sda')).toHaveClass(/invalid/);
+
+    await page.locator('#display-sda').fill('9');
+    await expect(page.locator('#display-error')).toBeHidden();
+    await page.locator('#btn-save-display').click();
+    await expect(page.locator('#display-error-text')).toHaveText('GPIO 9 is used for both SDA and SCL');
+    await expect(page.locator('#f-display-sda')).toHaveClass(/invalid/);
+    await expect(page.locator('#f-display-scl')).toHaveClass(/invalid/);
+    expect(mock.posts).toHaveLength(0);
+  });
+
+  test('a 400 of the firmware is shown inline on the field it names; the form keeps the input', async ({ page }) => {
+    mock.postStatus = 400;
+    mock.postError = 'GPIO 19 cannot be used for SCL: USB port of the UPS';
+    await openBoardTab(page);
+    await page.locator('#display-scl').fill('19');
+    await page.locator('#btn-save-display').click();
+    await expect(page.locator('#display-error-text')).toHaveText(mock.postError);
+    await expect(page.locator('#f-display-scl')).toHaveClass(/invalid/);
+    await expect(page.locator('#f-display-sda')).not.toHaveClass(/invalid/);
+    await expect(page.locator('#display-scl')).toHaveValue('19');
+    expect(mock.posts).toHaveLength(1);
+  });
+
+  test('no BOOT button on the board: the row is hidden and button is sent false', async ({ page }) => {
+    mock.display = { ...s3Display(), has_button: false, button: false };
+    await openBoardTab(page);
+    await expect(page.locator('#row-display-button')).toBeHidden();
+    await toggle(page, 'display-enabled');
+    await page.locator('#btn-save-display').click();
+    await expect(page.locator('#display-result')).toContainText('Saved');
+    expect(mock.posts[0]).toMatchObject({ enabled: true, button: false });
+  });
+});
+
+test.describe('Status display section on a board without a display', () => {
+  test('404: the section stays hidden', async ({ page }) => {
+    mock = { display: null, posts: [], gets: 0, postStatus: 200, postError: '' };
+    await routeAll(page);
+    await openBoardTab(page);
+    await expect(page.locator('#board-name')).toHaveText('ESP32-S3 DevKitC-1');
+    await expect.poll(() => mock.gets).toBe(1);
+    await expect(page.locator('#display-section')).toBeHidden();
+  });
+
+  test('available:false: the section stays hidden', async ({ page }) => {
+    mock = {
+      display: { ...s3Display(), available: false, has_button: false, default_pins: { sda: null, scl: null } },
+      posts: [], gets: 0, postStatus: 200, postError: '',
+    };
+    await routeAll(page);
+    await openBoardTab(page);
+    await expect.poll(() => mock.gets).toBe(1);
+    await expect(page.locator('#display-section')).toBeHidden();
+  });
+});
