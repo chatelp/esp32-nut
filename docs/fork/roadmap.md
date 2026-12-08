@@ -36,7 +36,7 @@ Before starting: open or comment an upstream issue to agree on the design with t
 
 ## 2. Hardware validation
 
-- Validate the Heemol board (XH-S3E module) with the Ellipse ECO 650 and report the result
+- Validate the Heemol board (678AB V0.0.1, N16R8 module) with the Ellipse ECO 650 and report the result
   upstream (tested models list).
 - Record the `usb_diagnostics.json` export of the Ellipse ECO 650 for future regression tests.
 
