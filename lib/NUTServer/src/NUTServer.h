@@ -78,6 +78,8 @@ public:
     // NUT username and password both set (US-125). Without them NUT clients can only read
     // the data, as upsd with no users in upsd.users: INSTCMD and SET VAR are refused
     bool hasCredentials() const { return _config.username.length() > 0 && _config.password.length() > 0; }
+    // Open client sessions, shown by the status display
+    uint8_t activeClientCount() const;
 
     // Occupa il primo slot libero per un client appena accettato e ne azzera lo stato.
     // -1 se gli slot sono esauriti: il rifiuto va nel System Log, al più una riga ogni

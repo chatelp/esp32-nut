@@ -2064,6 +2064,15 @@ void test_logout_frees_the_slot_for_reuse(void) {
     TEST_ASSERT_EQUAL(-1, server.openSession("10.0.0.51", 50051));
 }
 
+// Number of open sessions, shown by the status display (docs/fork/oled-display.md)
+void test_active_client_count_follows_sessions(void) {
+    TEST_ASSERT_EQUAL_UINT8(0, server.activeClientCount());
+    openClients(3);
+    TEST_ASSERT_EQUAL_UINT8(3, server.activeClientCount());
+    TEST_ASSERT_EQUAL_STRING("OK Goodbye\n", request(1, "LOGOUT").c_str());
+    TEST_ASSERT_EQUAL_UINT8(2, server.activeClientCount());
+}
+
 // Un client che riprova di continuo: una riga ogni NUT_LOG_INTERVAL_MS, con il conteggio
 void test_rejections_are_throttled(void) {
     openClients(8);
@@ -2793,6 +2802,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_eight_clients_then_rejected);
     RUN_TEST(test_open_and_logout_do_not_log);
     RUN_TEST(test_logout_frees_the_slot_for_reuse);
+    RUN_TEST(test_active_client_count_follows_sessions);
     RUN_TEST(test_rejections_are_throttled);
     RUN_TEST(test_clients_summary_only_on_change);
     RUN_TEST(test_inactivity_close_is_logged);
@@ -2913,6 +2923,7 @@ void setup() {
     RUN_TEST(test_list_cmd_and_client_unknown_ups);
     RUN_TEST(test_eight_clients_then_rejected);
     RUN_TEST(test_logout_frees_the_slot_for_reuse);
+    RUN_TEST(test_active_client_count_follows_sessions);
     RUN_TEST(test_rejections_are_throttled);
     RUN_TEST(test_clients_summary_only_on_change);
     UNITY_END();

@@ -362,16 +362,21 @@ String NUTServer::slotSummary() const {
     return out;
 }
 
+uint8_t NUTServer::activeClientCount() const {
+    uint8_t in_use = 0;
+    for (int i = 0; i < NUT_MAX_CLIENTS; i++) {
+        if (_clientActive[i]) in_use++;
+    }
+    return in_use;
+}
+
 void NUTServer::logClientsSummary(uint32_t now) {
     if (now - _lastSummaryMs < NUT_LOG_INTERVAL_MS) return;
     _lastSummaryMs = now;
     String summary = slotSummary();
     if (summary == _lastSummary) return;
     _lastSummary = summary;
-    int in_use = 0;
-    for (int i = 0; i < NUT_MAX_CLIENTS; i++) {
-        if (_clientActive[i]) in_use++;
-    }
+    const int in_use = activeClientCount();
     log("INFO", "[NUT] Clients: %d/%d in use%s%s", in_use, NUT_MAX_CLIENTS, in_use ? " - " : "",
         summary.c_str());
 }
