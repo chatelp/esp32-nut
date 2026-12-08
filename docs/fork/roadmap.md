@@ -40,8 +40,10 @@ Before starting: open or comment an upstream issue to agree on the design with t
 
 ## 2. Hardware validation
 
-- Validate the Heemol board (678AB V0.0.1, N16R8 module) with the Ellipse ECO 650 and report the result
-  upstream (tested models list).
+- Validate the Heemol board (678AB V0.0.1, N16R8 module) with the Ellipse ECO 650: **done on
+  2026-12-08** with v1.22.0 (`esp32-s3-standard`). The UPS is detected through the native port
+  (`EatonDriver`), and a mains pull test reports `OB DISCHRG` at once, then `OL` again.
+- Report the result upstream (tested models list): pending.
 - Record the `usb_diagnostics.json` export of the Ellipse ECO 650 for future regression tests.
 
 ## Backlog
