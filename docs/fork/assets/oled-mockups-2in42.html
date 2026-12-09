@@ -108,12 +108,26 @@ td:first-child{font-weight:700;white-space:nowrap}
 </div></section>
 
 <section class="band alt"><div class="wrap">
+<h2>Écran principal sans la ligne IP</h2>
+<p>La ligne IP du bas laisse sa place aux valeurs et à une courbe plus grande. Comparaison avec l'écran actuel.</p>
+<div class="grid" id="mainv"></div>
+<h3 style="margin-top:34px;font-size:20px">Dire que la courbe est la puissance</h3>
+<div class="grid" id="labv"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Démarrage : trois variantes animées (3 retenue)</h2>
+<p>Pour remplacer l'écran de démarrage actuel. Les trois suivent les vrais états des étapes (hôte USB, Wi-Fi, serveur NUT) ; ici, la séquence est simulée sur 11 s et recommence.</p>
+<div class="grid" id="boot"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
 <h2>Mode nuit</h2>
 <p>Au choix dans le Web UI : écran éteint, ou allumé au niveau 1. Plage horaire facultative (22:00 → 07:00 par défaut, heure locale NTP). L'appui long sur BOOT force ou annule le mode nuit jusqu'au prochain changement de plage.</p>
 <div class="grid" id="night"></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band alt"><div class="wrap">
 <h2>Pistes geek</h2>
 <p><strong>Retenues le 9 décembre : les sept, A à G.</strong> Chacune est montrée sur l'écran concerné. Sous chaque maquette : les données nécessaires et l'impact sur le marquage. Une page pouvant rester affichée (réglage « Stay on the page » ou carrousel), le décalage d'1 px s'applique à tous les écrans.</p>
 <div class="grid" id="geek"></div>
@@ -131,19 +145,19 @@ td:first-child{font-weight:700;white-space:nowrap}
 <p class="note">Écartées : graphe de <code>output.voltage</code> (fixe à 230,0 sur l'Ellipse ECO, donc plat) ; graphe de <code>ups.load</code> (même forme que la puissance, déjà tracée) ; icônes d'état à la place des codes (les codes NUT bruts ont été choisis, et l'en-tête porte déjà cloche, clients et Wi-Fi) ; jauge de batterie graphique (déjà là : 24×14 px, soit 10 × 6 mm sur le 2,42″).</p>
 </div></section>
 
-<section class="band alt"><div class="wrap">
+<section class="band"><div class="wrap">
 <h2>Écrans geek</h2>
 <p>Quatre écrans de plus dans le cycle du bouton BOOT, chacun activable dans le Web UI. Ordre proposé : Principal › Réseau › NUT › Système › Vu-mètre › Flux › Terminal › Jeu de la vie. Ils gardent l'en-tête d'état, donc une coupure reste visible ; les alertes prennent la main comme partout.</p>
 <div class="grid" id="fun"></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band alt"><div class="wrap">
 <h2>Accès admin par QR-code</h2>
 <p>Hors du cycle : un double appui court sur BOOT l'affiche, il faut donc être devant l'onduleur. À la luminosité de jour, même la nuit, pour que le téléphone le lise. Une alerte le remplace aussitôt (et annule le jeton).</p>
 <div class="grid" id="qr"></div>
 </div></section>
 
-<section class="band alt"><div class="wrap">
+<section class="band"><div class="wrap">
 <h2>Règles d'affichage</h2>
 <div class="rules">
 <div><h3>Priorité des écrans</h3><ul>
@@ -166,7 +180,7 @@ td:first-child{font-weight:700;white-space:nowrap}
 </div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band alt"><div class="wrap">
 <h2>Réglages dans le Web UI</h2>
 <div class="webui">
 <h3>Display (SSD1309 / SSD1306 128×64)</h3>
@@ -363,6 +377,70 @@ fb.text(62,3,'ADMIN');fb.text(62,12,'scan me');fb.big(62,25,'0:'+String(left).pa
 const QR=[
 {t:'Accès admin par QR-code',c:'double appui BOOT',d:'Un double appui court sur BOOT affiche pendant 60 s un QR-code qui ouvre une session admin complète dans le navigateur du téléphone, sans identifiant ni mot de passe. Le lien porte un jeton aléatoire neuf à chaque affichage, valable une seule fois et 2 min. QR illustratif : il ne se scanne pas, le firmware générera le vrai.',data:'Nouveau : jeton aléatoire (esp_random), sa date, et une route web qui l\'échange contre un cookie de session. Un encodeur QR (version 2, 25×25 modules, 2 px par module).',burn:'Aucun : 60 s au plus.',r:qrScreen},
 {t:'Après le scan',c:'5 s',d:'Dès que le jeton a servi, l\'écran le confirme avec l\'IP du téléphone pendant 5 s, puis revient à l\'écran précédent. Un second scan du même QR est refusé.',data:'IP du client web qui a utilisé le jeton.',burn:'Aucun.',r:(fb,f)=>qrScreen(fb,f,{used:true})}];
+// Boot variants. Mockup timeline t = f % 88 (11 s): USB done at 20, Wi-Fi at 44, NUT at 64, then hold.
+const bootT=f=>f%88;
+const bootSteps=t=>[t>=20?2:1,t>=44?2:t>=20?1:0,t>=64?2:t>=44?1:0]; // 0 pending, 1 in progress, 2 done
+const IUSB=['...#....','..###...','...#.##.','#..#.##.','#..#..#.','.####...','...#....','..###...'];
+const IWIFI=['.######.','#......#','..####..','.#....#.','...##...','...##...','........','........'];
+const ISRV=['########','#.#....#','########','#.#....#','########','#.#....#','########','........'];
+function iconState(fb,x,y,bm,st,f){bm.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='#'){if(st===2||(st===1&&f%4<2)||(st===0&&(i+j)%2===0))fb.px(x+i,y+j)}})}
+function bootBattery(fb,f){const t=bootT(f),st=bootSteps(t),done=st.filter(s=>s===2).length;
+fb.frame(10,4,104,30);fb.rect(114,13,3,12);
+const target=100*done/3,prev=100*Math.max(0,done-1)/3,since=t-[0,20,44,64][done];const w=Math.round(done?Math.min(target,prev+(target-prev)*Math.min(1,since/6)):0);
+const pulse=done<3?Math.round(2+2*Math.sin(f/2)):0;fb.rect(12,6,Math.min(100,w+pulse),26);
+fb.text(44,12,'NUT','x',2);if(done===3&&t%8<4)fb.bmp(26,15,BOLT,'x');
+[['USB',IUSB,21],['Wi-Fi',IWIFI,63],['NUT',ISRV,105]].forEach(([n,bm,c],i)=>{iconState(fb,c-4,37,bm,st[i],f);if(st[i]===2||(st[i]===1&&f%4<2))fb.text(c-Math.floor(fb.tw(n)/2),47,n)});
+fb.textC(56,'v1.22.0')}
+function bootScope(fb,f){const t=bootT(f),st=bootSteps(t);
+if(t<34){const amp=t<22?11:Math.round(11*(34-t)/12),xe=Math.min(127,Math.round(t*6.5));let py=null;
+for(let x=0;x<xe;x++){const y=24+Math.round(amp*Math.sin(x/42*2*Math.PI));if(py!==null)fb.line(x-1,py,x,y);py=y}
+fb.text(1,2,'230V AC');fb.textR(126,2,'50Hz');fb.text(1,56,'mains in');return}
+const n=Math.min(9,Math.floor((t-34)/2));fb.text(10,4,'ESP32 NUT'.slice(0,n),1,2);if(t>=54)fb.textC(22,'v1.22.0 chatelp');
+// heartbeat line with one blip per finished step
+let py=null;for(let x=0;x<127;x++){let y=40;[21,63,105].forEach((c,i)=>{if(st[i]===2){const d=x-c;if(d===-2)y=37;else if(d===-1)y=31;else if(d===0)y=45;else if(d===1)y=38}});if(py===null)fb.px(x,y);else fb.line(x-1,py,x,y);py=y}
+[['USB',21],['Wi-Fi',63],['NUT',105]].forEach(([n,c],i)=>{if(st[i]===2||(st[i]===1&&f%4<2))fb.text(c-Math.floor(fb.tw(n)/2),50,n)})}
+function bootTerm(fb,f){const t=bootT(f);
+const L=[[0,'ESP32 NUT v1.22.0'],[6,'usb host'],[20,'ups EATON Ellipse'],[24,'wifi Maison'],[44,'ip 192.168.1.39'],[48,'nut :3493'],[66,'ready']];
+const okAt={1:20,3:44,5:64};let y=10,cx=0,cy=10;fb.rect(0,0,127,9);
+L.forEach(([at,txt],i)=>{if(t<at)return;const shown=txt.slice(0,Math.max(1,(t-at)*4));let line=shown;
+if(okAt[i]!==undefined&&shown===txt)line=t>=okAt[i]?txt.padEnd(19,'.')+'ok':txt+'.'.repeat((t-at)%4);
+if(i===0){fb.text(1,1,line,0);return}fb.text(0,y,line);cx=6*line.length;cy=y;y+=8});
+if(f%8<4&&t>=6)fb.rect(Math.min(121,cx+1),cy,5,7)}
+const BOOTV=[
+{t:'Batterie qui se charge',c:'variante 1',tag:'1',d:'Une grande batterie se remplit d\'un tiers à chaque étape terminée, avec « NUT » en vidéo inverse et un léger battement pendant l\'attente. Dessous, trois icônes : en pointillés en attente, clignotantes en cours, pleines quand c\'est fait. Éclair quand tout est prêt.',data:'Les trois états d\'étape (BootStep) et la version, déjà dans DisplayState.',burn:'Aucun : quelques secondes.',r:bootBattery},
+{t:'Oscilloscope',c:'variante 2',tag:'2',d:'Une sinusoïde secteur se dessine sur tout l\'écran, s\'amortit en ligne plate, puis « ESP32 NUT » s\'écrit lettre par lettre. La ligne devient un électrocardiogramme : un battement par étape terminée, le nom de l\'étape dessous.',data:'Les mêmes états d\'étape ; l\'intro de 3 s ne dépend de rien.',burn:'Aucun.',r:bootScope},
+{t:'Console rétro',c:'variante 3, retenue',tag:'3 ✓',d:'Un démarrage façon BIOS : les lignes se tapent avec un curseur, chaque étape finit par des points puis « ok ». Ajoute le modèle d\'onduleur, le SSID et l\'IP dès qu\'ils sont connus.',data:'États d\'étape, version, ups.mfr et ups.model, SSID, IP, port NUT : tout existe.',burn:'Aucun.',r:bootTerm}];
+// Main screen without the IP line: full-width history (127 samples, 30 s), rows 46..59, ticks row 61, baseline row 62
+function histFull(fb,f){const off=Math.floor(f/4)%300,w=HIST.slice(off,off+127);fb.plot(0,46,59,w,6);
+for(let i=0;i<127;i+=2)fb.px(i,62);for(let i=126;i>=0;i-=20)fb.px(i,61);return w}
+function mainNoIp(fb,f,v){const o=MAIN;hdr(fb,o.st,{wifi:3,cl:2,beep:true,clock:'14:27',march:true},f);
+batt(fb,0,15,o.pct,false,f);fb.big(30,13,String(o.pct).padStart(3,' '),10,18,2);fb.text(71,24,'%');
+fb.text(82,13,'RT');fb.textR(126,13,mmss(o.rt));fb.textR(126,21,o.w+' W');fb.textR(126,29,o.v+' V');
+const w=histFull(fb,f);
+if(v==='A'){fb.text(82,37,'LD');fb.textR(126,37,o.ld+'%')}
+else{fb.text(0,37,'LD '+o.ld+'%');fb.textR(126,37,'max '+Math.max(...w)+'W')}}
+// Variant C: right column unchanged, full-width curve rows 40..51, ticks row 52, baseline row 53, values under the curve at y 56
+function mainUnder(fb,f){const o=MAIN;hdr(fb,o.st,{wifi:3,cl:2,beep:true,clock:'14:27',march:true},f);batt(fb,0,15,o.pct,false,f);fb.big(30,13,String(o.pct).padStart(3,' '),10,18,2);fb.text(71,24,'%');fb.text(82,13,'RT');fb.textR(126,13,mmss(o.rt));fb.textR(126,22,o.v+' V');
+const off=Math.floor(f/4)%300,w=HIST.slice(off,off+127);fb.plot(0,40,51,w,6);
+for(let i=0;i<127;i+=2)fb.px(i,53);for(let i=126;i>=0;i-=20)fb.px(i,52);
+fb.text(0,56,'LD '+o.ld+'%');fb.textR(126,56,w[126]+' W')}
+// Labelling the curve as power: 'dot' = marker on the newest point + dotted drop line to the live value; 'pwr' = label PWR
+function mainLabel(fb,f,mode){const o=MAIN;hdr(fb,o.st,{wifi:3,cl:2,beep:true,clock:'14:27',march:true},f);batt(fb,0,15,o.pct,false,f);fb.big(30,13,String(o.pct).padStart(3,' '),10,18,2);fb.text(71,24,'%');fb.text(82,13,'RT');fb.textR(126,13,mmss(o.rt));fb.textR(126,22,o.v+' V');
+const off=Math.floor(f/4)%300,w=HIST.slice(off,off+127);const lo0=Math.min(...w),hi0=Math.max(...w),sp=Math.max(6,hi0-lo0),lo=(lo0+hi0)/2-sp/2;
+const last=51-Math.round(11*(w[126]-lo)/sp);
+if(mode.includes('dot')){fb.plot(0,40,51,w.slice(0,122),6);fb.line(121,51-Math.round(11*(w[121]-lo)/sp),122,last);fb.rect(122,last-2,5,5);fb.rect(123,last-1,3,3,0);fb.px(124,last);for(let y=last+3;y<55;y++)fb.px(124,y)}
+else fb.plot(0,40,51,w,6);
+for(let i=0;i<123;i+=2)fb.px(i,53);for(let i=126;i>=0;i-=20)if(i<123)fb.px(i,52);
+fb.text(0,56,'LD '+o.ld+'%');fb.textR(126,56,(mode.includes('pwr')?'PWR ':'')+w[126]+' W')}
+const LABV=[
+{t:'Repère sur le dernier point',c:'étiquette 1',tag:'1',d:'Le point le plus récent de la courbe est une cible 5×5, reliée par un trait vertical à la puissance en bas à droite : la courbe « tombe » sur sa valeur.',data:'Rien de nouveau.',burn:'Faible.',r:(fb,f)=>mainLabel(fb,f,'dot')},
+{t:'Étiquette PWR',c:'étiquette 2',tag:'2',d:'La valeur du bas devient « PWR 112 W », sur le modèle de « LD 17% » et « RT » : la ligne du bas se lit comme une légende de la courbe.',data:'Rien de nouveau.',burn:'Faible.',r:(fb,f)=>mainLabel(fb,f,'pwr')},
+{t:'Les deux',c:'étiquette 1 + 2, retenue',tag:'1+2 ✓',d:'Repère et étiquette ensemble.',data:'Rien de nouveau.',burn:'Faible.',r:(fb,f)=>mainLabel(fb,f,'dot pwr')}];
+const MAINV=[
+{t:'Actuel',c:'A + B + G',d:'Pour comparer : la ligne IP colle aux chiffres de la charge, et la courbe n\'a que 12 lignes.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27',bigHist:true,march:true})},
+{t:'Courbe pleine largeur',c:'variante A',tag:'A',d:'Plus de ligne IP : la charge rejoint la colonne de droite (RT, W, V, LD). La courbe prend toute la largeur (127 points de 30 s, environ 1 h) sur 14 lignes, avec 3 lignes vides au-dessus. Repère toutes les 10 min.',data:'Rien de nouveau. L\'IP et l\'état « Wi-Fi lost » passent sur la page Réseau ; la croix Wi-Fi de l\'en-tête reste.',burn:'Faible.',r:(fb,f)=>mainNoIp(fb,f,'A')},
+{t:'Courbe + maximum',c:'variante B',tag:'B',d:'Même courbe pleine largeur. La charge passe sous la batterie (LD 17%) et la place libérée à droite affiche le maximum de la courbe sur l\'heure : on sait tout de suite quelle hauteur représente le haut de la courbe.',data:'Le maximum se calcule sur le tampon existant.',burn:'Faible.',r:(fb,f)=>mainNoIp(fb,f,'B')},
+{t:'Valeurs sous la courbe',c:'variante C, retenue',tag:'C ✓',d:'Le haut ne bouge pas (RT, W, V comme aujourd\'hui). La courbe passe en pleine largeur au même endroit, et la ligne libérée en bas, 2 lignes sous la courbe, porte la charge à gauche et la puissance en temps réel à droite, sous le point le plus récent. La colonne de droite garde RT et V.',data:'Rien de nouveau.',burn:'Faible.',r:mainUnder}];
 const LV=[0,.2,.38,.58,.8,1];
 let lvl=2,shift=true,frame=0,cal=1;
 try{cal=(+localStorage.getItem('oledCal')||100)/100}catch(e){}
@@ -371,7 +449,7 @@ document.documentElement.style.setProperty('--cal',cal);
 const cards=[];
 function mk(root,list){root.innerHTML=list.map(s=>`<article class="card"><div class="mod"><i class="hole h1"></i><i class="hole h2"></i><i class="hole h3"></i><i class="hole h4"></i><div class="pins"><span></span><span></span><span></span><span></span></div><div class="lbl"><i>GND</i><i>VCC</i><i>SCL</i><i>SDA</i></div><div class="glass"><canvas width="1" height="1" role="img" aria-label="Écran ${s.t}"></canvas></div></div><h3>${s.tag?`<span class="tag">${s.tag}</span>`:''}${s.t}${s.c?`<code>${s.c}</code>`:''}</h3><p>${s.d}</p>${s.data?`<dl><dt>Données</dt><dd>${s.data}</dd><dt>Marquage</dt><dd>${s.burn}</dd></dl>`:''}</article>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:list[i]}))}
-mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);mk(document.getElementById('qr'),QR);
+mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);mk(document.getElementById('qr'),QR);mk(document.getElementById('boot'),BOOTV);mk(document.getElementById('mainv'),MAINV);mk(document.getElementById('labv'),LABV);
 {const TH=[['Network',GEEK[4]],['NUT',GEEK[5]],['System',GEEK[6]],['VU meter',FUN[0]],['Energy flow',FUN[1]],['NUT terminal',FUN[2]],['Game of Life',FUN[3]]];const root=document.getElementById('thumbs');
 root.innerHTML=TH.map(([n])=>`<label><span><input type="checkbox" checked> ${n}</span><div class="tg"><canvas width="1" height="1" role="img" aria-label="Aperçu ${n}"></canvas></div></label>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:TH[i][1]}))}

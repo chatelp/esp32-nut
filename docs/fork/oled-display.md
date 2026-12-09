@@ -80,17 +80,18 @@ RSSI to bars: ≥ −60 dBm: 4, ≥ −70: 3, ≥ −80: 2, otherwise 1.
 | Battery icon | frame 0,15 24×14, tip 24,19 2×6, fill 2,17 up to 20×10 | `battery.charge` |
 | Charge | small 7-segment at 30,13, right-aligned on 3 digits; `%` at 71,24 | `battery.charge` |
 | `RT` + runtime | label 82,13; value right-aligned to x 126 | `battery.runtime`, `mm:ss`, `NhMM` from one hour |
-| Power | right-aligned at 126,22, `112 W` | `ups.realpower` |
-| Output voltage | right-aligned at 126,31, `230 V` | `output.voltage` |
-| Load | `LD` at 0,40; value `n%` at 0,48 | `ups.load` |
-| Power history | x 26–126, rows 40–53 (see "Power history") | `ups.realpower` |
-| Network line | IP at 0,55; RSSI right-aligned at 126,55 (`-58dBm`) | STA IP, RSSI |
+| Output voltage | right-aligned at 126,22, `230 V` | `output.voltage` |
+| Power history | x 0–126, rows 40–53 (see "Power history") | `ups.realpower` |
+| Load | `LD n%` at 0,56 | `ups.load` |
+| Live power | `PWR <n> W` right-aligned at 126,56, under the newest point of the history | `ups.realpower` |
 
 `OL CHRG`: same layout; the bolt bitmap is XOR-drawn in the battery at 9,18 and the fill grows
 from the current charge to full, one step per second, then restarts.
 
-Wi-Fi lost (UPS fine, STA down): same screen, header Wi-Fi cross, clients 0, and the network
-line reads `Wi-Fi lost, retry N`.
+The main screen has no network line since 2026-12-09 (variant C of the mockups): the IP, the
+RSSI and the Wi-Fi state are on the Network screen. Wi-Fi lost (UPS fine, STA down): same
+screen, header Wi-Fi cross, clients 0; the Network screen shows `Wi-Fi lost, retry N` in place
+of its `IP` line.
 
 ### On battery: `OB DISCHRG`
 
@@ -133,9 +134,26 @@ fill 6,30 up to 115×7; percentage centred at y 43; `do not unplug` centred at y
 
 ### Boot
 
-`ESP32 NUT` in text ×2 centred at y 4; `v<version> chatelp` centred at y 22; three steps at
-x 8, y 35/44/53 (`USB host`, `Wi-Fi`, `NUT server`), each with a right-aligned state at x 118:
-animated dots while in progress, `ok` when done.
+A retro console, chosen on 2026-12-09 (variant 3 of the mockups). It replaces the boot screen
+of 2026-12-08.
+
+- Inverted title band 0,0 127×9 with `ESP32 NUT v<version>` in black at 1,1.
+- Then one line every 8 rows from y 10 (six lines at most, y 10 to 50), each typed in at
+  4 characters per frame of 125 ms when it appears:
+
+| Line | Appears when | End of line |
+|---|---|---|
+| `usb host` | at once | dots growing while in progress; padded with `.` to 19 columns then `ok` when the USB step is done |
+| `ups <ups.mfr> <ups.model>` (cut at 21 characters) | the UPS is identified | none |
+| `wifi <ssid>` | the Wi-Fi step starts | dots, then `ok` as for USB |
+| `ip <ip>` | the STA link has an address | none |
+| `nut :<port>` | the NUT step starts | dots, then `ok` as for USB |
+| `ready` | the three steps are done | none |
+
+- A 5×7 block cursor blinks at 1 Hz one column right of the last character typed.
+- The screen stays up to one second after `ready`, then the normal screen selection applies.
+- A line whose data never comes (no UPS, no Wi-Fi) stays at its dots; the boot screen ends with
+  the steps, as before.
 
 ### Night clock
 
@@ -241,18 +259,21 @@ the remaining display time `0:SS` in small 7-segment at y 25, `one use` (y 47), 
 
 ## Power history
 
-The band right of the load value is an oscilloscope of real NUT data; it replaces the load bar of
-2026-12-08. The Eaton
+The band between the values and the bottom line is an oscilloscope of real NUT data; it
+replaces the load bar of 2026-12-08. The Eaton
 Ellipse ECO reports neither `input.voltage` nor `input.frequency` (see the recorded registry
 `test/test_record_replay/golden/eaton_ellipse_eco_650_vid0463_pidffff_issue112.registry.txt`), so
 the trace uses `ups.realpower`, which moves with the load.
 
-- One sample every 36 s, 101 samples in x 26–126: about one hour, newest on the right.
+- One sample every 30 s, 127 samples in x 0–126: about one hour, newest on the right.
 - Auto-scaled to the visible window with a minimum span of 6 W, drawn as a connected line over
   rows 40 (max) to 51 (min); a flat window draws on the middle row.
-- Baseline on row 53, one pixel every 2; a tick on row 52 every 17 columns (10 minutes),
-  counted from the newest sample.
-- Kept in RAM only (101 bytes); empty after a reboot (the line starts from the right).
+- The newest sample is a 5×5 target (outer square, dark 3×3 inside, centre pixel lit) at
+  x 122–126, centred on its row; the line stops at x 122. A vertical line at x 124 joins the
+  target to row 54, just above `PWR`, to show that the curve is the power.
+- Baseline on row 53, one pixel every 2; a tick on row 52 every 20 columns (10 minutes),
+  counted from the newest sample. Rows 54–55 stay dark above the bottom line.
+- Kept in RAM only (127 bytes); empty after a reboot (the line starts from the right).
 - On battery the screen changes to the on-battery layout; sampling continues.
 - When the UPS does not report `ups.realpower`, `ups.load` is used instead; with neither, a plain
   separator line is drawn.
@@ -334,7 +355,7 @@ of the mockup), so that the user sees what it enables.
 | Data | Source | Status |
 |---|---|---|
 | Local time | `sys.clock_min` | exists |
-| Power history, 101 samples | `PowerHistory` | exists, new width and period |
+| Power history, 127 samples every 30 s, full width | `PowerHistory` | exists, new rows and x origin |
 | RSSI history, 87 samples every 10 s | `net.rssi_dbm` | new buffer |
 | Chip temperature history, 69 samples every minute | `sys.chip_temp_c` | new buffer |
 | NUT sessions: peer IP and connection time | `NUTServer` keeps the peer IP per slot | connection time new; both to expose through the display state |
