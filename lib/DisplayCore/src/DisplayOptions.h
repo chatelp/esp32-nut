@@ -21,6 +21,7 @@ struct DisplayOptions {
     uint16_t night_start_min = 22 * 60;  // local time, minutes after midnight
     uint16_t night_end_min = 7 * 60;
     PageReturn page_return = PageReturn::AFTER_30_S;
+    bool admin_qr = true;      // double press of BOOT: admin access QR code
     bool page_network = true;  // secondary screens reached with the BOOT button
     bool page_nut = true;
     bool page_system = true;

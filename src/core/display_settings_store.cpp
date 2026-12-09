@@ -26,6 +26,7 @@ static const char* kKeyPageVu = "pagevu";
 static const char* kKeyPageFlow = "pageflow";
 static const char* kKeyPageTerminal = "pageterm";
 static const char* kKeyPageLife = "pagelife";
+static const char* kKeyAdminQr = "adminqr";
 
 DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
     DisplaySettings s = displayDefaultsFor(board);
@@ -54,6 +55,7 @@ DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
     s.page_flow = prefs.getBool(kKeyPageFlow, s.page_flow);
     s.page_terminal = prefs.getBool(kKeyPageTerminal, s.page_terminal);
     s.page_life = prefs.getBool(kKeyPageLife, s.page_life);
+    s.admin_qr = prefs.getBool(kKeyAdminQr, s.admin_qr);
     prefs.end();
     const DisplaySettings clean = sanitizeDisplay(board, s);
     if (s.enabled && !clean.enabled) {
@@ -88,7 +90,8 @@ bool DisplaySettingsStore::save(const DisplaySettings& settings) {
               prefs.putBool(kKeyPageVu, settings.page_vu) > 0 &&
               prefs.putBool(kKeyPageFlow, settings.page_flow) > 0 &&
               prefs.putBool(kKeyPageTerminal, settings.page_terminal) > 0 &&
-              prefs.putBool(kKeyPageLife, settings.page_life) > 0;
+              prefs.putBool(kKeyPageLife, settings.page_life) > 0 &&
+              prefs.putBool(kKeyAdminQr, settings.admin_qr) > 0;
     prefs.end();
     return ok;
 }

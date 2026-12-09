@@ -142,6 +142,16 @@ AuthResponse AuthService::login(const String& body, uint32_t now) {
     return res;
 }
 
+AuthResponse AuthService::adminLinkLogin(AdminLink& link, const char* token, const char* client, uint32_t now) {
+    if (!credentials_.hasCredentials()) return error(409, "setup_required");
+    if (!link.redeem(token, client, now)) return error(401, "invalid_link");
+    AuthResponse res;
+    res.status = 200;
+    res.body = successBody(credentials_.username());
+    res.set_cookie = sessionCookie(sessions_.create(now, false));
+    return res;
+}
+
 AuthResponse AuthService::createInitialCredentials(const String& body, uint32_t now) {
     String username, password;
     bool remember = false;

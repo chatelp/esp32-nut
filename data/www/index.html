@@ -1461,6 +1461,23 @@
                                     </div>
                                 </div>
 
+                                <!-- Double press of the BOOT button, shown with the button row -->
+                                <div class="board-row" id="row-display-admin-qr" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">Admin access QR code</span>
+                                        <span class="board-hint">A double press shows for 60 s a QR code that opens an
+                                            admin session on a phone, without the password. Each code works once and
+                                            for 2 minutes; anyone who sees the screen meanwhile can use it.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-admin-qr" aria-label="Admin access QR code">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-admin-qr-state">Off</span>
+                                    </div>
+                                </div>
+
                                 <!-- Screens of the BOOT button, shown with the button row -->
                                 <div class="board-row display-page-row" hidden>
                                     <div class="board-label">

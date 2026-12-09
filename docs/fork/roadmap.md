@@ -54,9 +54,8 @@ default. Design approved on 2026-12-08 and extended on 2026-12-09:
 - Implemented on `feature/oled-display` with a driver of its own (no new dependency): main,
   on-battery, alert, boot console and night clock screens; Network, NUT and System pages; VU
   meter, energy flow, NUT terminal and Game of Life; Display tab of the web UI with a thumbnail
-  per screen. Running on the reference unit with the 2.42" SSD1309 module.
-- Pending: the admin access QR code, which needs a QR encoder and the maintainer's agreement on
-  its security.
+  per screen, and the admin access QR code (in-house QR encoder, one-use token, on by default as
+  decided on 2026-12-09). Running on the reference unit with the 2.42" SSD1309 module.
 
 ## Backlog
 

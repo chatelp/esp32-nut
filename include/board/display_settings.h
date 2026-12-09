@@ -38,6 +38,7 @@ struct DisplaySettings {
     bool page_flow;
     bool page_terminal;
     bool page_life;
+    bool admin_qr;        // double press of BOOT: admin access QR code
 };
 
 static const uint8_t DISPLAY_LEVELS = 5;
@@ -109,6 +110,7 @@ inline DisplaySettings displayDefaultsFor(const BoardConfig& b) {
     s.page_flow = true;
     s.page_terminal = true;
     s.page_life = true;
+    s.admin_qr = true;
     return s;
 }
 
@@ -120,7 +122,7 @@ inline bool operator==(const DisplaySettings& a, const DisplaySettings& b) {
            a.night_start_min == b.night_start_min && a.night_end_min == b.night_end_min &&
            a.page_return == b.page_return && a.page_network == b.page_network && a.page_nut == b.page_nut &&
            a.page_system == b.page_system && a.page_vu == b.page_vu && a.page_flow == b.page_flow &&
-           a.page_terminal == b.page_terminal && a.page_life == b.page_life;
+           a.page_terminal == b.page_terminal && a.page_life == b.page_life && a.admin_qr == b.admin_qr;
 }
 
 inline bool operator!=(const DisplaySettings& a, const DisplaySettings& b) {

@@ -8,7 +8,9 @@
 #include "DisplayOptions.h"
 #include "DisplayState.h"
 #include "FrameBuffer.h"
+#include "AdminLinkPort.h"
 #include "PowerHistory.h"
+#include "QrCode.h"
 #include "ScreenRenderer.h"
 #include "ScreenSelector.h"
 
@@ -22,8 +24,12 @@
  * (long press, schedule) and auto-off with wake-up on alert, pixel shift every 60 s, the local
  * runtime countdown and the on-battery timer, the sampling of the trends (power every 30 s,
  * RSSI and NUT requests every 10 s, chip temperature every minute, the VU peak every second),
- * the arrival of NUT exchanges, the Game of Life generations and the animation clock.
+ * the arrival of NUT exchanges, the Game of Life generations and the animation clock, and the
+ * admin access QR code (double press, 60 s, 5 s confirmation after the scan).
  */
+// Admin access QR code, shown over any screen but an alert
+enum class AdminView : uint8_t { NONE, QR, OPENED };
+
 class DisplayController {
 public:
     static const uint32_t PAGE_TIMEOUT_MS = 30000;
@@ -35,8 +41,12 @@ public:
     static const uint32_t SHIFT_PERIOD_MS = 60000;
     static const uint32_t PEAK_PERIOD_MS = 1000;   // one power reading a second for the VU peak
     static const uint32_t LIFE_PERIOD_MS = 500;    // one generation every half second
+    static const uint32_t QR_SHOW_MS = 60000;
+    static const uint32_t OPENED_SHOW_MS = 5000;
 
     void configure(const DisplayOptions& options);
+    // Source of the admin access tokens; without one the double press is off
+    void setAdminLink(AdminLinkPort* link) { link_ = link; }
 
     // Called about every 50 ms with the latest state (refreshed once a second) and the button
     // level (true = pressed). Renders the frame.
@@ -55,6 +65,7 @@ public:
     Screen screen() const { return screen_; }
     DisplayPage page() const { return page_; }
     const LifeGrid& life() const { return life_; }
+    AdminView adminView() const { return admin_; }
 
 private:
     void trackScreen(const DisplayState& s, Screen screen);
@@ -70,7 +81,10 @@ private:
     DisplayPage nextPage(DisplayPage page) const;
     uint8_t pageNumber(DisplayPage page) const;
     uint8_t pageCount() const;
-    void handleButton(ButtonEvent event, uint32_t now_ms);
+    void handleButton(ButtonEvent event, const DisplayState& s, uint32_t now_ms);
+    bool adminQrEnabled() const;
+    void showAdminQr(const DisplayState& s, uint32_t now_ms);
+    void followAdmin(uint32_t now_ms);
     void followSchedule(const DisplayState& s);
     bool idleExpired(uint32_t now_ms) const;
     ScreenContext context(uint32_t now_ms) const;
@@ -123,6 +137,12 @@ private:
     uint32_t nut_log_seq_ = 0;
     uint32_t terminal_at_ms_ = 0;  // when the newest NUT exchange was seen
     uint32_t life_at_ms_ = 0;      // last generation
+
+    AdminLinkPort* link_ = nullptr;
+    AdminView admin_ = AdminView::NONE;
+    uint32_t admin_at_ms_ = 0;  // when the QR code or the confirmation showed
+    QrCode qr_;
+    char admin_client_[16] = {};
 };
 
 #endif  // DISPLAY_CONTROLLER_H

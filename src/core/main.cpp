@@ -31,6 +31,7 @@
 #include "core/time_settings_store.h"
 #include "core/display_settings_store.h"
 #include "display/display_service.h"
+#include "display/admin_link_bridge.h"
 #include <Wire.h>
 
 USBHostUPS usb_ups;
@@ -55,6 +56,7 @@ static EthSpiStore eth_spi_store;  // US-126
 static DisplaySettingsStore display_settings_store;
 static Ssd1306Panel display_panel(Wire);
 static DisplayService display_service(display_panel);
+static AdminLinkBridge admin_link_bridge(web_server.adminLink());
 
 // Custom variables of the NUT Server page, NVS "nutovr" (US-115). Read by the NUT server
 // and replaced by the web server, both from loop(): no lock needed
@@ -368,6 +370,7 @@ void setup() {
             display_service.setOta(active, percent, new_version);
         });
     }
+    display_service.setAdminLink(&admin_link_bridge);
     display_service.setSources({ &usb_ups, &network_mgr, &nut_server, &chip_temperature.reading(), &ntp_clock });
     web_server.setStatusLed(&diagnostic_led);
     web_server.setAutoShutdown(&auto_shutdown);

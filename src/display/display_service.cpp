@@ -120,6 +120,7 @@ void DisplayService::configureController() {
     options.page_flow = _settings.page_flow;
     options.page_terminal = _settings.page_terminal;
     options.page_life = _settings.page_life;
+    options.admin_qr = _settings.admin_qr;
     _controller.configure(options);
 }
 

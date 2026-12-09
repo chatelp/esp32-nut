@@ -5327,6 +5327,23 @@ body.auth-page {
                                     </div>
                                 </div>
 
+                                <!-- Double press of the BOOT button, shown with the button row -->
+                                <div class="board-row" id="row-display-admin-qr" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">Admin access QR code</span>
+                                        <span class="board-hint">A double press shows for 60 s a QR code that opens an
+                                            admin session on a phone, without the password. Each code works once and
+                                            for 2 minutes; anyone who sees the screen meanwhile can use it.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-admin-qr" aria-label="Admin access QR code">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-admin-qr-state">Off</span>
+                                    </div>
+                                </div>
+
                                 <!-- Screens of the BOOT button, shown with the button row -->
                                 <div class="board-row display-page-row" hidden>
                                     <div class="board-label">
@@ -11190,7 +11207,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ['page_vu', 'display-page-vu'],
             ['page_flow', 'display-page-flow'],
             ['page_terminal', 'display-page-terminal'],
-            ['page_life', 'display-page-life']
+            ['page_life', 'display-page-life'],
+            ['admin_qr', 'display-admin-qr']
         ];
         // The fields an error can frame in red
         const DISPLAY_PIN_FIELDS = {
@@ -11355,7 +11373,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const level = Number(display.brightness);
             displayLevel = Number.isInteger(level) && level >= 1 && level <= displayLevelBtns.length ? level : 2;
             // The screens are reached with the BOOT button only
-            displaySection.querySelectorAll('#row-display-button, .display-page-row').forEach(row => {
+            displaySection.querySelectorAll('#row-display-button, #row-display-admin-qr, .display-page-row').forEach(row => {
                 row.hidden = display.has_button !== true;
             });
             const def = display.default_pins || {};

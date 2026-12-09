@@ -43,6 +43,8 @@ public:
     // Settings saved in the web UI, applied at once
     void apply(const DisplaySettings& settings);
     void setSources(const DisplaySources& sources) { _sources = sources; }
+    // Tokens of the admin access QR code (double press of BOOT)
+    void setAdminLink(AdminLinkPort* link) { _controller.setAdminLink(link); }
     // Why the setup access point is running, shown on the SETUP AP screen
     void setApReason(const char* reason);
 

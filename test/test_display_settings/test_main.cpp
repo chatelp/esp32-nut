@@ -52,6 +52,7 @@ void test_defaults_are_off_and_follow_the_spec(void) {
     TEST_ASSERT_TRUE(d.page_flow);
     TEST_ASSERT_TRUE(d.page_terminal);
     TEST_ASSERT_TRUE(d.page_life);
+    TEST_ASSERT_TRUE(d.admin_qr);
 }
 
 void test_page_return_is_checked_and_sanitized(void) {

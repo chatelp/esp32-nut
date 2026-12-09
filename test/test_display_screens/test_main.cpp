@@ -9,6 +9,7 @@
 #include "LifeGrid.h"
 #include "ScreenRenderer.h"
 #include "Trend.h"
+#include "QrCode.h"
 
 // Screen choice, power history and layouts of the status display (docs/fork/oled-display.md).
 // Positions are the spec coordinates; text is compared with the same string drawn alone.
@@ -1287,6 +1288,55 @@ void test_page_on_battery_keeps_inverted_header(void) {
     assertTextAt(fb, 0, 14, "SSID Maison");
 }
 
+// ---- admin access QR code ----
+
+void test_admin_qr_draws_2x2_modules_and_the_right_column(void) {
+    QrCode qr;
+    TEST_ASSERT_TRUE(qr.encode("HTTP://192.168.1.39/Q/ABCDEFGHJKMN"));
+    fb.clear();
+    fb.fillRect(0, 0, 128, 64);  // the screen is cleared first
+    ScreenRenderer::drawAdminQr(fb, qr, 42);
+    char msg[48];
+    for (uint8_t y = 0; y < QrCode::SIZE; y++) {
+        for (uint8_t x = 0; x < QrCode::SIZE; x++) {
+            for (uint8_t d = 0; d < 4; d++) {
+                snprintf(msg, sizeof(msg), "module %u,%u", x, y);
+                TEST_ASSERT_EQUAL_MESSAGE(qr.module(x, y), fb.pixel(4 + 2 * x + d % 2, 7 + 2 * y + d / 2), msg);
+            }
+        }
+    }
+    // Dark quiet zone around the code
+    for (int16_t x = 0; x < 58; x++) {
+        TEST_ASSERT_FALSE(fb.pixel(x, 6));
+        TEST_ASSERT_FALSE(fb.pixel(x, 57));
+    }
+    for (int16_t y = 0; y < 64; y++) {
+        TEST_ASSERT_FALSE(fb.pixel(3, y));
+        TEST_ASSERT_FALSE(fb.pixel(54, y));
+    }
+    assertTextAt(fb, 62, 3, "ADMIN");
+    assertTextAt(fb, 62, 12, "scan me");
+    assertTextAt(fb, 62, 47, "one use");
+    assertTextAt(fb, 62, 56, "2 min");
+    FrameBuffer ref;
+    ref.segmentText(62, 25, "0:42", FrameBuffer::SEG_SMALL);
+    for (int16_t y = 25; y < 43; y++) {
+        for (int16_t x = 62; x < 128; x++) TEST_ASSERT_EQUAL(ref.pixel(x, y), fb.pixel(x, y));
+    }
+}
+
+void test_admin_opened_names_the_client(void) {
+    fb.clear();
+    fb.fillRect(0, 0, 128, 64);
+    ScreenRenderer::drawAdminOpened(fb, "192.168.1.20");
+    assertTextAt(fb, 1, 2, "ADMIN OPENED");
+    for (int16_t x = 0; x < 128; x++) TEST_ASSERT_TRUE(fb.pixel(x, 11));
+    assertTextAt(fb, 0, 20, "from 192.168.1.20");
+    assertTextAt(fb, 0, 32, "session as admin");
+    assertTextAt(fb, 0, 44, "link now used up");
+    TEST_ASSERT_FALSE(fb.pixel(127, 63));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_selector_priority_order);
@@ -1348,5 +1398,7 @@ int main(int, char**) {
     RUN_TEST(test_nut_page_without_clients_or_requests);
     RUN_TEST(test_system_page);
     RUN_TEST(test_page_on_battery_keeps_inverted_header);
+    RUN_TEST(test_admin_qr_draws_2x2_modules_and_the_right_column);
+    RUN_TEST(test_admin_opened_names_the_client);
     return UNITY_END();
 }

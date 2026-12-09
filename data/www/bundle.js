@@ -4968,7 +4968,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ['page_vu', 'display-page-vu'],
             ['page_flow', 'display-page-flow'],
             ['page_terminal', 'display-page-terminal'],
-            ['page_life', 'display-page-life']
+            ['page_life', 'display-page-life'],
+            ['admin_qr', 'display-admin-qr']
         ];
         // The fields an error can frame in red
         const DISPLAY_PIN_FIELDS = {
@@ -5133,7 +5134,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const level = Number(display.brightness);
             displayLevel = Number.isInteger(level) && level >= 1 && level <= displayLevelBtns.length ? level : 2;
             // The screens are reached with the BOOT button only
-            displaySection.querySelectorAll('#row-display-button, .display-page-row').forEach(row => {
+            displaySection.querySelectorAll('#row-display-button, #row-display-admin-qr, .display-page-row').forEach(row => {
                 row.hidden = display.has_button !== true;
             });
             const def = display.default_pins || {};

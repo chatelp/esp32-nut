@@ -1,9 +1,12 @@
 #include <unity.h>
+#include <stdio.h>
 #include <string.h>
 #include "ButtonLogic.h"
 #include "BootConsole.h"
 #include "DisplayController.h"
 #include "ScreenRenderer.h"
+#include "QrCode.h"
+#include "AdminLinkPort.h"
 
 // BOOT button, pages, night mode, auto-off, pixel shift, countdown and history of the status
 // display (docs/fork/oled-display.md, "Screen selection and refresh", "BOOT button",
@@ -123,6 +126,48 @@ void test_button_survives_millis_wrap(void) {
     TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, start + 50));
     TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, start + 200));
     TEST_ASSERT_EQUAL(ButtonEvent::SHORT, b.update(false, start + 250));
+}
+
+// The double press of the admin QR code: a single press waits for the window of the second one
+void test_button_double_press_delays_the_short_press(void) {
+    ButtonLogic b;
+    b.setDoublePress(true);
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, 0));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(true, 100));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 150));
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 200));   // released at 150
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 500));
+    TEST_ASSERT_EQUAL(ButtonEvent::SHORT, b.update(false, 550));  // 400 ms after the release
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 600));
+}
+
+void test_button_second_press_in_the_window_is_a_double(void) {
+    ButtonLogic b;
+    b.setDoublePress(true);
+    ButtonEvent seen = ButtonEvent::NONE;
+    const bool level[] = {true, true, false, false, false, true, true, true, false, false, false};
+    for (uint32_t i = 0; i < sizeof(level); i++) {
+        const ButtonEvent e = b.update(level[i], i * 50);
+        if (e != ButtonEvent::NONE) {
+            TEST_ASSERT_EQUAL(ButtonEvent::NONE, seen);  // one event only
+            seen = e;
+        }
+    }
+    TEST_ASSERT_EQUAL(ButtonEvent::DOUBLE, seen);
+    for (uint32_t t = 600; t < 1500; t += 50) TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, t));
+}
+
+void test_button_long_second_press_is_a_long_press(void) {
+    ButtonLogic b;
+    b.setDoublePress(true);
+    b.update(true, 0);
+    b.update(true, 100);
+    b.update(false, 150);
+    b.update(false, 200);
+    ButtonEvent seen = ButtonEvent::NONE;
+    for (uint32_t t = 300; t < 2500 && seen == ButtonEvent::NONE; t += 50) seen = b.update(true, t);
+    TEST_ASSERT_EQUAL(ButtonEvent::LONG, seen);
+    for (uint32_t t = 2500; t < 3500; t += 50) TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, t));
 }
 
 // ---- pages ----
@@ -813,6 +858,143 @@ void test_history_skips_stale_data(void) {
     TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, &h}));
 }
 
+// ---- admin access QR code ----
+
+class FakeLink : public AdminLinkPort {
+public:
+    int opened = 0;
+    int cancelled = 0;
+    bool pending = false;
+    char token[16] = "ABCDEFGHJKMN";
+    bool open(char* out, size_t size, uint32_t) override {
+        opened++;
+        snprintf(out, size, "%s", token);
+        return true;
+    }
+    bool takeRedeemed(char* client, size_t size) override {
+        if (!pending) return false;
+        pending = false;
+        snprintf(client, size, "192.168.1.20");
+        return true;
+    }
+    void cancel() override { cancelled++; }
+};
+
+static FakeLink link;
+
+static void enableQr(bool on = true) {
+    link = FakeLink();
+    DisplayOptions o = options();
+    o.admin_qr = on;
+    ctl.configure(o);
+    ctl.setAdminLink(&link);
+}
+
+static void doublePress(const DisplayState& s) {
+    runFor(s, 100, true);
+    runFor(s, 100, false);
+    runFor(s, 100, true);
+    runFor(s, 100, false);
+}
+
+static FrameBuffer qrFrame(uint8_t seconds_left) {
+    QrCode qr;
+    qr.encode("HTTP://192.168.1.39/Q/ABCDEFGHJKMN");
+    FrameBuffer f;
+    ScreenRenderer::drawAdminQr(f, qr, seconds_left);
+    return f;
+}
+
+static void assertFrame(const FrameBuffer& want) {
+    TEST_ASSERT_EQUAL_MEMORY(want.data(), ctl.frame().data(), FrameBuffer::BYTES);
+}
+
+void test_double_press_shows_the_admin_qr_for_60_s(void) {
+    enableQr();
+    const DisplayState s = online();
+    runFor(s, 100);
+    doublePress(s);
+    TEST_ASSERT_EQUAL(1, link.opened);
+    TEST_ASSERT_EQUAL(AdminView::QR, ctl.adminView());
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());  // the double press changes no page
+    assertFrame(qrFrame(59));
+    runFor(s, 30000);
+    assertFrame(qrFrame(29));
+    runFor(s, 30000);
+    TEST_ASSERT_EQUAL(AdminView::NONE, ctl.adminView());
+}
+
+void test_single_press_still_changes_the_page_after_the_window(void) {
+    enableQr();
+    const DisplayState s = online();
+    runFor(s, 100);
+    runFor(s, 100, true);
+    runFor(s, 100, false);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+    runFor(s, 400);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    TEST_ASSERT_EQUAL(0, link.opened);
+}
+
+void test_scan_shows_admin_opened_for_5_s(void) {
+    enableQr();
+    const DisplayState s = online();
+    runFor(s, 100);
+    doublePress(s);
+    runFor(s, 1000);
+    link.pending = true;
+    runFor(s, 100);
+    FrameBuffer opened;
+    ScreenRenderer::drawAdminOpened(opened, "192.168.1.20");
+    assertFrame(opened);
+    runFor(s, 4800);
+    assertFrame(opened);
+    runFor(s, 200);
+    TEST_ASSERT_EQUAL(AdminView::NONE, ctl.adminView());
+}
+
+void test_alert_replaces_the_qr_and_cancels_the_token(void) {
+    enableQr();
+    runFor(online(), 100);
+    doublePress(online());
+    const DisplayState ob = onBattery();
+    runFor(ob, 100);
+    TEST_ASSERT_EQUAL(1, link.cancelled);
+    TEST_ASSERT_EQUAL(Screen::ON_BATTERY, ctl.screen());
+    TEST_ASSERT_EQUAL(AdminView::NONE, ctl.adminView());
+}
+
+void test_qr_lights_the_panel_during_the_night_mode(void) {
+    enableQr();
+    const DisplayState s = online();
+    runFor(s, 100);
+    longPress(s);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    doublePress(s);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    TEST_ASSERT_FALSE(ctl.dimmed());
+    assertFrame(qrFrame(59));
+    runFor(s, 60000);
+    TEST_ASSERT_FALSE(ctl.panelOn());  // back to the night
+}
+
+void test_no_qr_when_the_setting_is_off_or_without_an_address(void) {
+    enableQr(false);
+    const DisplayState s = online();
+    runFor(s, 100);
+    doublePress(s);
+    TEST_ASSERT_EQUAL(0, link.opened);
+    TEST_ASSERT_EQUAL(DisplayPage::NUT, ctl.page());  // two single presses
+
+    enableQr();
+    DisplayState no_ip = online();
+    no_ip.net.sta_up = false;
+    no_ip.net.ip[0] = '\0';
+    runFor(no_ip, 600);
+    doublePress(no_ip);
+    TEST_ASSERT_EQUAL(0, link.opened);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_button_short_press_fires_on_release);
@@ -861,5 +1043,14 @@ int main(int, char**) {
     RUN_TEST(test_history_samples_every_30_s);
     RUN_TEST(test_history_setting_off_draws_plain_line);
     RUN_TEST(test_history_skips_stale_data);
+    RUN_TEST(test_button_double_press_delays_the_short_press);
+    RUN_TEST(test_button_second_press_in_the_window_is_a_double);
+    RUN_TEST(test_button_long_second_press_is_a_long_press);
+    RUN_TEST(test_double_press_shows_the_admin_qr_for_60_s);
+    RUN_TEST(test_single_press_still_changes_the_page_after_the_window);
+    RUN_TEST(test_scan_shows_admin_opened_for_5_s);
+    RUN_TEST(test_alert_replaces_the_qr_and_cancels_the_token);
+    RUN_TEST(test_qr_lights_the_panel_during_the_night_mode);
+    RUN_TEST(test_no_qr_when_the_setting_is_off_or_without_an_address);
     return UNITY_END();
 }

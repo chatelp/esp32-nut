@@ -9,6 +9,7 @@
 #include "USBHostUPS.h"
 #include "AuthPolicy.h"
 #include "AuthService.h"
+#include "AdminLink.h"
 #include "CredentialStore.h"
 #include "LoginThrottle.h"
 #include "SessionTable.h"
@@ -56,6 +57,8 @@ public:
     void setStaticIpStore(StaticIpStore* store, const StaticIpConfig& saved, bool in_use);
     // W5500 of the Network page (US-126): store, settings and link mode (US-127) loaded at boot
     void setEthSpi(EthSpiStore* store, const EthSpiSettings& settings, NetworkMode mode);
+    // One-use token of the admin access QR code of the status display, redeemed by /Q/<token>
+    AdminLink& adminLink() { return admin_link; }
     // Status display (docs/fork/oled-display.md): store and settings loaded at boot, and the
     // callback that applies saved settings live. The web server does not own the display:
     // the composition root passes what to call after a successful save (may be empty)
@@ -100,6 +103,7 @@ private:
     uint32_t throttle_logged_failures = 0;
     SessionTable sessions;
     AuthService auth;
+    AdminLink admin_link;
     RecoveryWindow recovery;
     BoardSettingsStore* board_store = nullptr;
     BoardSettings board_settings = {};
@@ -167,6 +171,8 @@ private:
     void logVariableRejected(const String& body, bool with_value, const String& response);
 
     void handleLoginPage();
+    // GET /Q/<token> of the admin access QR code: a session cookie and the web UI, or the login page
+    void handleAdminLink();
     void handleAuthLogin();
     void handleAuthStatus();
     void handleAuthCredentials();

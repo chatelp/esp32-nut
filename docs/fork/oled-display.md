@@ -255,8 +255,18 @@ the remaining display time `0:SS` in small 7-segment at y 25, `one use` (y 47), 
 - The QR is drawn at the day brightness, also during the night mode. An alert replaces it at
   once and cancels the token.
 - The double press must be told apart from a single press: a single press waits for the double
-  press window (about 400 ms) before it changes the page.
-- The QR encoder is new code or a new dependency; a dependency needs the maintainer's agreement.
+  press window (400 ms after its release) before it changes the page. A second press held 2 s is
+  a long press. The wait applies only while the setting and the button are on.
+- A short press leaves the QR screen; the token stays valid until its 2 minutes end. A double press
+  shows a new token, which replaces the earlier one. Without a Wi-Fi address (access point mode,
+  Ethernet boards have no BOOT button anyway) the double press shows nothing.
+- The countdown shows `0:59` down to `0:00`.
+- The QR encoder is in-house code (`lib/DisplayCore`, `QrCode`): version 2-M, alphanumeric mode,
+  mask chosen with the penalty rules of ISO/IEC 18004. Its native tests compare every mask with
+  matrices from an independent encoder; a decoder read its output during development.
+- The route `GET /Q/<token>` is public: it answers 302 to `/` with the session cookie, or 302 to
+  `/login` for an expired, used or unknown token. The token is compared in constant time, and a
+  wrong one does not spend the right one.
 - Security: anyone who sees the screen during the 60 s can open an admin session. The token is
   single-use and short-lived, so a photo of the screen is useless after 2 minutes or after one
   use. The setting can turn the feature off.

@@ -31,6 +31,7 @@ interface DisplayJson {
   page_flow: boolean;
   page_terminal: boolean;
   page_life: boolean;
+  admin_qr: boolean;
 }
 
 interface Mock {
@@ -48,7 +49,7 @@ function s3Display(): DisplayJson {
     pixel_shift: true, auto_off_min: 0, history: true, button: true,
     night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
     page_return: 0, page_network: true, page_nut: true, page_system: true,
-    page_vu: true, page_flow: true, page_terminal: true, page_life: true,
+    page_vu: true, page_flow: true, page_terminal: true, page_life: true, admin_qr: true,
   };
 }
 
@@ -162,7 +163,7 @@ test.describe('Status display section', () => {
       pixel_shift: false, auto_off_min: 60, history: false, button: false,
       night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
       page_return: 0, page_network: true, page_nut: true, page_system: true,
-      page_vu: true, page_flow: true, page_terminal: true, page_life: true,
+      page_vu: true, page_flow: true, page_terminal: true, page_life: true, admin_qr: true,
     }]);
     await expect(page.locator('#btn-save-display')).toBeDisabled();
     await expect(page.locator('#display-level-readout')).toHaveText('Level 5');
@@ -225,6 +226,19 @@ test.describe('Status display section', () => {
     });
   });
 
+  test('admin access QR code: on by default, one switch with the BOOT button', async ({ page }) => {
+    await openDisplayTab(page);
+    await expect(page.locator('#row-display-admin-qr')).toBeVisible();
+    await expect(page.locator('#display-admin-qr')).toBeChecked();
+    await expect(page.locator('#display-admin-qr-state')).toHaveText('On');
+    await toggle(page, 'display-admin-qr');
+    await expect(page.locator('#display-admin-qr-state')).toHaveText('Off');
+    await page.locator('#btn-save-display').click();
+
+    await expect(page.locator('#display-result')).toContainText('Saved');
+    expect(mock.posts[0]).toMatchObject({ admin_qr: false, button: true });
+  });
+
   test('a schedule that starts and ends at the same time is refused before the POST', async ({ page }) => {
     await openDisplayTab(page);
     await toggle(page, 'display-night-schedule');
@@ -279,6 +293,7 @@ test.describe('Status display section', () => {
     mock.display = { ...s3Display(), has_button: false, button: false };
     await openDisplayTab(page);
     await expect(page.locator('#row-display-button')).toBeHidden();
+    await expect(page.locator('#row-display-admin-qr')).toBeHidden();
     await expect(page.locator('.display-page-row')).toHaveCount(7);
     for (const row of await page.locator('.display-page-row').all()) await expect(row).toBeHidden();
     await toggle(page, 'display-enabled');

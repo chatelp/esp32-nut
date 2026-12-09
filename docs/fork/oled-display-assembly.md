@@ -101,6 +101,7 @@ on boards that can drive a display. The settings apply at once, without a restar
 | Night mode | display off | Off, or brightness level 1 with the night clock |
 | Night schedule | off, 22:00–07:00 | Starts and ends the night mode at fixed times |
 | After a page change | back after 30 s | Back after 30 s or 5 min, stay, or carousel of 10 s per screen |
+| Admin access QR code | on | A double press of BOOT shows a one-use QR code that opens an admin session |
 | Secondary screens | all on | One switch per screen, each with a thumbnail of the screen |
 
 ## Use
@@ -111,6 +112,12 @@ on boards that can drive a display. The settings apply at once, without a restar
 - **BOOT button**: a short press shows the next screen: Main, Network, NUT, System, VU meter,
   Energy flow, NUT terminal, Game of Life. A press of 2 s starts or ends the night mode. While the
   display is off, a short press turns it on without changing the page.
+- **Admin access QR code**: a double press of BOOT shows for 60 s a QR code. Scanned with a phone
+  on the same network, it opens the web UI with an admin session, without the password. Each code
+  works once and for 2 minutes; the screen then shows `ADMIN OPENED` with the phone's address. A
+  short press leaves the code, an alert replaces it and cancels it. The code needs the Wi-Fi
+  address of the board, so it does not show in access point mode. Anyone who sees the screen can
+  use the code: turn the setting off when the UPS is in a shared place.
 - **Boot**: a console screen lists the start-up steps (USB host, UPS, Wi-Fi, IP address, NUT
   server) until the board is ready.
 - **NUT terminal**: shows the last NUT requests and replies. The argument of `PASSWORD` is never

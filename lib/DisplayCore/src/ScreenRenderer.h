@@ -7,6 +7,7 @@
 #include "FrameBuffer.h"
 #include "LifeGrid.h"
 #include "PowerHistory.h"
+#include "QrCode.h"
 #include "ScreenSelector.h"
 #include "Trend.h"
 
@@ -56,6 +57,9 @@ void drawVuMeter(FrameBuffer& fb, const DisplayState& s, Screen screen, const Sc
 void drawEnergyFlow(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
 void drawNutTerminal(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
 void drawGameOfLife(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
+// Admin access QR code, outside the cycle: clear the frame, then draw the screen
+void drawAdminQr(FrameBuffer& fb, const QrCode& qr, uint8_t seconds_left);
+void drawAdminOpened(FrameBuffer& fb, const char* client);
 
 }  // namespace ScreenRenderer
 

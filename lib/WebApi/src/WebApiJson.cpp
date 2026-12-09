@@ -823,6 +823,7 @@ String WebApiJson::displaySettingsJson(const BoardConfig& board, const DisplaySe
     doc["page_flow"] = settings.page_flow;
     doc["page_terminal"] = settings.page_terminal;
     doc["page_life"] = settings.page_life;
+    doc["admin_qr"] = settings.admin_qr;
     std::string out;
     serializeJson(doc, out);
     return String(out.c_str());
@@ -908,7 +909,8 @@ int WebApiJson::checkDisplayBody(JsonVariantConst body, const BoardConfig& board
                           readDisplayBool(obj, "page_vu", candidate.page_vu) &&
                           readDisplayBool(obj, "page_flow", candidate.page_flow) &&
                           readDisplayBool(obj, "page_terminal", candidate.page_terminal) &&
-                          readDisplayBool(obj, "page_life", candidate.page_life);
+                          readDisplayBool(obj, "page_life", candidate.page_life) &&
+                          readDisplayBool(obj, "admin_qr", candidate.admin_qr);
     if (!types_ok) return sendError(response, 400, "Invalid request");
     if (int status = readDisplayPin(obj, "sda", candidate.sda, response)) return status;
     if (int status = readDisplayPin(obj, "scl", candidate.scl, response)) return status;

@@ -37,6 +37,7 @@ void DisplayController::update(const DisplayState& s, bool button_pressed, uint3
         activity_ms_ = now_ms;
         dirty_ = true;
     }
+    button_.setDoublePress(adminQrEnabled());
     const ButtonEvent event = button_.update(button_pressed, now_ms);
     trackScreen(s, ScreenSelector::select(s));
     if (s.sys.booting) boot_.update(s, now_ms);
@@ -47,17 +48,20 @@ void DisplayController::update(const DisplayState& s, bool button_pressed, uint3
     samplePeak(s, now_ms);
     trackNutLog(s, now_ms);
     followSchedule(s);
-    if (options_.button) handleButton(event, now_ms);
+    if (options_.button) handleButton(event, s, now_ms);
+    followAdmin(now_ms);
     followPageReturn(now_ms);
     runLife(s, now_ms);
 
     const bool alert = ScreenSelector::isAlert(screen_);
     const bool dark_night = night_ && !options_.night_dim;
-    const bool on = alert || !(dark_night || idleExpired(now_ms));
+    // The admin QR code shows at the day brightness, also during the night mode
+    const bool admin = admin_ != AdminView::NONE;
+    const bool on = alert || admin || !(dark_night || idleExpired(now_ms));
     if (on && !panel_on_) dirty_ = true;
     panel_on_ = on;
     // An alert shows at the normal brightness
-    dimmed_ = on && !alert && night_ && options_.night_dim;
+    dimmed_ = on && !alert && !admin && night_ && options_.night_dim;
     renderFrame(s, now_ms);
 }
 
@@ -213,8 +217,18 @@ void DisplayController::followSchedule(const DisplayState& s) {
     scheduled_night_ = night;
 }
 
-void DisplayController::handleButton(ButtonEvent event, uint32_t now_ms) {
+void DisplayController::handleButton(ButtonEvent event, const DisplayState& s, uint32_t now_ms) {
     if (event == ButtonEvent::NONE) return;
+    if (event == ButtonEvent::DOUBLE) {
+        showAdminQr(s, now_ms);
+        return;
+    }
+    if (event == ButtonEvent::SHORT && admin_ != AdminView::NONE) {
+        // A short press leaves the admin screen; the token stays valid until it expires
+        admin_ = AdminView::NONE;
+        activity_ms_ = now_ms;
+        return;
+    }
     if (event == ButtonEvent::LONG) {
         // Night mode toggles from what the panel would show without an alert
         night_ = !(night_ || idleExpired(now_ms));
@@ -232,6 +246,46 @@ void DisplayController::handleButton(ButtonEvent event, uint32_t now_ms) {
         page_ = nextPage(page_);
         page_press_ms_ = now_ms;
         carousel_ = options_.page_return == PageReturn::CAROUSEL;
+    }
+}
+
+bool DisplayController::adminQrEnabled() const {
+    return options_.button && options_.admin_qr && link_ != nullptr;
+}
+
+void DisplayController::showAdminQr(const DisplayState& s, uint32_t now_ms) {
+    if (!adminQrEnabled() || ScreenSelector::isAlert(screen_)) return;
+    if (!s.net.sta_up || s.net.ip[0] == '\0') return;  // no address for the link
+    char token[24];
+    if (!link_->open(token, sizeof(token), now_ms)) return;
+    char url[QrCode::CAPACITY + 1];
+    snprintf(url, sizeof(url), "HTTP://%s/Q/%s", s.net.ip, token);
+    if (!qr_.encode(url)) {
+        link_->cancel();
+        return;
+    }
+    admin_ = AdminView::QR;
+    admin_at_ms_ = now_ms;
+    activity_ms_ = now_ms;
+}
+
+void DisplayController::followAdmin(uint32_t now_ms) {
+    if (admin_ == AdminView::NONE) return;
+    if (ScreenSelector::isAlert(screen_)) {
+        // An alert replaces the QR code at once and cancels its token
+        if (admin_ == AdminView::QR) link_->cancel();
+        admin_ = AdminView::NONE;
+        return;
+    }
+    if (admin_ == AdminView::QR) {
+        if (link_->takeRedeemed(admin_client_, sizeof(admin_client_))) {
+            admin_ = AdminView::OPENED;
+            admin_at_ms_ = now_ms;
+        } else if (now_ms - admin_at_ms_ >= QR_SHOW_MS) {
+            admin_ = AdminView::NONE;
+        }
+    } else if (now_ms - admin_at_ms_ >= OPENED_SHOW_MS) {
+        admin_ = AdminView::NONE;
     }
 }
 
@@ -265,7 +319,15 @@ ScreenContext DisplayController::context(uint32_t now_ms) const {
 }
 
 void DisplayController::renderFrame(const DisplayState& s, uint32_t now_ms) {
-    ScreenRenderer::render(canvas_, screen_, page_, s, context(now_ms));
+    if (admin_ == AdminView::QR) {
+        // 0:59 down to 0:00 over the 60 s
+        const uint32_t left_ms = QR_SHOW_MS - (now_ms - admin_at_ms_);
+        ScreenRenderer::drawAdminQr(canvas_, qr_, static_cast<uint8_t>((left_ms - 1) / 1000));
+    } else if (admin_ == AdminView::OPENED) {
+        ScreenRenderer::drawAdminOpened(canvas_, admin_client_);
+    } else {
+        ScreenRenderer::render(canvas_, screen_, page_, s, context(now_ms));
+    }
     uint8_t position = 0;
     if (options_.pixel_shift) position = static_cast<uint8_t>(((now_ms - start_ms_) / SHIFT_PERIOD_MS) % 4);
     if (frame_.assignShifted(canvas_, SHIFT_DX[position], SHIFT_DY[position])) dirty_ = true;

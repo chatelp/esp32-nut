@@ -5,6 +5,7 @@
 #include "CredentialStore.h"
 #include "SessionTable.h"
 #include "LoginThrottle.h"
+#include "AdminLink.h"
 
 // Risposta delle API di autenticazione; il token viaggia solo in set_cookie
 struct AuthResponse {
@@ -71,6 +72,10 @@ public:
     // 500 storage_error (senza cookie) se lo storage non è stato svuotato
     AuthResponse logoutAll();
     bool isAuthenticated(const String& token, uint32_t now);
+    // GET /Q/<token> of the admin access QR code: 200 with the cookie of a normal session
+    // (as a login without "Remember me") when link redeems the token; 409 setup_required
+    // without credentials (the token is not spent), 401 invalid_link otherwise
+    AuthResponse adminLinkLogin(AdminLink& link, const char* token, const char* client, uint32_t now);
     // Set-Cookie che rinnova il Max-Age di una sessione persistente valida (stesso
     // token, stessi attributi del login), per i caricamenti delle pagine (US-148).
     // Stringa vuota in AP, nella finestra di recupero, senza credenziali e per token

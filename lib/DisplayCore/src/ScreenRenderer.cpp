@@ -723,4 +723,32 @@ void drawGameOfLife(FrameBuffer& fb, const DisplayState& s, Screen screen, const
             if (c.life->alive(x, y)) fb.fillRect(x * 2, 13 + y * 2, 2, 2);
 }
 
+void drawAdminQr(FrameBuffer& fb, const QrCode& qr, uint8_t seconds_left) {
+    fb.clear();
+    // 2x2 pixels per module at x 4-53, y 7-56; the dark screen is the quiet zone
+    for (uint8_t y = 0; y < QrCode::SIZE; y++) {
+        for (uint8_t x = 0; x < QrCode::SIZE; x++) {
+            if (qr.module(x, y)) fb.fillRect(4 + 2 * x, 7 + 2 * y, 2, 2);
+        }
+    }
+    char left[8];
+    snprintf(left, sizeof(left), "0:%02u", seconds_left % 100);
+    fb.text(62, 3, "ADMIN");
+    fb.text(62, 12, "scan me");
+    fb.segmentText(62, 25, left, FrameBuffer::SEG_SMALL);
+    fb.text(62, 47, "one use");
+    fb.text(62, 56, "2 min");
+}
+
+void drawAdminOpened(FrameBuffer& fb, const char* client) {
+    fb.clear();
+    char from[32];
+    snprintf(from, sizeof(from), "from %s", client);
+    fb.text(1, 2, "ADMIN OPENED");
+    fb.hline(0, 11, FrameBuffer::WIDTH);
+    fb.text(0, 20, from);
+    fb.text(0, 32, "session as admin");
+    fb.text(0, 44, "link now used up");
+}
+
 }  // namespace ScreenRenderer

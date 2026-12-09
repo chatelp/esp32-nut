@@ -2063,7 +2063,7 @@ void test_display_json_defaults(void) {
         "\"auto_off_min\":0,\"history\":true,\"button\":true,\"night_dim\":false,\"night_schedule\":false,"
         "\"night_start_min\":1320,\"night_end_min\":420,\"page_return\":0,\"page_network\":true,"
         "\"page_nut\":true,\"page_system\":true,\"page_vu\":true,\"page_flow\":true,"
-        "\"page_terminal\":true,\"page_life\":true}",
+        "\"page_terminal\":true,\"page_life\":true,\"admin_qr\":true}",
         json.c_str());
 }
 
@@ -2088,11 +2088,11 @@ void test_display_body_valid_full(void) {
                                        "\"night_start_min\":1380,\"night_end_min\":390,\"page_return\":3,"
                                        "\"page_network\":false,\"page_nut\":true,\"page_system\":false,"
                                        "\"page_vu\":false,\"page_flow\":true,\"page_terminal\":false,"
-                                       "\"page_life\":true}",
+                                       "\"page_life\":true,\"admin_qr\":false}",
                                        board(), displayDefaultsFor(board()), next, out));
     TEST_ASSERT_EQUAL_STRING("{\"success\":true}", out.c_str());
     DisplaySettings expected = { true, 4, 5, 0x3D, 5, true, false, 60, false, false, true, true, 1380, 390,
-                                 3, false, true, false, false, true, false, true };
+                                 3, false, true, false, false, true, false, true, false };
     TEST_ASSERT_TRUE(next == expected);
 }
 
@@ -2116,7 +2116,7 @@ void test_display_body_invalid_requests(void) {
                              "{\"night_end_min\":7.5}", "{\"page_return\":\"stay\"}",
                              "{\"page_network\":1}", "{\"page_nut\":null}", "{\"page_system\":\"on\"}",
                              "{\"page_vu\":1}", "{\"page_flow\":null}", "{\"page_terminal\":\"on\"}",
-                             "{\"page_life\":0}" };
+                             "{\"page_life\":0}", "{\"admin_qr\":\"on\"}" };
     const DisplaySettings current = displayDefaultsFor(board());
     for (const char* json : bodies) {
         DisplaySettings next = current;

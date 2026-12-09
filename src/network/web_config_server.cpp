@@ -36,7 +36,7 @@ static const char* kReleaseSuffix = nullptr;
 WebConfigServer::WebConfigServer(ConfigManager& config_mgr) 
     : server(80), config_mgr(config_mgr), is_ap_mode(false),
       credentials(auth_crypto, auth_storage), sessions(auth_crypto, auth_storage),
-      auth(credentials, sessions, throttle) {}
+      auth(credentials, sessions, throttle), admin_link(auth_crypto) {}
 
 // Testo inviato dal client, solo per il log: caratteri non stampabili sostituiti e al
 // massimo max_len caratteri, così il client non può sporcare il log
@@ -249,6 +249,11 @@ void WebConfigServer::begin(bool isAPMode) {
     // Catch-all for Captive Portal (redirect to captive page if not found).
     // In AP il guard restituisce sempre ALLOW: il redirect captive resta invariato
     server.onNotFound([this]() {
+        // The admin access QR code opens a session without one: public, the token decides
+        if (server.method() == HTTP_GET && server.uri().startsWith("/Q/")) {
+            handleAdminLink();
+            return;
+        }
         if (!authorize()) return;
         if (is_ap_mode && network && server.hostHeader() != network->localIP()) {
             server.sendHeader("Location", String("http://") + network->localIP() + "/", true);
@@ -1324,6 +1329,21 @@ void WebConfigServer::handleLoginPage() {
     server.sendHeader("Expires", "-1");
     server.sendHeader("Content-Encoding", "gzip");
     server.send_P(200, "text/html", (const char*)web_asset_login_inlined_html, web_asset_login_inlined_html_len);
+}
+
+void WebConfigServer::handleAdminLink() {
+    const String token = server.uri().substring(3);
+    const String client = server.client().remoteIP().toString();
+    const AuthResponse res = auth.adminLinkLogin(admin_link, token.c_str(), client.c_str(), millis());
+    if (res.status == 200) {
+        AppLogger::log("INFO", "[AUTH] Admin session opened with the display QR code from " + client);
+        server.sendHeader("Set-Cookie", res.set_cookie);
+    } else {
+        AppLogger::log("WARN", "[AUTH] Display QR code link refused for " + client);
+    }
+    server.sendHeader("Cache-Control", "no-store");
+    server.sendHeader("Location", res.status == 200 ? "/" : "/login", true);
+    server.send(302, "text/plain", "");
 }
 
 void WebConfigServer::handleAuthLogin() {

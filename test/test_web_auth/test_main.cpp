@@ -9,6 +9,7 @@
 #include "AuthPolicy.h"
 #include "AuthService.h"
 #include "LoginThrottle.h"
+#include "AdminLink.h"
 
 // Crypto finto e deterministico: non è sicuro, serve solo a rendere i risultati
 // dipendenti dagli input e diversi dai byte in chiaro
@@ -2041,6 +2042,111 @@ void test_service_renewal_ap_and_recovery(void) {
     TEST_ASSERT_EQUAL_STRING(expectedRenewal(per).c_str(), f.service.renewalCookie(per, false, 2000).c_str());
 }
 
+// ---------------------------------------------------------------------------
+// AdminLink: one-use token of the admin access QR code (docs/fork/oled-display.md)
+// ---------------------------------------------------------------------------
+
+static bool isBase32(const char* t) {
+    for (const char* p = t; *p; p++) {
+        if (!((*p >= 'A' && *p <= 'Z') || (*p >= '2' && *p <= '7'))) return false;
+    }
+    return true;
+}
+
+void test_admin_link_issues_a_new_base32_token_each_time(void) {
+    AdminLink link(crypto);
+    char a[AdminLink::TOKEN_LENGTH + 1];
+    char b[AdminLink::TOKEN_LENGTH + 1];
+    link.issue(1000, a);
+    link.issue(2000, b);
+    TEST_ASSERT_EQUAL(12, strlen(a));
+    TEST_ASSERT_TRUE(isBase32(a));
+    TEST_ASSERT_TRUE(isBase32(b));
+    TEST_ASSERT_TRUE(strcmp(a, b) != 0);
+    // A new token replaces the earlier one
+    TEST_ASSERT_FALSE(link.redeem(a, "192.168.1.20", 2000));
+    TEST_ASSERT_TRUE(link.redeem(b, "192.168.1.20", 2000));
+}
+
+void test_admin_link_is_valid_once(void) {
+    AdminLink link(crypto);
+    char t[AdminLink::TOKEN_LENGTH + 1];
+    link.issue(1000, t);
+    TEST_ASSERT_TRUE(link.redeem(t, "192.168.1.20", 1500));
+    TEST_ASSERT_FALSE(link.redeem(t, "192.168.1.21", 1600));
+}
+
+void test_admin_link_expires_after_2_minutes(void) {
+    AdminLink link(crypto);
+    char t[AdminLink::TOKEN_LENGTH + 1];
+    link.issue(0xFFFFF000u, t);  // across the millis() wrap
+    TEST_ASSERT_FALSE(link.redeem(t, "192.168.1.20", 0xFFFFF000u + AdminLink::VALID_MS));
+    link.issue(1000, t);
+    TEST_ASSERT_TRUE(link.redeem(t, "192.168.1.20", 1000 + AdminLink::VALID_MS - 1));
+}
+
+void test_admin_link_refuses_wrong_tokens_and_a_cancelled_one(void) {
+    AdminLink link(crypto);
+    char t[AdminLink::TOKEN_LENGTH + 1];
+    TEST_ASSERT_FALSE(link.redeem("", "192.168.1.20", 0));  // nothing issued
+    link.issue(1000, t);
+    char wrong[AdminLink::TOKEN_LENGTH + 1];
+    memcpy(wrong, t, sizeof(wrong));
+    wrong[0] = wrong[0] == 'A' ? 'B' : 'A';
+    TEST_ASSERT_FALSE(link.redeem(wrong, "192.168.1.20", 1000));
+    TEST_ASSERT_FALSE(link.redeem("ABC", "192.168.1.20", 1000));
+    TEST_ASSERT_FALSE(link.redeem("", "192.168.1.20", 1000));
+    // A wrong guess does not burn the token
+    TEST_ASSERT_TRUE(link.redeem(t, "192.168.1.20", 1000));
+    link.issue(2000, t);
+    link.cancel();
+    TEST_ASSERT_FALSE(link.redeem(t, "192.168.1.20", 2000));
+}
+
+void test_admin_link_reports_the_client_once(void) {
+    AdminLink link(crypto);
+    char t[AdminLink::TOKEN_LENGTH + 1];
+    char client[AdminLink::CLIENT_SIZE];
+    TEST_ASSERT_FALSE(link.takeRedeemed(client));
+    link.issue(1000, t);
+    TEST_ASSERT_FALSE(link.takeRedeemed(client));
+    TEST_ASSERT_TRUE(link.redeem(t, "192.168.1.20", 1000));
+    TEST_ASSERT_TRUE(link.takeRedeemed(client));
+    TEST_ASSERT_EQUAL_STRING("192.168.1.20", client);
+    TEST_ASSERT_FALSE(link.takeRedeemed(client));
+}
+
+void test_admin_link_login_opens_a_normal_session(void) {
+    AuthFixture f;
+    f.service.createInitialCredentials(kCreds, 1000);
+    AdminLink link(crypto);
+    char t[AdminLink::TOKEN_LENGTH + 1];
+    link.issue(2000, t);
+    AuthResponse r = f.service.adminLinkLogin(link, t, "192.168.1.20", 3000);
+    TEST_ASSERT_EQUAL(200, r.status);
+    TEST_ASSERT_TRUE(r.set_cookie.startsWith("sid="));
+    TEST_ASSERT_TRUE(contains(r.set_cookie, "HttpOnly"));
+    TEST_ASSERT_FALSE(contains(r.set_cookie, "Max-Age"));  // as a login without "Remember me"
+    TEST_ASSERT_TRUE(f.service.isAuthenticated(cookieToken(r.set_cookie), 4000));
+    // Used up: the second scan gets no session
+    r = f.service.adminLinkLogin(link, t, "192.168.1.21", 3500);
+    TEST_ASSERT_EQUAL(401, r.status);
+    TEST_ASSERT_EQUAL_STRING("", r.set_cookie.c_str());
+}
+
+void test_admin_link_login_needs_credentials(void) {
+    AuthFixture f;
+    AdminLink link(crypto);
+    char t[AdminLink::TOKEN_LENGTH + 1];
+    link.issue(1000, t);
+    AuthResponse r = f.service.adminLinkLogin(link, t, "192.168.1.20", 1000);
+    TEST_ASSERT_EQUAL(409, r.status);
+    TEST_ASSERT_EQUAL_STRING("", r.set_cookie.c_str());
+    // The token is not spent by the refused exchange
+    f.service.createInitialCredentials(kCreds, 1000);
+    TEST_ASSERT_EQUAL(200, f.service.adminLinkLogin(link, t, "192.168.1.20", 1000).status);
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_username_length_limits);
@@ -2129,5 +2235,12 @@ int main(int argc, char **argv) {
     RUN_TEST(test_service_renewal_not_for_volatile);
     RUN_TEST(test_service_renewal_not_for_closed_tokens);
     RUN_TEST(test_service_renewal_ap_and_recovery);
+    RUN_TEST(test_admin_link_issues_a_new_base32_token_each_time);
+    RUN_TEST(test_admin_link_is_valid_once);
+    RUN_TEST(test_admin_link_expires_after_2_minutes);
+    RUN_TEST(test_admin_link_refuses_wrong_tokens_and_a_cancelled_one);
+    RUN_TEST(test_admin_link_reports_the_client_once);
+    RUN_TEST(test_admin_link_login_opens_a_normal_session);
+    RUN_TEST(test_admin_link_login_needs_credentials);
     return UNITY_END();
 }
