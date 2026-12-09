@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écran OLED ESP32-NUT</title>
+<meta name="claude:search" content="Pixel-accurate mockups of the 2.42 inch white SSD1309 128x64 OLED of an ESP32 bridge that reports a UPS to Network UPS Tools: current screens, night mode at brightness level 1, and new geek ideas (header clock, large power history, drifting night clock, RSSI graph, NUT clients page, uptime and chip temperature page, marching separator), each with the data it needs and its burn-in impact.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review for one person who builds the thing
+   IDEA the 2.42" SSD1309 module itself: dark PCB, black glass, white pixels, four header pins
+   PICTURE a wall of real modules, each showing one screen at true 128x64 pixels, at true size on demand
+   COLOUR white ground, ink, PCB navy #1b2a4a, white pixels dimmed by the 5 firmware levels
+   TYPE Hanken Grotesk for everything
+   LAYOUT title + controls strip, then grids of modules; one column on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#141518,#e9eaec);--mute:light-dark(#5b5f66,#a1a5ac);--line:light-dark(#e2e3e6,#2a2c30);--acc:#2f5fb3;--pcb:#1b2a4a;--pcbd:#111b31;--chip:light-dark(#f2f3f5,#1b1c1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+p{margin:0 0 10px;max-width:72ch}
+.lede{color:var(--mute);font-size:17px}
+code{font-size:.92em}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-top:18px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--chip)}
+.ctl label,.ctl .lab{display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;padding:8px 12px;min-height:40px;min-width:40px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=range]{accent-color:var(--acc);width:120px}
+input[type=checkbox]{accent-color:var(--acc);width:20px;height:20px}
+.ctl .cal{display:none}.real .ctl .cal{display:flex}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:30px 24px;margin-top:26px}
+.real .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.card h3{font-size:18px;margin:12px 0 2px;line-height:1.25}
+.card h3 code{font-size:14px;font-weight:500;color:var(--acc);margin-left:6px}
+:root[data-theme=dark] .card h3 code{color:#8fb0ec}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .card h3 code{color:#8fb0ec}}
+.card p{font-size:15px;color:var(--mute);margin:0 0 4px}
+.card dl{margin:8px 0 0;font-size:14px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px}
+.card dt{font-weight:700}.card dd{margin:0;color:var(--mute)}
+.tag{display:inline-block;font-size:13px;font-weight:700;background:var(--acc);color:#fff;border-radius:4px;padding:1px 7px;margin-right:6px;vertical-align:2px}
+/* 2.42" module: PCB ~70 x 43 mm, glass ~60.5 x 37 mm, active area ~55 x 27.5 mm (typical values) */
+.mod{background:linear-gradient(160deg,var(--pcb),var(--pcbd));border-radius:2.2%/3.6%;aspect-ratio:70/43;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.real .mod{width:calc(70mm * var(--cal));margin:0 auto}
+.pins{position:absolute;top:2.5%;left:50%;transform:translateX(-50%);display:flex;gap:3.6%;width:20%;justify-content:center}
+.pins span{width:2.2cqw;aspect-ratio:1;border-radius:50%;background:#d6b25a;box-shadow:inset 0 0 0 .5cqw #8a6b22}
+.mod{container-type:inline-size}
+.pins span{width:3cqw}
+.pins{gap:1.2cqw}
+.lbl{position:absolute;top:8%;left:50%;transform:translateX(-50%);display:flex;gap:1.2cqw;font:500 1.6cqw/1 "Hanken Grotesk",sans-serif;color:#b9c6e2;letter-spacing:.02em}
+.lbl i{font-style:normal;width:3cqw;text-align:center}
+.hole{position:absolute;width:4.3%;aspect-ratio:1;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 .5cqw #9a8650}
+.h1{left:2.2%;top:3.6%}.h2{right:2.2%;top:3.6%}.h3{left:2.2%;bottom:3.6%}.h4{right:2.2%;bottom:3.6%}
+.glass{width:86.4%;aspect-ratio:60.5/37;margin-top:4%;background:#040506;border-radius:.6cqw;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px #000,0 1px 0 rgba(255,255,255,.12)}
+canvas{display:block;width:90.9%;height:auto;image-rendering:pixelated;transition:transform .3s}
+.rot canvas{transform:rotate(180deg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 32px;margin-top:14px}
+.rules div{border-top:3px solid var(--acc);padding-top:10px}
+.rules h3{font-size:17px;margin:0 0 6px}
+.rules ul{margin:0;padding-left:18px;font-size:15px}
+.rules li{margin-bottom:4px}
+.alt{background:var(--chip);border-block:1px solid var(--line)}
+.tbl{overflow-x:auto;margin-top:18px}
+table{border-collapse:collapse;font-size:14.5px;min-width:760px;width:100%}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-top:1px solid var(--line)}
+th{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);border-top:0}
+td:first-child{font-weight:700;white-space:nowrap}
+.ok{color:#1d7a46}.new{color:#a15c00}
+:root[data-theme=dark] .ok,:root:not([data-theme=light]) .ok{color:light-dark(#1d7a46,#5fd08f)}
+:root[data-theme=dark] .new,:root:not([data-theme=light]) .new{color:light-dark(#a15c00,#f0b25a)}
+.webui{border:1px solid var(--line);border-radius:10px;padding:16px;max-width:600px;background:var(--bg);font-size:15px}
+.webui h3{margin:0 0 10px;font-size:17px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.row span:last-child{color:var(--mute)}
+.webui select{font:inherit;font-size:14px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:36px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding-top:6px}
+.thumbs label{display:flex;flex-direction:column;gap:6px;font-size:14px;cursor:pointer}
+.thumbs label span{display:flex;gap:6px;align-items:center}
+.thumbs .tg{background:#040506;border-radius:4px;padding:6px}
+.thumbs canvas{width:100%}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>Écran OLED 2,42″ du pont ESP32-NUT</h1>
+<p class="lede">SSD1309, 128×64 pixels blancs, I²C 0x3C, monté en façade de l'onduleur. Zone active d'environ 55 × 27,5 mm (valeur type), soit un pixel de 0,43 mm. Chaque module affiche un écran au pixel près, avec les polices du firmware. Valeurs d'exemple de l'Eaton Ellipse ECO 650.</p>
+<div class="ctl" role="group" aria-label="Simulation">
+<span class="lab">Luminosité <span class="seg" id="lv"><button data-l="1" aria-pressed="false">1</button><button data-l="2" aria-pressed="true">2</button><button data-l="3" aria-pressed="false">3</button><button data-l="4" aria-pressed="false">4</button><button data-l="5" aria-pressed="false">5</button></span></span>
+<label><input type="checkbox" id="shift" checked> Décalage anti-marquage</label>
+<label><input type="checkbox" id="rot"> Rotation 180°</label>
+<label><input type="checkbox" id="real"> Taille réelle</label>
+<label class="cal" for="cal">Étalonnage <input type="range" id="cal" min="70" max="140" value="100"> <span id="calv">100 %</span></label>
+</div>
+<p class="note" id="calnote" hidden>En taille réelle, mesurez à la règle la largeur des pixels allumés de l'écran « Sur secteur » (bord gauche de la batterie au bord droit de « 230 V ») : elle doit faire 54,6 mm. Ajustez l'étalonnage sinon.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Écrans actuels</h2>
+<p>Ce que le firmware de la branche <code>feature/oled-display</code> affiche aujourd'hui, inchangé, sur la nouvelle dalle blanche.</p>
+<div class="grid" id="screens"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Mode nuit</h2>
+<p>Au choix dans le Web UI : écran éteint, ou allumé au niveau 1. Plage horaire facultative (22:00 → 07:00 par défaut, heure locale NTP). L'appui long sur BOOT force ou annule le mode nuit jusqu'au prochain changement de plage.</p>
+<div class="grid" id="night"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Pistes geek</h2>
+<p><strong>Retenues le 9 décembre : les sept, A à G.</strong> Chacune est montrée sur l'écran concerné. Sous chaque maquette : les données nécessaires et l'impact sur le marquage. Une page pouvant rester affichée (réglage « Stay on the page » ou carrousel), le décalage d'1 px s'applique à tous les écrans.</p>
+<div class="grid" id="geek"></div>
+<div class="tbl"><table>
+<thead><tr><th>Piste</th><th>Écran</th><th>Données</th><th>Marquage</th><th>Coût firmware</th></tr></thead>
+<tbody>
+<tr><td>A · Horloge</td><td>En-tête de tous les écrans (sauf bandeaux OB et LB)</td><td><span class="ok">existe</span> : <code>sys.clock_min</code> (NTP)</td><td>Faible : 5 caractères qui changent chaque minute, couverts par le décalage</td><td>Très faible</td></tr>
+<tr><td>B · Historique en grand</td><td>Principal, bas</td><td><span class="ok">existe</span> : <code>PowerHistory</code> ; 101 points au lieu de 127, un toutes les 36 s</td><td>Faible : la courbe bouge ; ligne de base en pointillés</td><td>Faible</td></tr>
+<tr><td>C · Horloge de nuit</td><td>Nuit (niveau 1)</td><td><span class="ok">existe</span> : heure, <code>ups.status</code>, charge, puissance</td><td>Le meilleur : le bloc dérive d'1 px par minute sur tout l'écran</td><td>Faible, un écran de plus</td></tr>
+<tr><td>D · Graphe RSSI</td><td>Réseau 2/4</td><td><span class="new">à échantillonner</span> : RSSI toutes les 10 s, 87 octets</td><td>Faible : courbes mobiles, texte couvert par le décalage</td><td>Faible</td></tr>
+<tr><td>E · Page NUT</td><td>Nouvelle page 3/4</td><td><span class="ok">existe dans NUTServer</span> : IP des clients ; <span class="new">nouveau</span> : heure de connexion par session, compteur de requêtes, requêtes par minute (87 octets)</td><td>Faible : courbes mobiles, texte couvert par le décalage</td><td>Moyen : exposer les sessions au <code>DisplayState</code></td></tr>
+<tr><td>F · Uptime et température</td><td>Système 4/4</td><td><span class="ok">existe</span> : uptime, <code>chip_temp_c</code>, heap ; <span class="new">à échantillonner</span> : température chaque minute, 69 octets</td><td>Faible : courbes mobiles, texte couvert par le décalage</td><td>Faible</td></tr>
+<tr><td>G · Séparateur vivant</td><td>Toutes, ligne 11</td><td>Aucune nouvelle : le tic de lecture d'1 s</td><td>Réduit le marquage : la seule ligne pleine permanente disparaît</td><td>Très faible, une trame I²C par seconde</td></tr>
+</tbody></table></div>
+<p class="note">Écartées : graphe de <code>output.voltage</code> (fixe à 230,0 sur l'Ellipse ECO, donc plat) ; graphe de <code>ups.load</code> (même forme que la puissance, déjà tracée) ; icônes d'état à la place des codes (les codes NUT bruts ont été choisis, et l'en-tête porte déjà cloche, clients et Wi-Fi) ; jauge de batterie graphique (déjà là : 24×14 px, soit 10 × 6 mm sur le 2,42″).</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Écrans geek</h2>
+<p>Quatre écrans de plus dans le cycle du bouton BOOT, chacun activable dans le Web UI. Ordre proposé : Principal › Réseau › NUT › Système › Vu-mètre › Flux › Terminal › Jeu de la vie. Ils gardent l'en-tête d'état, donc une coupure reste visible ; les alertes prennent la main comme partout.</p>
+<div class="grid" id="fun"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Accès admin par QR-code</h2>
+<p>Hors du cycle : un double appui court sur BOOT l'affiche, il faut donc être devant l'onduleur. À la luminosité de jour, même la nuit, pour que le téléphone le lise. Une alerte le remplace aussitôt (et annule le jeton).</p>
+<div class="grid" id="qr"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Règles d'affichage</h2>
+<div class="rules">
+<div><h3>Priorité des écrans</h3><ul>
+<li>OTA › démarrage › mode AP › LB › OB › UPS perdu › OL CHRG › OL.</li>
+<li>« Wi-Fi perdu » ne change pas d'écran : il remplace la ligne IP du bas et barre l'icône Wi-Fi.</li>
+<li>Changement d'écran instantané dès que <code>ups.status</code> change.</li></ul></div>
+<div><h3>Bouton BOOT (GPIO 0)</h3><ul>
+<li>Appui court : écran suivant parmi ceux activés : Principal › Réseau › NUT › Système › Vu-mètre › Flux › Terminal › Jeu de la vie.</li>
+<li>Ensuite, au choix dans le Web UI : retour au principal après 30 s (défaut) ou 5 min, rester sur la page, ou carrousel automatique de 10 s par écran.</li>
+<li>Une alerte prend la main dans tous les cas.</li>
+<li>Appui long (2 s) : force ou annule le mode nuit jusqu'au prochain changement de plage.</li></ul></div>
+<div><h3>Mode nuit</h3><ul>
+<li>Écran éteint, ou niveau 1 (avec la piste C : horloge de nuit au lieu de l'écran principal).</li>
+<li>Alertes OB, LB, DATA-STALE, SETUP AP et OTA : affichées tout de suite à la luminosité de jour ; la nuit revient quand l'alerte disparaît.</li>
+<li>Sans heure NTP, la plage horaire ne fait rien.</li></ul></div>
+<div><h3>Anti-marquage</h3><ul>
+<li>Décalage d'1 pixel toutes les 60 s, cycle de 4 positions (colonne 127 et ligne 63 libres).</li>
+<li>Bandeaux inversés seulement en alerte.</li>
+<li>Le décalage vaut pour tous les écrans, y compris une page laissée affichée.</li></ul></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Réglages dans le Web UI</h2>
+<div class="webui">
+<h3>Display (SSD1309 / SSD1306 128×64)</h3>
+<div class="row"><span>Enabled</span><span>off (default)</span></div>
+<div class="row"><span>I²C pins SDA / SCL · address</span><span>8 / 9 · 0x3C</span></div>
+<div class="row"><span>Brightness</span><span>1–5, contrast + pre-charge + VCOMH (default 2)</span></div>
+<div class="row"><span>Rotation · Pixel shift</span><span>0° / 180° · on (default)</span></div>
+<div class="row"><span>Night mode</span><span>display off (default) / level 1</span></div>
+<div class="row"><span>Night schedule</span><span>off (default), 22:00 → 07:00</span></div>
+<div class="row"><span>Admin access QR code (double press of BOOT)</span><span>on (default)</span></div>
+<div class="row"><span>After a BOOT page change</span><span><select aria-label="After a BOOT page change"><option>Back to main after 30 s (default)</option><option>Back to main after 5 min</option><option>Stay on the page</option><option>Carousel, 10 s per screen</option></select></span></div>
+<div class="row" style="border-bottom:0"><span>Screens in the BOOT cycle</span><span>the main screen is always on</span></div>
+<div class="thumbs" id="thumbs"></div>
+</div>
+<p class="note">Les valeurs affichées sont des exemples. La taille réelle dépend de l'écran qui affiche cette page : utilisez l'étalonnage.</p>
+</div></section>
+
+<script>
+{
+const W=128,H=64;
+const FH={' ':'00000000000000','!':'04040404040004','%':'18190204081303','(':'02040808080402',')':'08040202020408','+':'0004041F040400',',':'0000000C0C0408','-':'0000001F000000','.':'00000000000C0C','/':'00010204081000','0':'0E11131519110E','1':'040C040404040E','2':'0E11010204081F','3':'1F02040201110E','4':'02060A121F0202','5':'1F101E0101110E','6':'0608101E11110E','7':'1F010204080808','8':'0E11110E11110E','9':'0E11110F01020C',':':'000C0C000C0C00','<':'02040810080402','=':'00001F001F0000','>':'08040201020408','?':'0E110102040004','#':'0A0A1F0A1F0A0A',A:'0E1111111F1111',B:'1E11111E11111E',C:'0E11101010110E',D:'1C12111111121C',E:'1F10101E10101F',F:'1F10101E101010',G:'0E11101711110F',H:'1111111F111111',I:'0E04040404040E',J:'0702020202120C',K:'11121418141211',L:'1010101010101F',M:'111B1515111111',N:'11111915131111',O:'0E11111111110E',P:'1E11111E101010',Q:'0E11111115120D',R:'1E11111E141211',S:'0F10100E01011E',T:'1F040404040404',U:'1111111111110E',V:'11111111110A04',W:'1111111515150A',X:'11110A040A1111',Y:'1111110A040404',Z:'1F01020408101F',_:'0000000000001F',a:'00000E010F110F',b:'1010161911111E',c:'00000E1010110E',d:'01010D1311110F',e:'00000E111F100E',f:'0609081C080808',g:'000F11110F010E',h:'10101619111111',i:'04000C0404040E',j:'0200060202120C',k:'10101214181412',l:'0C04040404040E',m:'00001A15151111',n:'00001619111111',o:'00000E1111110E',p:'00001E111E1010',q:'00000D130F0101',r:'00001619101010',s:'00000E100E011E',t:'08081C08080906',u:'0000111111130D',v:'00001111110A04',w:'0000111115150A',x:'0000110A040A11',y:'000011110F010E',z:'00001F0204081F'};
+const F={};for(const k in FH){const s=FH[k];F[k]=[];for(let i=0;i<7;i++)F[k].push(parseInt(s.substr(i*2,2),16)||0)}
+const SEG=[0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F];
+class FB{
+constructor(){this.p=new Uint8Array(W*H)}
+px(x,y,c=1){if(x<0||x>=W||y<0||y>=H)return;const i=y*W+x;this.p[i]=c==='x'?1-this.p[i]:c}
+rect(x,y,w,h,c=1){for(let j=0;j<h;j++)for(let i=0;i<w;i++)this.px(x+i,y+j,c)}
+hl(x,y,w,c=1){this.rect(x,y,w,1,c)}
+frame(x,y,w,h,c=1){this.hl(x,y,w,c);this.hl(x,y+h-1,w,c);this.rect(x,y,1,h,c);this.rect(x+w-1,y,1,h,c)}
+text(x,y,s,c=1,k=1){for(const ch of s){const g=F[ch]||F['?'];for(let r=0;r<7;r++)for(let b=0;b<5;b++)if(g[r]>>(4-b)&1)this.rect(x+b*k,y+r*k,k,k,c);x+=6*k}}
+tw(s,k=1){return s.length*6*k-k}
+textR(xr,y,s,c=1,k=1){this.text(xr-this.tw(s,k)+1,y,s,c,k)}
+textC(y,s,c=1,k=1){this.text(Math.floor((127-this.tw(s,k))/2),y,s,c,k)}
+bmp(x,y,rows,c=1){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='#')this.px(x+i,y+j,c)})}
+digit(x,y,w,h,t,d,c=1){const m=SEG[d];if(m===undefined)return;const mid=Math.floor((h-t)/2);
+if(m&1)this.rect(x+t,y,w-2*t,t,c);if(m&2)this.rect(x+w-t,y+t,t,mid-t,c);if(m&4)this.rect(x+w-t,y+mid+t,t,h-2*t-mid,c);
+if(m&8)this.rect(x+t,y+h-t,w-2*t,t,c);if(m&16)this.rect(x,y+mid+t,t,h-2*t-mid,c);if(m&32)this.rect(x,y+t,t,mid-t,c);if(m&64)this.rect(x+t,y+mid,w-2*t,t,c)}
+big(x,y,s,w,h,t,c=1){for(const ch of s){if(ch===':'){this.rect(x+2,y+Math.floor(h*.28),t,t,c);this.rect(x+2,y+Math.floor(h*.66),t,t,c);x+=t+5}else{if(ch!==' ')this.digit(x,y,w,h,t,+ch,c);x+=w+4}}}
+bigW(s,w,t){let n=0;for(const ch of s)n+=ch===':'?t+5:w+4;return n-4}
+line(x0,y0,x1,y1,c=1){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;
+for(;;){this.px(x0,y0,c);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+// polyline of values v[] in columns x0.., autoscaled into rows y0..y1 (min span `span`)
+plot(x0,y0,y1,v,span=1){const lo0=Math.min(...v),hi0=Math.max(...v);const mid=(lo0+hi0)/2,sp=Math.max(span,hi0-lo0),lo=mid-sp/2;let py=null;
+v.forEach((a,i)=>{const yy=y1-Math.round((y1-y0)*(a-lo)/sp);if(py!==null)for(let k=Math.min(py,yy);k<=Math.max(py,yy);k++)this.px(x0+i,k);else this.px(x0+i,yy);py=yy})}
+}
+const rng=seed=>{let s=seed;return()=>{s=s*16807%2147483647;return s/2147483647}};
+const series=(n,seed,base,amp,fn)=>{const r=rng(seed),a=[];let w=0;for(let i=0;i<n;i++){w=w*.8+(r()-.5)*amp;a.push(base+w+(fn?fn(i):0))}return a};
+const HIST=(()=>{const r=rng(7),a=[];for(let i=0;i<500;i++){const spike=i%90>70&&i%90<78?40:0;a.push(Math.round(104+r()*12+spike))}return a})();
+const RSSI=series(400,11,-58,5,i=>i%140>100&&i%140<112?-9:0);
+const TEMP=series(400,5,47,1.2,i=>2.5*Math.sin(i/40));
+const REQ=series(400,3,42,8,i=>i%120>80&&i%120<86?30:0);
+const mmss=s=>{s=Math.max(0,Math.round(s));if(s>=3600)return Math.floor(s/3600)+'h'+String(Math.floor(s%3600/60)).padStart(2,'0');return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const hhmm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const BELL=['...#...','..###..','.#####.','.#####.','.#####.','#######','.......','...#...'];
+const MON=['#######','#.....#','#.....#','#.....#','#######','...#...','.#####.'];
+const BOLT=['...##','..##.','.##..','#####','..##.','.##..','##...'];
+const WARN=['....#....','...#.#...','...#.#...','..#.#.#..','..#.#.#..','.#.....#.','.#..#..#.','#########'];
+const MOON=['..###..','.##....','##.....','##.....','##.....','.##....','..###..'];
+const sec=f=>Math.floor(f/8);
+// header: status at (1,2), optional clock (idea A) centred at x 49, bell 91, clients 101/109, Wi-Fi 116..126, separator row 11
+function hdr(fb,st,o={},f=0){const c=o.inv?0:1;
+if(o.inv)fb.rect(0,0,127,10,1);fb.text(1,2,st,c);
+if(o.clock&&1+fb.tw(st)<46)fb.text(49,2,o.clock,c);
+const wl=o.wifi??3;
+if(wl==='x'){for(let i=0;i<4;i++)fb.px(117+i*3,8,c);fb.bmp(118,1,['#...#','.#.#.','..#..','.#.#.','#...#'],c)}
+else for(let i=0;i<4;i++){const hh=2+i*2;if(i<wl+1)fb.rect(116+i*3,9-hh,2,hh,c);else fb.px(116+i*3,8,c)}
+if(o.cl!==undefined){fb.bmp(101,2,MON,c);fb.text(109,2,String(o.cl),c)}
+if(o.beep!==undefined){fb.bmp(91,1,BELL,c);if(!o.beep){for(let i=0;i<8;i++){fb.px(90+i,8-i,c);fb.px(91+i,8-i,1-c)}}}
+if(o.inv)return;
+if(o.march){const s=sec(f);for(let x=0;x<127;x++)if((x+4000-s)%4<2)fb.px(x,11)}else fb.hl(0,11,127)}
+function batt(fb,x,y,pct,chg,f){fb.frame(x,y,24,14);fb.rect(x+24,y+4,2,6);let fill=Math.round(20*pct/100);
+if(chg&&f!==undefined){const steps=20-fill;fill+=steps?(sec(f)%(steps+1)):0}
+fb.rect(x+2,y+2,fill,10);if(chg)fb.bmp(x+9,y+3,BOLT,'x')}
+// approved power history: rows 49..53, centre 51
+function trace(fb,y,on,f){if(!on){for(let x=0;x<127;x+=3)fb.px(x,y);return}
+const off=Math.floor(f/4)%273,win=HIST.slice(off,off+127),lo=Math.min(...win),hi=Math.max(...win);let py=null;
+win.forEach((v,x)=>{const yy=hi===lo?y:y+2-Math.round(4*(v-lo)/(hi-lo));if(py!==null)for(let k=Math.min(py,yy);k<=Math.max(py,yy);k++)fb.px(x,k);else fb.px(x,yy);py=yy})}
+function upper(fb,f,o){batt(fb,0,15,o.pct,o.chg,f);fb.big(30,13,String(o.pct).padStart(3,' '),10,18,2);fb.text(71,24,'%');
+fb.text(82,13,'RT');fb.textR(126,13,mmss(o.rt));fb.textR(126,22,o.w+' W');fb.textR(126,31,o.v+' V')}
+function netline(fb,o){if(o.wifi==='x')fb.text(0,55,'Wi-Fi lost, retry '+o.retry);else{fb.text(0,55,'192.168.1.39');fb.textR(126,55,'-58dBm')}}
+function ol(fb,f,o){hdr(fb,o.st,{wifi:o.wifi??3,cl:o.cl??2,beep:true,clock:o.clock,march:o.march},f);upper(fb,f,o);
+if(o.bigHist){bigHist(fb,f,o)}else{
+fb.text(0,40,'LD');fb.frame(14,39,88,9);fb.rect(16,41,Math.round(84*o.ld/100),5);fb.textR(126,40,o.ld+'%');trace(fb,51,true,f)}
+netline(fb,o)}
+// idea B: load as text on the left, 101-column history in rows 40..51, dotted baseline row 53 with a tick every 10 min
+function bigHist(fb,f,o){fb.text(0,40,'LD');fb.text(0,48,o.ld+'%');
+const x0=26,n=101,off=Math.floor(f/4)%300;fb.plot(x0,40,51,HIST.slice(off,off+n),6);
+for(let i=0;i<n;i+=2)fb.px(x0+i,53);for(let i=n-1;i>=0;i-=17)fb.px(x0+i,52)}
+function ob(fb,f,o){const s0=sec(f);hdr(fb,o.st,{inv:true,cl:2,beep:true});
+const rt=o.rt-s0,s=mmss(rt);fb.text(1,16,'RT');if(o.lb)fb.bmp(2,30,WARN);fb.big(Math.floor((127-fb.bigW(s,16,3))/2)+4,15,s,16,28,3);
+fb.text(0,45,o.pct+'%');fb.textC(45,o.w+' W');fb.textR(126,45,'LD '+o.ld+'%');
+if(o.lb){if(s0%2===0){fb.rect(0,55,127,8);fb.textC(56,'SHUTDOWN IMMINENT',0)}else fb.textC(56,'SHUTDOWN IMMINENT')}
+else{trace(fb,53,false,f);fb.text(0,55,'OB since');fb.textR(126,55,mmss(o.since+s0))}}
+const MAIN={st:'OL',pct:100,rt:1250,w:112,v:230,ld:17};
+const SCR=[
+{t:'Démarrage',c:'boot',d:'Version, puis les trois étapes (hôte USB, Wi-Fi, serveur NUT) passent à ok.',r:(fb,f)=>{fb.textC(4,'ESP32 NUT',1,2);fb.textC(22,'v1.22.0 chatelp');const st=sec(f)%5;
+['USB host','Wi-Fi','NUT server'].forEach((n,i)=>{const y=35+i*9;fb.text(8,y,n);fb.textR(118,y,st>i?'ok':st===i?'.'.repeat(f%8>>1):'')})}},
+{t:'Sur secteur',c:'OL',d:'Charge en grand, autonomie, puissance, tension de sortie, barre de charge, historique de ups.realpower, IP et signal.',r:(fb,f)=>ol(fb,f,MAIN)},
+{t:'En charge',c:'OL CHRG',d:'Même disposition ; la batterie se remplit, éclair en vidéo inverse.',r:(fb,f)=>ol(fb,f,{st:'OL CHRG',pct:64,chg:true,rt:790,w:118,v:229,ld:18})},
+{t:'Sur batterie',c:'OB DISCHRG',d:'Bandeau inversé, autonomie en très grand qui décompte chaque seconde.',r:(fb,f)=>ob(fb,f,{st:'OB DISCHRG',pct:87,rt:1112,w:124,ld:19,since:134})},
+{t:'Batterie faible',c:'OB DISCHRG LB',d:'Triangle d\'alerte ; la ligne du bas clignote à 1 Hz.',r:(fb,f)=>ob(fb,f,{st:'OB DISCHRG LB',lb:true,pct:9,rt:161,w:131,ld:21})},
+{t:'UPS déconnecté',c:'DATA-STALE',d:'Plus de données USB : depuis quand, tentatives. Le réseau reste en bas.',r:(fb,f)=>{hdr(fb,'DATA-STALE',{cl:2});const g=sec(f)%2;
+fb.rect(1,30,11,2);fb.rect(12,24,10,14);fb.rect(22,27,5,2);fb.rect(22,33,5,2);fb.frame(36+g,23,10,16);fb.rect(36+g,27,3,2);fb.rect(36+g,33,3,2);
+fb.bmp(28,28,['#.#','.#.','#.#'],1);
+fb.text(52,15,'UPS USB');fb.text(52,25,'link lost');fb.text(52,35,'since 00:42');fb.text(52,45,'retry #3');fb.hl(0,53,127);fb.text(0,55,'192.168.1.39');fb.textR(126,55,'-58dBm')}},
+{t:'Wi-Fi perdu',c:'OL + Wi-Fi ✕',d:'Icône barrée, 0 client NUT, la ligne IP devient l\'état de reconnexion.',r:(fb,f)=>ol(fb,f,{...MAIN,wifi:'x',cl:0,retry:4})},
+{t:'Mode configuration',c:'SETUP AP',d:'Tout pour se connecter au point d\'accès depuis un téléphone.',r:(fb,f)=>{hdr(fb,'SETUP AP',{inv:true,wifi:3});
+fb.text(0,14,'SSID NUT_ESP32_Config');fb.text(0,24,'PASS 12345678');fb.text(0,34,'WEB  192.168.4.1');fb.hl(0,45,127);fb.text(0,48,'Wi-Fi not configured');fb.text(0,56,'joined: 1')}},
+{t:'Page Réseau',c:'BOOT, 2/3',d:'Détail de la connexion et nombre de clients NUT.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});
+['SSID Maison','IP   192.168.1.39','GW   192.168.1.1','RSSI -58dBm  ch 6','MAC 34:85:18:9C:4E:21'].forEach((l,i)=>fb.text(0,14+i*8,l));fb.text(0,55,'NUT 2 clients');fb.textR(126,55,'2/3')}},
+{t:'Page Système',c:'BOOT, 3/3',d:'Firmware, uptime, température de la puce, mémoire, onduleur et lien USB, bip.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});
+['FW   v1.22.0','UP   12d 04:17:'+String(sec(f)%60).padStart(2,'0'),'CPU  47C  heap 182k','UPS  Ellipse ECO 650','USB  0463:ffff EATON'].forEach((l,i)=>fb.text(0,14+i*8,l));fb.text(0,55,'beeper enabled');fb.textR(126,55,'3/3')}},
+{t:'Mise à jour',c:'OTA',d:'Versions, progression, et la consigne qui compte.',r:(fb,f)=>{hdr(fb,'OTA UPDATE',{});fb.textC(16,'v1.22.0 > v1.23.0');const p=(Math.floor(f/2)%101);
+fb.frame(4,28,119,11);fb.rect(6,30,Math.round(115*p/100),7);fb.textC(43,p+'%');fb.textC(55,'do not unplug')}}];
+// idea C: drifting night clock, block 84x39, bounces 1 px per step inside x 0..42, y 0..24
+function nightClock(fb,f,o={}){const step=Math.floor(f/(o.fast?2:8));const tri=(n,m)=>{const p=n%(2*m);return p<=m?p:2*m-p};
+const x=tri(step*1+17,42),y=tri(step+5,24),t=hhmm(o.min??167+Math.floor(step/30));
+fb.big(x,y,t,16,28,3);fb.bmp(x+2,y+32,MOON);fb.text(x+12,y+32,'OL 100% 112W')}
+const NIGHT=[
+{t:'Nuit, niveau 1',c:'night = level 1',lv:1,d:'L\'écran principal reste affiché au niveau 1 : très sombre mais lisible dans une pièce noire.',r:(fb,f)=>ol(fb,f,MAIN)},
+{t:'Nuit, écran éteint',c:'night = off',off:true,d:'Rien d\'allumé : réglage par défaut. Un appui long sur BOOT rallume l\'écran jusqu\'au prochain changement de plage.',r:()=>{}},
+{t:'Alerte pendant la nuit',c:'OB DISCHRG',lv:'day',d:'Coupure secteur à 3 h du matin : l\'écran passe aussitôt à la luminosité de jour, quel que soit le mode nuit, puis revient à la nuit au retour du secteur.',r:(fb,f)=>ob(fb,f,{st:'OB DISCHRG',pct:96,rt:1210,w:121,ld:18,since:12})},
+{t:'Horloge de nuit',c:'piste C',lv:1,tag:'C',d:'Variante du niveau 1 : une horloge 7 segments et une ligne d\'état, qui dérivent lentement sur tout l\'écran (accéléré ici).',r:(fb,f)=>nightClock(fb,f,{fast:true})}];
+const GEEK=[
+{t:'Horloge dans l\'en-tête',c:'tous les écrans',tag:'A',d:'L\'heure locale au centre de l\'en-tête, vide aujourd\'hui entre le code d\'état et la cloche. Masquée quand le code d\'état est trop long (bandeaux OB et LB).',data:'sys.clock_min, déjà dans DisplayState (NTP). Rien sans heure NTP.',burn:'Faible.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27'})},
+{t:'Historique en grand',c:'principal',tag:'B',d:'La barre de charge laisse place à une courbe de puissance de 12 lignes au lieu de 5 : 101 points d\'environ 36 s, soit 1 h, avec un repère toutes les 10 min. La charge reste en chiffres à gauche.',data:'PowerHistory existant, même échantillonnage, une autre largeur.',burn:'Faible : ligne de base en pointillés.',r:(fb,f)=>ol(fb,f,{...MAIN,bigHist:true})},
+{t:'Séparateur vivant',c:'toutes les pages',tag:'G',d:'La ligne pleine sous l\'en-tête devient un pointillé qui avance d\'1 pixel à chaque lecture de l\'onduleur. S\'il se fige, le firmware est bloqué : un battement de cœur visible.',data:'Aucune nouvelle : le tic de lecture d\'1 s.',burn:'Améliore : supprime la seule ligne allumée en permanence.',r:(fb,f)=>ol(fb,f,{...MAIN,march:true})},
+{t:'A + B + G ensemble',c:'principal',tag:'A B G',d:'Les trois pistes de l\'écran principal combinées, pour juger de la densité.',data:'Voir A, B et G.',burn:'Faible.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27',bigHist:true,march:true})},
+{t:'Réseau avec graphe RSSI',c:'BOOT, 2/4',tag:'D',d:'Horloge dans l\'en-tête comme sur l\'écran principal. La ligne RSSI devient un graphe des 15 dernières minutes, valeur à droite. Le canal passe à droite du SSID. On voit les creux quand le micro-ondes tourne.',data:'net.rssi_dbm existe ; nouveau tampon de 87 valeurs, une toutes les 10 s.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{clock:'14:27',wifi:3,cl:2,beep:true});
+fb.text(0,14,'SSID Maison');fb.textR(126,14,'ch 6');fb.text(0,22,'IP   192.168.1.39');fb.text(0,30,'GW   192.168.1.1');
+const off=Math.floor(f/4)%300;fb.plot(0,39,45,RSSI.slice(off,off+87),10);fb.textR(126,38,Math.round(RSSI[off+86])+'dBm');
+fb.text(0,47,'MAC 34:85:18:9C:4E:21');fb.text(0,55,'NUT 3 clients');fb.textR(126,55,'2/4')}},
+{t:'Page NUT',c:'BOOT, 3/4',tag:'E',d:'Nouvelle page : les clients connectés (IP et durée de session, « +N » au-delà de trois), le débit de requêtes sur 15 min et le total depuis le démarrage.',data:'IP des sessions : déjà dans NUTServer, à exposer. Nouveau : heure de connexion par session, compteur de requêtes, tampon de 87 valeurs par minute.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{clock:'14:27',wifi:3,cl:3,beep:true});const s0=sec(f);
+[['192.168.1.20','2h14'],['192.168.1.31','17:'+String(42+s0%18).padStart(2,'0')],['192.168.1.45','00:'+String(8+s0%50).padStart(2,'0')]].forEach(([ip,a],i)=>{fb.text(0,14+i*8,ip);fb.textR(126,14+i*8,a)});
+const off=Math.floor(f/4)%300,w=REQ.slice(off,off+87);fb.plot(0,39,45,w,10);fb.textR(126,38,Math.round(w[86])+'/min');
+fb.text(0,47,'req total '+(48213+s0));fb.text(0,55,'NUT :3493');fb.textR(126,55,'3/4')}},
+{t:'Système : uptime et température',c:'BOOT, 4/4',tag:'F',d:'L\'uptime en jours en 7 segments, la température de la puce sur 70 min à droite. Le modèle d\'onduleur passe en pied de page ; le bip est déjà dans l\'en-tête, et VID:PID reste dans le Web UI.',data:'uptime_s, chip_temp_c, free_heap_kb existent ; nouveau tampon de 69 valeurs, une par minute.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{clock:'14:27',wifi:3,cl:2,beep:true});const s0=sec(f);
+fb.big(0,14,'12',10,18,2);fb.text(27,25,'d');fb.text(0,35,'04:17:'+String(s0%60).padStart(2,'0'));
+const off=Math.floor(f/4)%300,w=TEMP.slice(off,off+69);fb.textR(126,14,'CPU '+Math.round(w[68])+'C');fb.plot(58,24,39,w,4);
+fb.text(0,45,'FW 1.22.0');fb.textR(126,45,'heap 182k');fb.text(0,55,'Ellipse ECO 650');fb.textR(126,55,'4/4')}},
+{t:'Horloge de nuit',c:'nuit, niveau 1',tag:'C',d:'Remplace l\'écran principal pendant la nuit au niveau 1 : heure en 7 segments 16×28 (7 × 12 mm), lune, état, charge et puissance. Le bloc rebondit d\'1 pixel par minute sur tout l\'écran (accéléré ici).',data:'Tout existe : clock_min, ups.status, battery.charge, ups.realpower.',burn:'Le meilleur des écrans : déplacement sur 43 × 25 positions et niveau 1.',lv:1,r:(fb,f)=>nightClock(fb,f,{fast:true})}];
+// 4th screen candidates
+const RAD=Math.PI/180,PIV=[63,74],WMAX=400;
+const pol=(r,deg)=>[PIV[0]+r*Math.sin(deg*RAD),PIV[1]-r*Math.cos(deg*RAD)];
+const wAng=w=>-50+100*Math.max(0,Math.min(WMAX,w))/WMAX;
+function vu(fb,f){hdr(fb,'OL',{clock:'14:27',wifi:3,cl:2,beep:true,march:true},f);
+for(let a=-50;a<=50;a+=.5){const[x,y]=pol(56,a);fb.px(Math.round(x),Math.round(y))}
+for(let w=0;w<=WMAX;w+=50){const a=wAng(w),[x0,y0]=pol(56,a),[x1,y1]=pol(w%100?53:51,a);fb.line(x0,y0,x1,y1)}
+fb.text(12,47,'0');fb.textC(26,'200');fb.text(105,47,'400');
+const i=Math.floor(f/2)%400,w=HIST[i]+(HIST[i+1]-HIST[i])*.5,pk=Math.max(...HIST.slice(Math.max(0,i-60),i+1));
+const ap=wAng(pk),[px,py]=pol(58,ap);fb.px(Math.round(px),Math.round(py));fb.px(Math.round(px)-1,Math.round(py)-1);fb.px(Math.round(px)+1,Math.round(py)-1);fb.px(Math.round(px),Math.round(py)-1);
+const a=wAng(w),[nx,ny]=pol(52,a),[bx,by]=pol(12,a);fb.line(bx,by,nx,ny);fb.rect(PIV[0]-6,59,13,5);
+fb.text(0,56,Math.round(w)+'W');fb.textR(126,56,'pk '+pk)}
+const PLUG=['#######','#.....#','#.#.#.#','#.#.#.#','#.....#','#..#..#','#.....#','#######'];
+function flow(fb,f){const s0=sec(f),ob=s0%12>=6;hdr(fb,ob?'OB DISCHRG':'OL',{clock:'14:27',inv:ob,wifi:3,cl:2,beep:true},f);
+// mains socket, UPS box with battery, PC
+fb.frame(3,24,19,19);fb.rect(8,30,2,5);fb.rect(15,30,2,5);fb.rect(11,37,3,2);
+if(ob){fb.line(1,22,23,44);fb.line(23,22,1,44)}
+fb.frame(50,22,27,23);fb.text(55,25,'UPS');fb.frame(54,35,17,7);fb.rect(71,37,2,3);fb.rect(56,37,Math.round(13*(ob?.87:1)),3);
+fb.frame(103,23,23,16);fb.rect(113,39,4,3);fb.hl(108,42,14);fb.rect(106,26,17,10,0);
+// conduits, packets move at a speed set by ups.realpower
+const sp=(ob?124:112)/40;const ph=Math.floor(f*sp)%6;
+const lane=(x0,x1,on)=>{for(let x=x0;x<=x1;x++){if(on){if((x-x0-ph+60)%6<2)fb.rect(x,32,1,3)}else if(x%3===0)fb.px(x,33)}};
+lane(24,48,!ob);lane(79,101,true);
+fb.textC(48,'');fb.text(ob?6:1,48,ob?'off':'230V');fb.text(ob?54:52,48,ob?'87%':'100%');fb.text(103,48,ob?'124W':'112W');
+fb.text(0,56,ob?'from battery':'mains');fb.textR(126,56,ob?'RT 18:32':'RT 20:50')}
+const TERM=[['20','GET ups.status','OL'],['31','GET battery.charge','100'],['45','GET ups.realpower','112'],['20','GET ups.load','17'],['31','GET battery.runtime','1250'],['45','LIST VAR','110 vars'],['20','GET ups.mfr','EATON']];
+function term(fb,f){hdr(fb,'OL',{clock:'14:27',wifi:3,cl:3,beep:true,march:true},f);const s0=sec(f),lines=[];
+for(let n=s0-6;n<=s0;n++){const t=TERM[((Math.floor(n/2))%TERM.length+TERM.length)%TERM.length];lines.push(n%2===0?(t[0]+'>'+t[1]).slice(0,21):'  < '+t[2])}
+const vis=lines.slice(-6);vis.forEach((l,i)=>{const last=i===vis.length-1;const shown=last?l.slice(0,Math.min(l.length,(f%8)*3+3)):l;fb.text(0,14+i*8,shown);
+if(last&&f%8<4){const cx=Math.min(126,shown.length*6);fb.rect(cx,14+i*8,5,7)}})}
+let life=null,lifeF=-1;
+function lifeScreen(fb,f){hdr(fb,'OL',{clock:'14:27',wifi:3,cl:2,beep:true},f);const w=63,h=25,load=17;
+const step=Math.floor(f/4);if(!life||step<lifeF){const r=rng(1250);life=new Uint8Array(w*h);for(let i=0;i<w*h;i++)life[i]=r()<.22?1:0;lifeF=0}
+while(lifeF<step){const r=rng(lifeF*7+3),n=new Uint8Array(w*h);let alive=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let c=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(i||j)c+=life[((y+j+h)%h)*w+(x+i+w)%w];const v=life[y*w+x];n[y*w+x]=(c===3||(v&&c===2))?1:0;alive+=n[y*w+x]}
+for(let k=0;k<Math.round(load/6);k++){const x=Math.floor(r()*(w-3)),y=Math.floor(r()*(h-3));[[1,0],[2,1],[0,2],[1,2],[2,2]].forEach(([a,b])=>n[(y+b)*w+x+a]=1)}
+life=n;lifeF++;if(alive<60){life=null;lifeF=step;return lifeScreen(fb,f)}}
+for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(life[y*w+x])fb.rect(x*2,13+y*2,1+(x*2<126?1:0),y*2+14<63?2:1)}
+const FUN=[
+{t:'Vu-mètre à aiguille',c:'écran geek',d:'Cadran analogique de ups.realpower, 0 à 400 W (puissance nominale de l\'onduleur), graduations tous les 50 W, aiguille qui suit chaque lecture et repère du pic sur la dernière minute. Valeur et pic en bas.',data:'ups.realpower existe ; pleine échelle = ups.realpower.nominal si l\'onduleur la donne, sinon 400 W. Pic : un maximum glissant, quelques octets.',burn:'Moyen : arc et graduations fixes, couverts par le décalage ; l\'aiguille bouge.',r:vu},
+{t:'Flux d\'énergie animé',c:'écran geek',d:'Secteur, onduleur et PC en pixel art ; des paquets circulent dans les câbles, d\'autant plus vite que la puissance est haute. Sur batterie (alterné ici toutes les 6 s), la prise est barrée et le flux part de la batterie.',data:'Tout existe : ups.status, battery.charge, ups.realpower, battery.runtime, output.voltage.',burn:'Moyen : les trois icônes sont fixes ; le décalage les couvre, les paquets bougent.',r:flow},
+{t:'Terminal NUT',c:'écran geek',d:'Le vrai trafic du serveur NUT qui défile comme une console : dernier octet de l\'IP du client, commande (sans le nom d\'UPS, pour tenir en 21 colonnes) et réponse, tapée caractère par caractère, curseur clignotant.',data:'Nouveau : NUTServer garde les 6 dernières commandes et réponses (environ 6 × 44 octets).',burn:'Faible : le texte change sans cesse.',r:term},
+{t:'Jeu de la vie',c:'écran geek',d:'Automate de Conway en cellules de 2×2 pixels. Des planeurs sont injectés à chaque pas, en nombre proportionnel à ups.load : plus le PC travaille, plus la colonie s\'agite. Réensemencé quand elle s\'éteint ou quand ups.status change.',data:'ups.load et ups.status existent ; grille de 63 × 25 cellules, 200 octets.',burn:'Excellent : aucun pixel fixe hors en-tête.',r:lifeScreen}];
+// QR version 2 (25x25 modules), illustrative: real finder, timing and alignment patterns, random data
+const QRM=(()=>{const n=25,m=[],r=rng(4242);for(let y=0;y<n;y++){m.push([]);for(let x=0;x<n;x++)m[y].push(r()<.5?1:0)}
+const fin=(ox,oy)=>{for(let y=-1;y<8;y++)for(let x=-1;x<8;x++){const X=ox+x,Y=oy+y;if(X<0||Y<0||X>=n||Y>=n)continue;const ring=Math.max(Math.abs(x-3),Math.abs(y-3));m[Y][X]=ring===4?0:ring===3?1:ring===2?0:1}};
+fin(0,0);fin(18,0);fin(0,18);for(let i=8;i<17;i++){m[6][i]=i%2?0:1;m[i][6]=i%2?0:1}
+for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const ring=Math.max(Math.abs(x),Math.abs(y));m[18+y][18+x]=ring===1?0:1}m[17][8]=1;return m})();
+function qrScreen(fb,f,o={}){const left=60-sec(f)%60,s0=sec(f);
+if(o.used){fb.text(1,2,'ADMIN OPENED');fb.hl(0,11,127);fb.text(0,20,'from 192.168.1.20');fb.text(0,32,'session as admin');fb.text(0,44,'link now used up');return}
+// dark quiet zone: QR modules 2x2 at x 4..53, y 7..56
+QRM.forEach((row,y)=>row.forEach((v,x)=>{if(v)fb.rect(4+x*2,7+y*2,2,2)}));
+fb.text(62,3,'ADMIN');fb.text(62,12,'scan me');fb.big(62,25,'0:'+String(left).padStart(2,'0'),10,18,2);fb.text(62,47,'one use');fb.text(62,56,'2 min')}
+const QR=[
+{t:'Accès admin par QR-code',c:'double appui BOOT',d:'Un double appui court sur BOOT affiche pendant 60 s un QR-code qui ouvre une session admin complète dans le navigateur du téléphone, sans identifiant ni mot de passe. Le lien porte un jeton aléatoire neuf à chaque affichage, valable une seule fois et 2 min. QR illustratif : il ne se scanne pas, le firmware générera le vrai.',data:'Nouveau : jeton aléatoire (esp_random), sa date, et une route web qui l\'échange contre un cookie de session. Un encodeur QR (version 2, 25×25 modules, 2 px par module).',burn:'Aucun : 60 s au plus.',r:qrScreen},
+{t:'Après le scan',c:'5 s',d:'Dès que le jeton a servi, l\'écran le confirme avec l\'IP du téléphone pendant 5 s, puis revient à l\'écran précédent. Un second scan du même QR est refusé.',data:'IP du client web qui a utilisé le jeton.',burn:'Aucun.',r:(fb,f)=>qrScreen(fb,f,{used:true})}];
+const LV=[0,.2,.38,.58,.8,1];
+let lvl=2,shift=true,frame=0,cal=1;
+try{cal=(+localStorage.getItem('oledCal')||100)/100}catch(e){}
+document.getElementById('cal').value=Math.round(cal*100);document.getElementById('calv').textContent=Math.round(cal*100)+' %';
+document.documentElement.style.setProperty('--cal',cal);
+const cards=[];
+function mk(root,list){root.innerHTML=list.map(s=>`<article class="card"><div class="mod"><i class="hole h1"></i><i class="hole h2"></i><i class="hole h3"></i><i class="hole h4"></i><div class="pins"><span></span><span></span><span></span><span></span></div><div class="lbl"><i>GND</i><i>VCC</i><i>SCL</i><i>SDA</i></div><div class="glass"><canvas width="1" height="1" role="img" aria-label="Écran ${s.t}"></canvas></div></div><h3>${s.tag?`<span class="tag">${s.tag}</span>`:''}${s.t}${s.c?`<code>${s.c}</code>`:''}</h3><p>${s.d}</p>${s.data?`<dl><dt>Données</dt><dd>${s.data}</dd><dt>Marquage</dt><dd>${s.burn}</dd></dl>`:''}</article>`).join('');
+root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:list[i]}))}
+mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);mk(document.getElementById('qr'),QR);
+{const TH=[['Network',GEEK[4]],['NUT',GEEK[5]],['System',GEEK[6]],['VU meter',FUN[0]],['Energy flow',FUN[1]],['NUT terminal',FUN[2]],['Game of Life',FUN[3]]];const root=document.getElementById('thumbs');
+root.innerHTML=TH.map(([n])=>`<label><span><input type="checkbox" checked> ${n}</span><div class="tg"><canvas width="1" height="1" role="img" aria-label="Aperçu ${n}"></canvas></div></label>`).join('');
+root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:TH[i][1]}))}
+function paint(c){const s=c.s,fb=new FB();s.r(fb,frame);const cv=c.cv,dpr=window.devicePixelRatio||1;
+const cw=Math.max(128,Math.round(cv.getBoundingClientRect().width*dpr));const k=cw/W;const pw=cw,ph=Math.round(H*k);
+if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}const x=cv.getContext('2d');x.globalAlpha=1;x.fillStyle='#040506';x.fillRect(0,0,pw,ph);
+const lv=s.off?0:s.lv==='day'?lvl:(s.lv??lvl);const a=LV[lv];
+const sh=shift?[[0,0],[1,0],[1,1],[0,1]][Math.floor(frame/24)%4]:[0,0];const g=k>=3?k*.12:0;
+if(a>0){x.fillStyle='#f3f6ff';x.globalAlpha=a;for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){if(!fb.p[y*W+xx])continue;const px=xx+sh[0],py=y+sh[1];if(px>=W||py>=H)continue;
+const x0=Math.round(px*k),x1=Math.round((px+1)*k),y0=Math.round(py*k),y1=Math.round((py+1)*k);x.fillRect(x0+g/2,y0+g/2,x1-x0-g,y1-y0-g)}}
+x.globalAlpha=1;cv.style.filter=a>0?`drop-shadow(0 0 ${(1.5*a).toFixed(1)}px rgba(230,238,255,${(.45*a).toFixed(2)}))`:'none'}
+const all=()=>cards.forEach(paint);
+document.getElementById('lv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;lvl=+b.dataset.l;document.querySelectorAll('#lv button').forEach(o=>o.setAttribute('aria-pressed',o===b));all()});
+document.getElementById('shift').addEventListener('change',e=>{shift=e.target.checked;all()});
+document.getElementById('rot').addEventListener('change',e=>{document.body.classList.toggle('rot',e.target.checked)});
+document.getElementById('real').addEventListener('change',e=>{document.body.classList.toggle('real',e.target.checked);document.getElementById('calnote').hidden=!e.target.checked;requestAnimationFrame(all)});
+document.getElementById('cal').addEventListener('input',e=>{cal=e.target.value/100;document.getElementById('calv').textContent=e.target.value+' %';document.documentElement.style.setProperty('--cal',cal);try{localStorage.setItem('oledCal',e.target.value)}catch(_){}requestAnimationFrame(all)});
+new ResizeObserver(()=>all()).observe(document.body);
+all();
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{frame++;all()},125);
+}
+</script>
+</body>
+</html>
