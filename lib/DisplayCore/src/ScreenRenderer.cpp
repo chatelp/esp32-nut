@@ -1,5 +1,6 @@
 #include "ScreenRenderer.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -262,6 +263,22 @@ void formatSessionAge(Line out, uint32_t age_s) {
 
 void drawBodyLine(FrameBuffer& fb, uint8_t index, const char* text) { fb.text(0, 14 + index * 8, text); }
 
+// Console block cursor after `chars` characters of the line at y, blinking at 1 Hz
+void drawCursor(FrameBuffer& fb, size_t chars, int16_t y, uint32_t now_ms) {
+    if ((now_ms / 500) % 2 != 0) return;
+    const int16_t end = static_cast<int16_t>(6 * chars + 1);
+    fb.fillRect(end < FULL - 6 ? end : FULL - 6, y, 5, 7);
+}
+
+// Text centred on column cx, kept on the screen
+void textCentredOn(FrameBuffer& fb, int16_t cx, int16_t y, const char* text) {
+    const int16_t w = FrameBuffer::textWidth(text);
+    int16_t x = cx - (w - 1) / 2;
+    if (x < 0) x = 0;
+    if (x + w > FULL) x = FULL - w;
+    fb.text(x, y, text);
+}
+
 // One line of the boot console as typed at now_ms: 4 characters every 125 ms from when it
 // appeared. A step line, once typed, ends with 0 to 3 dots while the step runs and is padded
 // with dots to 19 columns then "ok" when it is done
@@ -288,6 +305,10 @@ void render(FrameBuffer& fb, Screen screen, DisplayPage page, const DisplayState
         switch (page) {
             case DisplayPage::NETWORK: drawNetworkPage(fb, s, screen, c); break;
             case DisplayPage::NUT: drawNutPage(fb, s, screen, c); break;
+            case DisplayPage::VU: drawVuMeter(fb, s, screen, c); break;
+            case DisplayPage::FLOW: drawEnergyFlow(fb, s, screen, c); break;
+            case DisplayPage::TERMINAL: drawNutTerminal(fb, s, screen, c); break;
+            case DisplayPage::LIFE: drawGameOfLife(fb, s, screen, c); break;
             default: drawSystemPage(fb, s, screen, c); break;
         }
         return;
@@ -441,18 +462,17 @@ void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
     const BootStep* steps[BootConsole::LINE_COUNT] = {&s.sys.boot_usb, nullptr, &s.sys.boot_wifi, nullptr,
                                                       &s.sys.boot_nut, nullptr};
     int16_t y = 10;
-    int16_t cursor_x = -1;
-    int16_t cursor_y = 0;
+    int16_t last_y = -1;
+    size_t last_chars = 0;
     for (uint8_t i = 0; i < BootConsole::LINE_COUNT; i++) {
         if (!c.boot->shown(i)) continue;
         formatBootLine(line, texts[i], steps[i], (c.now_ms - c.boot->shownAt(i)) / BOOT_FRAME_MS);
         fb.text(0, y, line);
-        const int16_t end = static_cast<int16_t>(6 * strlen(line) + 1);
-        cursor_x = end < FULL - 6 ? end : FULL - 6;
-        cursor_y = y;
+        last_chars = strlen(line);
+        last_y = y;
         y += 8;
     }
-    if (cursor_x >= 0 && (c.now_ms / 500) % 2 == 0) fb.fillRect(cursor_x, cursor_y, 5, 7);
+    if (last_y >= 0) drawCursor(fb, last_chars, last_y, c.now_ms);
 }
 
 // No header: a block of 84x39 (clock, moon, status line) that bounces one pixel a minute
@@ -547,6 +567,160 @@ void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const
     fb.textRight(RIGHT, 45, line);
     snprintf(line, sizeof(line), "%.*s", MODEL_CHARS, s.ups.model);
     drawPageFooter(fb, line, c);
+}
+
+// ---- geek screens ----
+
+namespace {
+
+const int16_t VU_PIVOT_X = 63;      // below the screen
+const int16_t VU_PIVOT_Y = 74;
+const int16_t VU_DEFAULT_FULL_W = 400;
+const float VU_HALF_ANGLE = 50.0f;  // degrees each side of the vertical
+
+struct Point {
+    int16_t x;
+    int16_t y;
+};
+
+Point vuPoint(float radius, float degrees) {
+    const float rad = degrees * 3.14159265f / 180.0f;
+    return {static_cast<int16_t>(lroundf(VU_PIVOT_X + radius * sinf(rad))),
+            static_cast<int16_t>(lroundf(VU_PIVOT_Y - radius * cosf(rad)))};
+}
+
+float vuAngle(int32_t watts, int32_t full) {
+    const int32_t w = watts < 0 ? 0 : (watts > full ? full : watts);
+    return -VU_HALF_ANGLE + 2 * VU_HALF_ANGLE * static_cast<float>(w) / static_cast<float>(full);
+}
+
+void vuLine(FrameBuffer& fb, float r0, float r1, float degrees) {
+    const Point a = vuPoint(r0, degrees);
+    const Point b = vuPoint(r1, degrees);
+    fb.line(a.x, a.y, b.x, b.y);
+}
+
+// Packets 1x3 every 6 pixels on rows 32-34 moving right, or a still dotted cable
+void drawCable(FrameBuffer& fb, int16_t x0, int16_t x1, bool flowing, uint32_t phase) {
+    for (int16_t x = x0; x <= x1; x++) {
+        if (!flowing) {
+            if (x % 3 == 0) fb.setPixel(x, 33);
+        } else if ((x - x0 + 6 - static_cast<int16_t>(phase)) % 6 == 0) {
+            fb.vline(x, 32, 3);
+        }
+    }
+}
+
+}  // namespace
+
+// Analog dial of ups.realpower, full scale ups.realpower.nominal or 400 W
+void drawVuMeter(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c) {
+    drawHeader(fb, s, headerFor(screen, s));
+    const int32_t full = s.ups.realpower_nominal_w > 0 ? s.ups.realpower_nominal_w : VU_DEFAULT_FULL_W;
+    for (int16_t tenth = -500; tenth <= 500; tenth += 5) {
+        const Point p = vuPoint(56, tenth / 10.0f);
+        fb.setPixel(p.x, p.y);
+    }
+    for (int32_t w = 0; w <= full; w += 50) vuLine(fb, 56, w % 100 != 0 ? 53 : 51, vuAngle(w, full));
+    Line line;
+    fb.text(12, 47, "0");
+    snprintf(line, sizeof(line), "%ld", static_cast<long>(full / 2));
+    fb.textCentre(26, line);
+    snprintf(line, sizeof(line), "%ld", static_cast<long>(full));
+    fb.textRight(121, 47, line);
+    if (c.peak_w >= 0) {
+        const Point p = vuPoint(58, vuAngle(c.peak_w, full));
+        fb.setPixel(p.x, p.y);
+        fb.hline(p.x - 1, p.y - 1, 3);
+    }
+    if (s.ups.realpower_w >= 0) vuLine(fb, 12, 52, vuAngle(s.ups.realpower_w, full));
+    fb.fillRect(57, 59, 13, 5);
+    formatValue(line, "", s.ups.realpower_w, "W");
+    fb.text(0, 56, line);
+    formatValue(line, "pk ", c.peak_w, "");
+    fb.textRight(RIGHT, 56, line);
+}
+
+// Socket, UPS and computer in pixel art; packets flow faster with ups.realpower
+void drawEnergyFlow(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c) {
+    drawHeader(fb, s, headerFor(screen, s));
+    const bool on_battery = ScreenSelector::hasStatusToken(s.ups.status, "OB");
+    // Socket
+    fb.frameRect(3, 24, 19, 19);
+    fb.fillRect(8, 30, 2, 5);
+    fb.fillRect(15, 30, 2, 5);
+    fb.fillRect(11, 37, 3, 2);
+    if (on_battery) {
+        fb.line(1, 22, 23, 44);
+        fb.line(23, 22, 1, 44);
+    }
+    // UPS with its battery gauge
+    fb.frameRect(50, 22, 27, 23);
+    fb.text(55, 25, "UPS");
+    fb.frameRect(54, 35, 17, 7);
+    fb.fillRect(71, 37, 2, 3);
+    if (s.ups.charge >= 0) fb.fillRect(56, 37, static_cast<int16_t>(roundDiv(13 * clampPercent(s.ups.charge), 100)), 3);
+    // Computer
+    fb.frameRect(103, 23, 23, 16);
+    fb.fillRect(113, 39, 4, 3);
+    fb.hline(108, 42, 14);
+    // 8 frames a second, W / 40 pixels a frame
+    const int32_t watts = s.ups.realpower_w > 0 ? s.ups.realpower_w : 0;
+    const uint32_t phase = static_cast<uint32_t>((static_cast<uint64_t>(c.now_ms / 125) * watts / 40) % 6);
+    drawCable(fb, 24, 48, !on_battery, phase);
+    drawCable(fb, 79, 101, true, phase);
+    Line line;
+    if (on_battery) snprintf(line, sizeof(line), "off");
+    else formatValue(line, "", s.ups.output_v, "V");
+    textCentredOn(fb, 12, 48, line);
+    formatValue(line, "", s.ups.charge, "%");
+    textCentredOn(fb, 63, 48, line);
+    formatValue(line, "", s.ups.realpower_w, "W");
+    textCentredOn(fb, 114, 48, line);
+    fb.text(0, 56, on_battery ? "from battery" : "mains");
+    Line runtime;
+    formatDuration(runtime, on_battery ? c.countdown_s : s.ups.runtime_s);
+    snprintf(line, sizeof(line), "RT %s", runtime);
+    fb.textRight(RIGHT, 56, line);
+}
+
+// The last NUT exchanges as a console, the newest line typed over one second
+void drawNutTerminal(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c) {
+    drawHeader(fb, s, headerFor(screen, s));
+    const uint8_t count = s.sys.nut_log_count < DISPLAY_NUT_LOG ? s.sys.nut_log_count : DISPLAY_NUT_LOG;
+    int16_t y = 14;
+    size_t last_chars = 0;
+    int16_t last_y = y;
+    for (int8_t i = static_cast<int8_t>(count) - 1; i >= 0; i--) {
+        const DisplayNutExchange& e = s.sys.nut_log[i];
+        Line lines[2];
+        snprintf(lines[0], sizeof(Line), "%u>%s", static_cast<unsigned>(e.peer), e.request);
+        snprintf(lines[1], sizeof(Line), "  < %s", e.reply);
+        for (uint8_t k = 0; k < 2; k++) {
+            lines[k][LINE_CHARS] = '\0';
+            size_t chars = strlen(lines[k]);
+            const uint32_t elapsed = c.now_ms - c.terminal_at_ms;
+            if (i == 0 && k == 1 && elapsed < 1000) {
+                const size_t typed = chars * elapsed / 1000;
+                chars = typed > 0 ? typed : 1;
+                lines[k][chars] = '\0';
+            }
+            fb.text(0, y, lines[k]);
+            last_chars = chars;
+            last_y = y;
+            y += 8;
+        }
+    }
+    drawCursor(fb, last_chars, last_y, c.now_ms);
+}
+
+// Cells of 2x2 pixels in rows 13-62
+void drawGameOfLife(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c) {
+    drawHeader(fb, s, headerFor(screen, s));
+    if (c.life == nullptr) return;
+    for (uint8_t y = 0; y < LifeGrid::HEIGHT; y++)
+        for (uint8_t x = 0; x < LifeGrid::WIDTH; x++)
+            if (c.life->alive(x, y)) fb.fillRect(x * 2, 13 + y * 2, 2, 2);
 }
 
 }  // namespace ScreenRenderer

@@ -5,12 +5,13 @@
 #include "BootConsole.h"
 #include "DisplayState.h"
 #include "FrameBuffer.h"
+#include "LifeGrid.h"
 #include "PowerHistory.h"
 #include "ScreenSelector.h"
 #include "Trend.h"
 
 // Pages of the BOOT button, in this order; each secondary one can be turned off
-enum class DisplayPage : uint8_t { MAIN, NETWORK, NUT, SYSTEM };
+enum class DisplayPage : uint8_t { MAIN, NETWORK, NUT, SYSTEM, VU, FLOW, TERMINAL, LIFE };
 
 // What the layouts need beyond the sampled state; computed by the DisplayController
 struct ScreenContext {
@@ -25,6 +26,9 @@ struct ScreenContext {
     uint8_t page_number;          // n/N of the secondary pages; N = 0 draws no number
     uint8_t page_count;
     const BootConsole* boot;      // lines of the boot screen; nullptr draws the title only
+    int16_t peak_w;               // highest ups.realpower of the last minute (VU meter)
+    uint32_t terminal_at_ms;      // when the newest NUT exchange was seen (NUT terminal)
+    const LifeGrid* life;         // Game of Life; nullptr draws no cell
 };
 
 /**
@@ -48,6 +52,10 @@ void drawNightClock(FrameBuffer& fb, const DisplayState& s, const ScreenContext&
 void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
 void drawNutPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
 void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
+void drawVuMeter(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
+void drawEnergyFlow(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
+void drawNutTerminal(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
+void drawGameOfLife(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
 
 }  // namespace ScreenRenderer
 

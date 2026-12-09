@@ -6,6 +6,7 @@
 #include "PowerHistory.h"
 #include "ScreenSelector.h"
 #include "BootConsole.h"
+#include "LifeGrid.h"
 #include "ScreenRenderer.h"
 #include "Trend.h"
 
@@ -900,6 +901,223 @@ void test_boot_console_skips_missing_lines(void) {
     assertTextAt(fb, 0, 18, "wifi Maison");
 }
 
+// ---- geek screens ----
+
+// Dial from 0 to 400 W without ups.realpower.nominal: needle, peak mark, labels, values
+void test_vu_meter_layout(void) {
+    DisplayState s = sample();
+    s.ups.realpower_w = 100;
+    ScreenContext c = context();
+    c.peak_w = 300;
+    render(Screen::ONLINE, s, c, DisplayPage::VU);
+    TEST_ASSERT_TRUE(fb.pixel(63, 18));   // top of the arc, radius 56
+    TEST_ASSERT_TRUE(fb.pixel(20, 38));   // 0 W tick, from radius 56 ...
+    TEST_ASSERT_TRUE(fb.pixel(24, 41));   // ... to radius 51
+    TEST_ASSERT_TRUE(fb.pixel(106, 38));  // end of the arc
+    assertTextAt(fb, 12, 47, "0");
+    assertTextCentredAt(fb, 26, "200");
+    assertTextRightAt(fb, 121, 47, "400");
+    // Needle at -25 degrees from radius 12 to 52, hub 13x5 at 57,59
+    TEST_ASSERT_TRUE(fb.pixel(41, 27));
+    TEST_ASSERT_TRUE(fb.pixel(49, 45));
+    TEST_ASSERT_TRUE(rowLit(fb, 59, 57, 69));
+    TEST_ASSERT_TRUE(rowLit(fb, 63, 57, 69));
+    TEST_ASSERT_FALSE(fb.pixel(56, 61));
+    // Peak mark at radius 58
+    TEST_ASSERT_TRUE(fb.pixel(88, 21));
+    TEST_ASSERT_TRUE(rowLit(fb, 20, 87, 89));
+    assertTextAt(fb, 0, 56, "100W");
+    assertTextRightAt(fb, 126, 56, "pk 300");
+}
+
+// The full scale follows ups.realpower.nominal; no needle without a reading
+void test_vu_meter_nominal_scale_and_unknown_power(void) {
+    DisplayState s = sample();
+    s.ups.realpower_nominal_w = 600;
+    s.ups.realpower_w = DISPLAY_UNKNOWN;
+    ScreenContext c = context();
+    c.peak_w = DISPLAY_UNKNOWN;
+    render(Screen::ONLINE, s, c, DisplayPage::VU);
+    assertTextCentredAt(fb, 26, "300");
+    assertTextRightAt(fb, 121, 47, "600");
+    TEST_ASSERT_TRUE(regionDark(fb, 30, 34, 56, 58));  // no needle
+    assertTextAt(fb, 0, 56, "--W");
+    assertTextRightAt(fb, 126, 56, "pk --");
+}
+
+// Socket, UPS and computer; packets 1x3 every 6 pixels move towards the load
+void test_energy_flow_on_mains(void) {
+    const DisplayState s = sample();
+    ScreenContext c = context();
+    c.now_ms = 0;
+    render(Screen::ONLINE, s, c, DisplayPage::FLOW);
+    TEST_ASSERT_TRUE(rowLit(fb, 24, 3, 21));   // socket frame 19x19
+    TEST_ASSERT_TRUE(rowLit(fb, 42, 3, 21));
+    TEST_ASSERT_FALSE(fb.pixel(2, 24));
+    TEST_ASSERT_TRUE(rowLit(fb, 22, 50, 76));  // UPS frame 27x23
+    assertTextAt(fb, 55, 25, "UPS");
+    TEST_ASSERT_TRUE(rowLit(fb, 37, 56, 68));  // battery gauge full: 13 pixels
+    TEST_ASSERT_TRUE(rowLit(fb, 23, 103, 125));  // computer screen 23x16
+    TEST_ASSERT_TRUE(rowLit(fb, 42, 108, 121));  // foot
+    for (int16_t y = 32; y <= 34; y++) {
+        TEST_ASSERT_TRUE(fb.pixel(24, y));
+        TEST_ASSERT_TRUE(fb.pixel(30, y));
+        TEST_ASSERT_TRUE(fb.pixel(79, y));
+        TEST_ASSERT_TRUE(fb.pixel(85, y));
+    }
+    TEST_ASSERT_FALSE(fb.pixel(25, 33));
+    TEST_ASSERT_FALSE(fb.pixel(80, 33));
+    // Labels centred under the icons
+    assertTextAt(fb, 1, 48, "230V");
+    assertTextAt(fb, 52, 48, "100%");
+    assertTextAt(fb, 103, 48, "112W");
+    assertTextAt(fb, 0, 56, "mains");
+    assertTextRightAt(fb, 126, 56, "RT 20:50");
+    // One second later at 112 W the packets moved 22 pixels: 4 past the previous ones
+    c.now_ms = 1000;
+    render(Screen::ONLINE, s, c, DisplayPage::FLOW);
+    TEST_ASSERT_TRUE(fb.pixel(28, 33));
+    TEST_ASSERT_FALSE(fb.pixel(24, 33));
+}
+
+// On battery the socket is crossed and its cable dotted and still
+void test_energy_flow_on_battery(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OB DISCHRG");
+    s.ups.charge = 87;
+    s.ups.realpower_w = 124;
+    ScreenContext c = context();
+    c.now_ms = 0;
+    c.countdown_s = 1112;
+    render(Screen::ON_BATTERY, s, c, DisplayPage::FLOW);
+    TEST_ASSERT_TRUE(fb.pixel(1, 22));
+    TEST_ASSERT_TRUE(fb.pixel(23, 22));
+    TEST_ASSERT_TRUE(fb.pixel(12, 33));
+    TEST_ASSERT_TRUE(fb.pixel(24, 33));
+    TEST_ASSERT_FALSE(fb.pixel(25, 33));
+    TEST_ASSERT_FALSE(fb.pixel(24, 32));
+    TEST_ASSERT_TRUE(fb.pixel(79, 32));
+    TEST_ASSERT_TRUE(rowLit(fb, 37, 56, 66));  // 87% of 13 pixels: 11
+    TEST_ASSERT_FALSE(fb.pixel(67, 37));
+    assertTextAt(fb, 4, 48, "off");
+    assertTextAt(fb, 55, 48, "87%");
+    assertTextAt(fb, 103, 48, "124W");
+    assertTextAt(fb, 0, 56, "from battery");
+    assertTextRightAt(fb, 126, 56, "RT 18:32");
+}
+
+static void addExchange(DisplayState& s, uint8_t peer, const char* request, const char* reply) {
+    for (uint8_t i = DISPLAY_NUT_LOG - 1; i > 0; i--) s.sys.nut_log[i] = s.sys.nut_log[i - 1];
+    s.sys.nut_log[0].peer = peer;
+    strcpy(s.sys.nut_log[0].request, request);
+    strcpy(s.sys.nut_log[0].reply, reply);
+    if (s.sys.nut_log_count < DISPLAY_NUT_LOG) s.sys.nut_log_count++;
+}
+
+// Request and reply lines, oldest first, the newest line typed over one second
+void test_nut_terminal_lines(void) {
+    DisplayState s = sample();
+    addExchange(s, 20, "GET VAR ups.status", "OL");
+    addExchange(s, 31, "GET VAR battery.charge.low", "20");
+    addExchange(s, 45, "GET VAR ups.load", "17");
+    ScreenContext c = context();
+    c.terminal_at_ms = 1000;
+    c.now_ms = 3000;
+    render(Screen::ONLINE, s, c, DisplayPage::TERMINAL);
+    assertTextAt(fb, 0, 14, "20>GET VAR ups.status");
+    assertTextAt(fb, 0, 22, "  < OL");
+    assertTextAt(fb, 0, 30, "31>GET VAR battery.ch");  // cut at 21 characters
+    assertTextAt(fb, 0, 46, "45>GET VAR ups.load");
+    assertTextAt(fb, 0, 54, "  < 17");
+    for (int16_t y = 54; y < 61; y++) TEST_ASSERT_TRUE(rowLit(fb, y, 37, 41));  // cursor
+    // Half a second after it came, half of the newest line; the cursor blinks off
+    c.now_ms = 1500;
+    render(Screen::ONLINE, s, c, DisplayPage::TERMINAL);
+    assertTextAt(fb, 0, 54, "  <");
+    TEST_ASSERT_TRUE(regionDark(fb, 18, 54, 126, 62));
+}
+
+void test_nut_terminal_without_traffic(void) {
+    ScreenContext c = context();
+    c.now_ms = 0;
+    render(Screen::ONLINE, sample(), c, DisplayPage::TERMINAL);
+    TEST_ASSERT_TRUE(regionDark(fb, 6, 13, 126, 62));
+    for (int16_t y = 14; y < 21; y++) TEST_ASSERT_TRUE(rowLit(fb, y, 1, 5));  // cursor alone
+}
+
+// Cells of 2x2 pixels from row 13
+void test_game_of_life_draws_cells(void) {
+    LifeGrid g;
+    g.set(0, 0);
+    g.set(62, 24);
+    ScreenContext c = context();
+    c.life = &g;
+    render(Screen::ONLINE, sample(), c, DisplayPage::LIFE);
+    TEST_ASSERT_TRUE(rowLit(fb, 13, 0, 1));
+    TEST_ASSERT_TRUE(rowLit(fb, 14, 0, 1));
+    TEST_ASSERT_FALSE(fb.pixel(2, 13));
+    TEST_ASSERT_TRUE(rowLit(fb, 61, 124, 125));
+    TEST_ASSERT_TRUE(rowLit(fb, 62, 124, 125));
+    TEST_ASSERT_TRUE(regionDark(fb, 3, 12, 123, 60));
+}
+
+// ---- Game of Life ----
+
+void test_life_blinker_oscillates(void) {
+    LifeGrid g;
+    g.set(10, 10);
+    g.set(11, 10);
+    g.set(12, 10);
+    g.step();
+    TEST_ASSERT_EQUAL_UINT16(3, g.population());
+    TEST_ASSERT_TRUE(g.alive(11, 9));
+    TEST_ASSERT_TRUE(g.alive(11, 11));
+    TEST_ASSERT_FALSE(g.alive(10, 10));
+    TEST_ASSERT_EQUAL_UINT32(1, g.generation());
+}
+
+void test_life_wraps_at_the_edges(void) {
+    LifeGrid g;
+    g.set(62, 0);
+    g.set(0, 0);
+    g.set(1, 0);
+    g.step();
+    TEST_ASSERT_TRUE(g.alive(0, 24));
+    TEST_ASSERT_TRUE(g.alive(0, 0));
+    TEST_ASSERT_TRUE(g.alive(0, 1));
+    TEST_ASSERT_EQUAL_UINT16(3, g.population());
+}
+
+void test_life_seed_fills_about_a_fifth(void) {
+    LifeGrid a;
+    LifeGrid b;
+    a.seed(1250);
+    b.seed(1250);
+    const uint16_t cells = LifeGrid::WIDTH * LifeGrid::HEIGHT;
+    TEST_ASSERT_TRUE(a.population() > cells / 7);
+    TEST_ASSERT_TRUE(a.population() < cells * 3 / 10);
+    TEST_ASSERT_TRUE(a == b);
+    TEST_ASSERT_EQUAL_UINT32(0, a.generation());
+}
+
+// One generation, then the gliders of the load; a grid that dies out is seeded again
+void test_life_advance_adds_gliders_and_reseeds(void) {
+    LifeGrid g;
+    g.seed(7);
+    const uint16_t before = g.population();
+    LifeGrid plain = g;
+    plain.step();
+    g.advance(0);
+    TEST_ASSERT_TRUE(g == plain);
+    LifeGrid empty;
+    empty.advance(0);
+    TEST_ASSERT_TRUE(empty.population() >= LifeGrid::MIN_POPULATION);
+    TEST_ASSERT_TRUE(before > 0);
+    LifeGrid one;
+    one.addGliders(1);
+    TEST_ASSERT_EQUAL_UINT16(5, one.population());
+}
+
 static ScreenContext pageContext(uint8_t number, uint8_t count) {
     ScreenContext c = context();
     c.page_number = number;
@@ -1084,6 +1302,17 @@ int main(int, char**) {
     RUN_TEST(test_setup_ap_layout);
     RUN_TEST(test_ota_layout);
     RUN_TEST(test_ota_without_new_version);
+    RUN_TEST(test_vu_meter_layout);
+    RUN_TEST(test_vu_meter_nominal_scale_and_unknown_power);
+    RUN_TEST(test_energy_flow_on_mains);
+    RUN_TEST(test_energy_flow_on_battery);
+    RUN_TEST(test_nut_terminal_lines);
+    RUN_TEST(test_nut_terminal_without_traffic);
+    RUN_TEST(test_game_of_life_draws_cells);
+    RUN_TEST(test_life_blinker_oscillates);
+    RUN_TEST(test_life_wraps_at_the_edges);
+    RUN_TEST(test_life_seed_fills_about_a_fifth);
+    RUN_TEST(test_life_advance_adds_gliders_and_reseeds);
     RUN_TEST(test_boot_console_types_the_first_line);
     RUN_TEST(test_boot_console_full_sequence);
     RUN_TEST(test_boot_console_skips_missing_lines);

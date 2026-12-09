@@ -138,7 +138,25 @@ void test_short_press_cycles_pages(void) {
     shortPress(s);
     TEST_ASSERT_EQUAL(DisplayPage::SYSTEM, ctl.page());
     shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::VU, ctl.page());
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::FLOW, ctl.page());
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::TERMINAL, ctl.page());
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::LIFE, ctl.page());
+    shortPress(s);
     TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+// The four geek screens off, as before they existed
+static DisplayOptions firstPages() {
+    DisplayOptions o = options();
+    o.page_vu = false;
+    o.page_flow = false;
+    o.page_terminal = false;
+    o.page_life = false;
+    return o;
 }
 
 // The page number n/N counts the main screen and the enabled pages only
@@ -152,7 +170,7 @@ static bool footerShows(const char* number) {
 }
 
 void test_disabled_pages_are_skipped(void) {
-    DisplayOptions o = options();
+    DisplayOptions o = firstPages();
     o.page_nut = false;
     ctl.configure(o);
     const DisplayState s = online();
@@ -168,7 +186,7 @@ void test_disabled_pages_are_skipped(void) {
 }
 
 void test_no_enabled_page_keeps_the_main_screen(void) {
-    DisplayOptions o = options();
+    DisplayOptions o = firstPages();
     o.page_network = false;
     o.page_nut = false;
     o.page_system = false;
@@ -207,7 +225,7 @@ void test_page_stays_until_the_next_press(void) {
 
 // After a press the carousel shows each enabled screen, main included, for 10 s in turn
 void test_carousel_cycles_every_10_s(void) {
-    DisplayOptions o = options();
+    DisplayOptions o = firstPages();
     o.page_return = PageReturn::CAROUSEL;
     o.page_system = false;
     ctl.configure(o);
@@ -232,6 +250,87 @@ void test_carousel_cycles_every_10_s(void) {
     TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
 }
 
+// Text drawn at x, y in the frame, compared over its cells
+static bool textShows(int16_t x, int16_t y, const char* text) {
+    FrameBuffer f;
+    f.text(x, y, text);
+    const int16_t w = FrameBuffer::textWidth(text);
+    for (int16_t j = y; j < y + 8 && j < 64; j++)
+        for (int16_t i = x; i < x + w + 1 && i < 128; i++)
+            if (f.pixel(i, j) != ctl.frame().pixel(i, j)) return false;
+    return true;
+}
+
+static void pressTo(const DisplayState& s, DisplayPage page) {
+    for (uint8_t i = 0; i < 8 && ctl.page() != page; i++) shortPress(s);
+    TEST_ASSERT_EQUAL(page, ctl.page());
+}
+
+// ---- geek screens ----
+
+// The VU meter shows the highest power of the last minute, read every second
+void test_vu_peak_of_the_last_minute(void) {
+    DisplayOptions o = options();
+    o.page_return = PageReturn::STAY;
+    ctl.configure(o);
+    DisplayState s = online();
+    s.ups.realpower_w = 100;
+    runFor(s, 30000);
+    s.ups.realpower_w = 300;
+    runFor(s, 1000);
+    s.ups.realpower_w = 120;
+    runFor(s, 1000);
+    pressTo(s, DisplayPage::VU);
+    TEST_ASSERT_TRUE(textShows(0, 56, "120W"));
+    TEST_ASSERT_TRUE(textShows(92, 56, "pk 300"));
+    runFor(s, 59000);
+    TEST_ASSERT_TRUE(textShows(92, 56, "pk 120"));
+}
+
+// The newest NUT exchange is typed from the moment it is seen
+void test_terminal_types_a_new_exchange(void) {
+    DisplayOptions o = options();
+    o.page_return = PageReturn::STAY;
+    ctl.configure(o);
+    DisplayState s = online();
+    runFor(s, 100);
+    pressTo(s, DisplayPage::TERMINAL);
+    s.sys.nut_log[0].peer = 20;
+    strcpy(s.sys.nut_log[0].request, "GET VAR ups.load");
+    strcpy(s.sys.nut_log[0].reply, "17");
+    s.sys.nut_log_count = 1;
+    s.sys.nut_log_seq = 1;
+    runFor(s, 2000);
+    TEST_ASSERT_TRUE(textShows(0, 22, "  < 17"));
+    s.sys.nut_log[0].peer = 31;
+    strcpy(s.sys.nut_log[0].reply, "OL");
+    s.sys.nut_log_seq = 2;
+    runFor(s, 50);
+    TEST_ASSERT_TRUE(textShows(0, 22, "      "));  // one blank typed
+    TEST_ASSERT_FALSE(textShows(0, 22, "  < OL"));
+    runFor(s, 1000);
+    TEST_ASSERT_TRUE(textShows(0, 22, "  < OL"));
+}
+
+// One generation every half second while the Game of Life shows; a new ups.status seeds anew
+void test_life_runs_while_shown(void) {
+    DisplayOptions o = options();
+    o.page_return = PageReturn::STAY;
+    ctl.configure(o);
+    DisplayState s = online();
+    runFor(s, 100);
+    runFor(s, 5000);
+    TEST_ASSERT_EQUAL_UINT32(0, ctl.life().generation());  // still while hidden
+    pressTo(s, DisplayPage::LIFE);
+    TEST_ASSERT_TRUE(ctl.life().population() > 0);
+    const uint32_t first = ctl.life().generation();
+    runFor(s, 2000);
+    TEST_ASSERT_EQUAL_UINT32(first + 4, ctl.life().generation());
+    strcpy(s.ups.status, "OL CHRG");
+    runFor(s, 50);
+    TEST_ASSERT_EQUAL_UINT32(0, ctl.life().generation());
+}
+
 // ---- trends of the pages ----
 
 static DisplayOptions staying() {
@@ -245,7 +344,7 @@ static ScreenContext pageContext(uint8_t number) {
     c.now_ms = now;
     c.countdown_s = 1250;
     c.page_number = number;
-    c.page_count = 4;
+    c.page_count = 8;  // every screen on: main, three pages, four geek screens
     return c;
 }
 
@@ -721,6 +820,9 @@ int main(int, char**) {
     RUN_TEST(test_button_long_press_fires_once_while_held);
     RUN_TEST(test_button_survives_millis_wrap);
     RUN_TEST(test_short_press_cycles_pages);
+    RUN_TEST(test_vu_peak_of_the_last_minute);
+    RUN_TEST(test_terminal_types_a_new_exchange);
+    RUN_TEST(test_life_runs_while_shown);
     RUN_TEST(test_boot_console_lines_start_when_they_appear);
     RUN_TEST(test_disabled_pages_are_skipped);
     RUN_TEST(test_no_enabled_page_keeps_the_main_screen);

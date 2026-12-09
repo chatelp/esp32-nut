@@ -83,6 +83,27 @@ int16_t FrameBuffer::textWidth(const char* s, uint8_t scale) {
     return n == 0 ? 0 : n * CELL * scale - scale;
 }
 
+void FrameBuffer::line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, Ink ink) {
+    const int16_t dx = x1 > x0 ? x1 - x0 : x0 - x1;
+    const int16_t dy = y1 > y0 ? y0 - y1 : y1 - y0;  // negative
+    const int16_t sx = x0 < x1 ? 1 : -1;
+    const int16_t sy = y0 < y1 ? 1 : -1;
+    int16_t err = dx + dy;
+    for (;;) {
+        setPixel(x0, y0, ink);
+        if (x0 == x1 && y0 == y1) return;
+        const int16_t e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
+    }
+}
+
 void FrameBuffer::textRight(int16_t xr, int16_t y, const char* s, Ink ink, uint8_t scale) {
     text(xr - textWidth(s, scale) + 1, y, s, ink, scale);
 }

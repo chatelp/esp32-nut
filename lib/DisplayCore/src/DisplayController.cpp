@@ -9,7 +9,8 @@ namespace {
 const uint8_t SHIFT_DX[4] = {0, 1, 1, 0};
 const uint8_t SHIFT_DY[4] = {0, 0, 1, 1};
 
-const DisplayPage PAGES[] = {DisplayPage::MAIN, DisplayPage::NETWORK, DisplayPage::NUT, DisplayPage::SYSTEM};
+const DisplayPage PAGES[] = {DisplayPage::MAIN, DisplayPage::NETWORK, DisplayPage::NUT,  DisplayPage::SYSTEM,
+                             DisplayPage::VU,   DisplayPage::FLOW,    DisplayPage::TERMINAL, DisplayPage::LIFE};
 const uint8_t PAGE_COUNT = sizeof(PAGES) / sizeof(PAGES[0]);
 
 // True once `period` has passed since the last sample, or before the first one
@@ -43,9 +44,12 @@ void DisplayController::update(const DisplayState& s, bool button_pressed, uint3
     sampleHistory(s, now_ms);
     sampleNetwork(s, now_ms);
     sampleTemperature(s, now_ms);
+    samplePeak(s, now_ms);
+    trackNutLog(s, now_ms);
     followSchedule(s);
     if (options_.button) handleButton(event, now_ms);
     followPageReturn(now_ms);
+    runLife(s, now_ms);
 
     const bool alert = ScreenSelector::isAlert(screen_);
     const bool dark_night = night_ && !options_.night_dim;
@@ -64,6 +68,7 @@ void DisplayController::trackScreen(const DisplayState& s, Screen screen) {
     snprintf(status_, sizeof(status_), "%s", s.ups.status);
     page_ = DisplayPage::MAIN;
     carousel_ = false;
+    life_.clear();  // seeded again when the Game of Life shows next
 }
 
 void DisplayController::trackBattery(const DisplayState& s, uint32_t now_ms) {
@@ -112,6 +117,33 @@ void DisplayController::sampleTemperature(const DisplayState& s, uint32_t now_ms
     if (s.sys.chip_temp_c != DISPLAY_UNKNOWN) temp_.add(s.sys.chip_temp_c);
 }
 
+void DisplayController::samplePeak(const DisplayState& s, uint32_t now_ms) {
+    if (!due(peak_sampled_, peak_at_ms_, now_ms, PEAK_PERIOD_MS)) return;
+    peak_sampled_ = true;
+    peak_at_ms_ = now_ms;
+    if (s.ups.connected && !s.ups.stale && s.ups.realpower_w >= 0) peak_.add(s.ups.realpower_w);
+}
+
+void DisplayController::trackNutLog(const DisplayState& s, uint32_t now_ms) {
+    if (s.sys.nut_log_seq == nut_log_seq_) return;
+    nut_log_seq_ = s.sys.nut_log_seq;
+    terminal_at_ms_ = now_ms;
+}
+
+// The grid runs only while it shows; the load adds round(load / 6) gliders a generation
+void DisplayController::runLife(const DisplayState& s, uint32_t now_ms) {
+    if (page_ != DisplayPage::LIFE || !ScreenSelector::hasPages(screen_)) return;
+    if (life_.generation() == 0 && life_.population() == 0) {
+        life_.seed(now_ms ^ 0x9E3779B9u);
+        life_at_ms_ = now_ms;
+        return;
+    }
+    if (now_ms - life_at_ms_ < LIFE_PERIOD_MS) return;
+    life_at_ms_ = now_ms;
+    const int16_t load = s.ups.load_pct > 0 ? s.ups.load_pct : 0;
+    life_.advance(static_cast<uint8_t>((load + 3) / 6));
+}
+
 void DisplayController::followPageReturn(uint32_t now_ms) {
     const uint32_t since = now_ms - page_press_ms_;
     switch (options_.page_return) {
@@ -136,6 +168,10 @@ bool DisplayController::pageEnabled(DisplayPage page) const {
         case DisplayPage::NETWORK: return options_.page_network;
         case DisplayPage::NUT: return options_.page_nut;
         case DisplayPage::SYSTEM: return options_.page_system;
+        case DisplayPage::VU: return options_.page_vu;
+        case DisplayPage::FLOW: return options_.page_flow;
+        case DisplayPage::TERMINAL: return options_.page_terminal;
+        case DisplayPage::LIFE: return options_.page_life;
         default: return true;
     }
 }
@@ -221,6 +257,10 @@ ScreenContext DisplayController::context(uint32_t now_ms) const {
     c.page_number = pageNumber(page_);
     c.page_count = pageCount();
     c.boot = &boot_;
+    int16_t peak = DISPLAY_UNKNOWN;
+    c.peak_w = peak_.highest(peak) ? peak : DISPLAY_UNKNOWN;
+    c.terminal_at_ms = terminal_at_ms_;
+    c.life = &life_;
     return c;
 }
 

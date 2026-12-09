@@ -44,6 +44,7 @@ void DisplayService::begin(const BoardConfig& board, const DisplaySettings& sett
     _state.ups.charge = DISPLAY_UNKNOWN;
     _state.ups.runtime_s = DISPLAY_UNKNOWN;
     _state.ups.realpower_w = DISPLAY_UNKNOWN;
+    _state.ups.realpower_nominal_w = DISPLAY_UNKNOWN;
     _state.ups.load_pct = DISPLAY_UNKNOWN;
     _state.ups.output_v = DISPLAY_UNKNOWN;
     _state.net.rssi_dbm = DISPLAY_UNKNOWN;
@@ -218,10 +219,20 @@ void DisplayService::sampleNut(DisplaySystem& s) const {
     s.nut_clients = 0;
     s.nut_requests = 0;
     s.nut_port = 0;
+    s.nut_log_count = 0;
     if (!_sources.nut) return;
     s.nut_clients = _sources.nut->activeClientCount();
     s.nut_requests = _sources.nut->requestCount();
     s.nut_port = _sources.nut->port();
+    const NutTrafficLog& traffic = _sources.nut->traffic();
+    s.nut_log_seq = traffic.sequence();
+    NutTrafficLog::Exchange e;
+    while (s.nut_log_count < DISPLAY_NUT_LOG && traffic.exchange(s.nut_log_count, e)) {
+        DisplayNutExchange& out = s.nut_log[s.nut_log_count++];
+        out.peer = e.peer;
+        copyDisplayText(out.request, sizeof(out.request), e.request);
+        copyDisplayText(out.reply, sizeof(out.reply), e.reply);
+    }
     // The NUT server clock is millis() on the board
     const uint32_t now = millis();
     uint8_t listed = 0;

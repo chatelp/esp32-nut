@@ -41,6 +41,8 @@ public:
     void hline(int16_t x, int16_t y, int16_t w, Ink ink = Ink::ON);
     void vline(int16_t x, int16_t y, int16_t h, Ink ink = Ink::ON);
     void frameRect(int16_t x, int16_t y, int16_t w, int16_t h, Ink ink = Ink::ON);
+    // Bresenham line, both ends included
+    void line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, Ink ink = Ink::ON);
     void invertRect(int16_t x, int16_t y, int16_t w, int16_t h);
     void bitmap(int16_t x, int16_t y, const Bitmap& b, Ink ink = Ink::ON);
 

@@ -24,6 +24,10 @@ struct DisplayOptions {
     bool page_network = true;  // secondary screens reached with the BOOT button
     bool page_nut = true;
     bool page_system = true;
+    bool page_vu = true;
+    bool page_flow = true;
+    bool page_terminal = true;
+    bool page_life = true;
 };
 
 // True when the minute of the day falls in [start, end), a window that may cross midnight

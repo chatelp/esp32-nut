@@ -23,6 +23,8 @@ public:
     uint8_t count() const { return count_; }
     // Newest sample; false when there is none
     bool latest(int16_t& value) const;
+    // Highest sample; false when there is none
+    bool highest(int16_t& value) const;
     // Row of column i (0..size-1, newest at size-1) on a plot from row top to row bottom
     // whose window spans at least min_span; false when the column has no sample
     bool rowAt(uint8_t i, uint8_t top, uint8_t bottom, uint16_t min_span, uint8_t& row) const;

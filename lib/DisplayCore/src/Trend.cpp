@@ -27,6 +27,12 @@ bool Trend::latest(int16_t& value) const {
     return true;
 }
 
+bool Trend::highest(int16_t& value) const {
+    if (count_ == 0) return false;
+    value = max_;
+    return true;
+}
+
 bool Trend::rowAt(uint8_t i, uint8_t top, uint8_t bottom, uint16_t min_span, uint8_t& row) const {
     if (i >= size_) return false;
     const uint8_t age = static_cast<uint8_t>(size_ - 1 - i);  // 0 = newest

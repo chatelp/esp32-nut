@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "BootConsole.h"
 #include "ButtonLogic.h"
+#include "LifeGrid.h"
 #include "DisplayOptions.h"
 #include "DisplayState.h"
 #include "FrameBuffer.h"
@@ -20,7 +21,8 @@
  * after 30 s or 5 min, stay, carousel), return to main on a ups.status change, night mode
  * (long press, schedule) and auto-off with wake-up on alert, pixel shift every 60 s, the local
  * runtime countdown and the on-battery timer, the sampling of the trends (power every 30 s,
- * RSSI and NUT requests every 10 s, chip temperature every minute) and the animation clock.
+ * RSSI and NUT requests every 10 s, chip temperature every minute, the VU peak every second),
+ * the arrival of NUT exchanges, the Game of Life generations and the animation clock.
  */
 class DisplayController {
 public:
@@ -31,6 +33,8 @@ public:
     static const uint32_t TEMP_PERIOD_MS = 60000;
     static const uint32_t HISTORY_PERIOD_MS = 30000;
     static const uint32_t SHIFT_PERIOD_MS = 60000;
+    static const uint32_t PEAK_PERIOD_MS = 1000;   // one power reading a second for the VU peak
+    static const uint32_t LIFE_PERIOD_MS = 500;    // one generation every half second
 
     void configure(const DisplayOptions& options);
 
@@ -50,6 +54,7 @@ public:
 
     Screen screen() const { return screen_; }
     DisplayPage page() const { return page_; }
+    const LifeGrid& life() const { return life_; }
 
 private:
     void trackScreen(const DisplayState& s, Screen screen);
@@ -57,6 +62,9 @@ private:
     void sampleHistory(const DisplayState& s, uint32_t now_ms);
     void sampleNetwork(const DisplayState& s, uint32_t now_ms);
     void sampleTemperature(const DisplayState& s, uint32_t now_ms);
+    void samplePeak(const DisplayState& s, uint32_t now_ms);
+    void trackNutLog(const DisplayState& s, uint32_t now_ms);
+    void runLife(const DisplayState& s, uint32_t now_ms);
     void followPageReturn(uint32_t now_ms);
     bool pageEnabled(DisplayPage page) const;
     DisplayPage nextPage(DisplayPage page) const;
@@ -75,6 +83,8 @@ private:
     Trend rssi_{87};      // 15 minutes
     Trend nut_rate_{87};
     Trend temp_{69};      // 69 minutes
+    Trend peak_{60};      // one minute of ups.realpower for the VU peak
+    LifeGrid life_;
     FrameBuffer canvas_;  // the frame as drawn
     FrameBuffer frame_;   // the frame as sent, shifted
 
@@ -108,6 +118,11 @@ private:
     uint8_t request_count_ = 0;
     bool temp_sampled_ = false;
     uint32_t temp_at_ms_ = 0;
+    bool peak_sampled_ = false;
+    uint32_t peak_at_ms_ = 0;
+    uint32_t nut_log_seq_ = 0;
+    uint32_t terminal_at_ms_ = 0;  // when the newest NUT exchange was seen
+    uint32_t life_at_ms_ = 0;      // last generation
 };
 
 #endif  // DISPLAY_CONTROLLER_H

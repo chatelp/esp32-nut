@@ -46,6 +46,7 @@ inline void fillDisplayUps(DisplayUps& u, DisplayLookup lookup, void* ctx) {
     u.charge = (int16_t)displayNumber(lookup(ctx, "battery.charge"));
     u.runtime_s = (int32_t)displayNumber(lookup(ctx, "battery.runtime"));
     u.realpower_w = (int16_t)displayNumber(lookup(ctx, "ups.realpower"));
+    u.realpower_nominal_w = (int16_t)displayNumber(lookup(ctx, "ups.realpower.nominal"));
     u.load_pct = (int16_t)displayNumber(lookup(ctx, "ups.load"));
     u.output_v = (int16_t)displayNumber(lookup(ctx, "output.voltage"));
     u.beeper = displayBeeper(lookup(ctx, "ups.beeper.status"));

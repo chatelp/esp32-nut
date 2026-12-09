@@ -27,8 +27,9 @@ static DisplayUps sample() {
 void test_eaton_ellipse_values(void) {
     vars = { { "battery.charge", "100" }, { "battery.runtime", "1312" }, { "ups.realpower", "99" },
              { "ups.load", "19" }, { "output.voltage", "230.0" }, { "ups.beeper.status", "enabled" },
-             { "ups.model", "Ellipse ECO" }, { "ups.mfr", "EATON" } };
+             { "ups.model", "Ellipse ECO" }, { "ups.mfr", "EATON" }, { "ups.realpower.nominal", "390" } };
     const DisplayUps u = sample();
+    TEST_ASSERT_EQUAL_INT16(390, u.realpower_nominal_w);
     TEST_ASSERT_EQUAL_INT16(100, u.charge);
     TEST_ASSERT_EQUAL_INT32(1312, u.runtime_s);
     TEST_ASSERT_EQUAL_INT16(99, u.realpower_w);
@@ -44,6 +45,7 @@ void test_missing_values_are_unknown(void) {
     TEST_ASSERT_EQUAL_INT16(DISPLAY_UNKNOWN, u.charge);
     TEST_ASSERT_EQUAL_INT32(DISPLAY_UNKNOWN, u.runtime_s);
     TEST_ASSERT_EQUAL_INT16(DISPLAY_UNKNOWN, u.realpower_w);
+    TEST_ASSERT_EQUAL_INT16(DISPLAY_UNKNOWN, u.realpower_nominal_w);
     TEST_ASSERT_EQUAL_INT16(DISPLAY_UNKNOWN, u.load_pct);
     TEST_ASSERT_EQUAL_INT16(DISPLAY_UNKNOWN, u.output_v);
     TEST_ASSERT_TRUE(u.beeper == DisplayBeeper::UNKNOWN);

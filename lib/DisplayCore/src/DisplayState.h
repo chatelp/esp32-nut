@@ -27,6 +27,7 @@ struct DisplayUps {
     int16_t charge;          // battery.charge, %
     int32_t runtime_s;       // battery.runtime, s
     int16_t realpower_w;     // ups.realpower, W
+    int16_t realpower_nominal_w;  // ups.realpower.nominal, W: full scale of the VU meter
     int16_t load_pct;        // ups.load, %
     int16_t output_v;        // output.voltage, V (rounded)
     DisplayBeeper beeper;    // ups.beeper.status
@@ -63,6 +64,14 @@ struct DisplayNutSession {
     uint32_t age_s;          // time since the session opened
 };
 
+// One NUT request and its reply on the NUT terminal
+static const uint8_t DISPLAY_NUT_LOG = 3;
+struct DisplayNutExchange {
+    uint8_t peer;            // last byte of the client IP
+    char request[DISPLAY_TEXT_MAX];  // without the UPS name, PASSWORD masked
+    char reply[DISPLAY_TEXT_MAX];    // VAR value, number of list items or first line
+};
+
 struct DisplaySystem {
     char version[16];        // firmware version without the leading "v"
     uint32_t uptime_s;
@@ -73,6 +82,9 @@ struct DisplaySystem {
     DisplayNutSession nut_sessions[DISPLAY_NUT_SESSIONS];  // the first open sessions, in slot order
     uint32_t nut_requests;   // NUT command lines since boot
     uint16_t nut_port;
+    DisplayNutExchange nut_log[DISPLAY_NUT_LOG];  // newest first
+    uint8_t nut_log_count;
+    uint32_t nut_log_seq;    // exchanges since boot: a change means a new one
     bool booting;            // the boot screen is shown until the three steps are done
     BootStep boot_usb;
     BootStep boot_wifi;
