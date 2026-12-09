@@ -5057,6 +5057,9 @@ document.addEventListener('DOMContentLoaded', () => {
             renderLevel();
             const controls = displaySection.querySelectorAll('input, select, .level');
             controls.forEach(c => { c.disabled = displaySaving; });
+            // The times only matter with the schedule on
+            const scheduleOff = !D('display-night-schedule').checked;
+            ['display-night-start', 'display-night-end'].forEach(id => { D(id).disabled ||= scheduleOff; });
             btnSave.disabled = displaySaving || !displayDirty();
         }
 

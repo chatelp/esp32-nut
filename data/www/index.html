@@ -1095,12 +1095,12 @@
                                     </div>
                                 </div>
 
-                                <div class="board-row">
+                                <div class="board-row" id="row-display-night">
                                     <div class="board-label">
                                         <span class="board-name">Night schedule</span>
-                                        <span class="board-hint">Starts the night mode at the first time and ends it
-                                            at the second, in the board time zone. An alert still shows at the
-                                            normal brightness.</span>
+                                        <span class="board-hint">The night mode turns the display off or keeps it at
+                                            brightness level 1. The schedule starts it and ends it at these times, in
+                                            the board time zone. An alert still shows at the normal brightness.</span>
                                     </div>
                                     <div class="board-control led-toggle">
                                         <label class="switch">
@@ -1109,28 +1109,27 @@
                                         </label>
                                         <span class="led-state" id="display-night-schedule-state">Off</span>
                                     </div>
-                                </div>
-
-                                <div class="rlog-fields">
-                                    <div class="form-group">
-                                        <label for="display-night-mode">Night mode</label>
-                                        <div class="set-field" id="f-display-night-mode">
-                                            <select id="display-night-mode">
-                                                <option value="off">Display off</option>
-                                                <option value="dim">Brightness level 1</option>
-                                            </select>
+                                    <div class="rlog-fields board-row-fields">
+                                        <div class="form-group">
+                                            <label for="display-night-mode">Night mode</label>
+                                            <div class="set-field" id="f-display-night-mode">
+                                                <select id="display-night-mode">
+                                                    <option value="off">Display off</option>
+                                                    <option value="dim">Brightness level 1</option>
+                                                </select>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="display-night-start">Night from</label>
-                                        <div class="set-field" id="f-display-night-start">
-                                            <input type="time" id="display-night-start">
+                                        <div class="form-group">
+                                            <label for="display-night-start">From</label>
+                                            <div class="set-field" id="f-display-night-start">
+                                                <input type="time" id="display-night-start">
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="display-night-end">Night until</label>
-                                        <div class="set-field" id="f-display-night-end">
-                                            <input type="time" id="display-night-end">
+                                        <div class="form-group">
+                                            <label for="display-night-end">Until</label>
+                                            <div class="set-field" id="f-display-night-end">
+                                                <input type="time" id="display-night-end">
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

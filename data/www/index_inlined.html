@@ -594,7 +594,8 @@ body {
 }
 
 input[type="text"],
-input[type="password"] {
+input[type="password"],
+input[type="time"] {
     background: rgba(0, 0, 0, 0.3);
     border: 1px solid var(--bg-panel-border);
     color: var(--text-primary);
@@ -1820,6 +1821,7 @@ input[readonly] {
     min-width: 0;
 }
 .set-field input[type="text"],
+.set-field input[type="time"],
 .set-field select {
     width: 100%;
     padding: 0.5rem 3.2rem 0.5rem 0.7rem;
@@ -1845,6 +1847,8 @@ input[readonly] {
     border-color: var(--accent);
     box-shadow: 0 0 10px var(--accent-glow);
 }
+/* Dark field: dark picker and a light clock icon */
+.set-field input[type="time"] { color-scheme: dark; padding-right: 0.7rem; }
 .set-field select option { background: #0b111a; color: var(--text-primary); }
 .set-field select:disabled { opacity: 0.6; cursor: not-allowed; }
 
@@ -2389,6 +2393,11 @@ body.auth-page {
 }
 /* display:grid overrides the [hidden] of the browser (BOOT button row of the status display) */
 .board-row[hidden] { display: none; }
+/* Fields that belong to the setting of the row, under its label and switch (night schedule) */
+.board-row > .board-row-fields { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 768px) {
+    .board-row > .board-row-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .board-label {
     display: flex;
     flex-direction: column;
@@ -4929,12 +4938,12 @@ body.auth-page {
                                     </div>
                                 </div>
 
-                                <div class="board-row">
+                                <div class="board-row" id="row-display-night">
                                     <div class="board-label">
                                         <span class="board-name">Night schedule</span>
-                                        <span class="board-hint">Starts the night mode at the first time and ends it
-                                            at the second, in the board time zone. An alert still shows at the
-                                            normal brightness.</span>
+                                        <span class="board-hint">The night mode turns the display off or keeps it at
+                                            brightness level 1. The schedule starts it and ends it at these times, in
+                                            the board time zone. An alert still shows at the normal brightness.</span>
                                     </div>
                                     <div class="board-control led-toggle">
                                         <label class="switch">
@@ -4943,28 +4952,27 @@ body.auth-page {
                                         </label>
                                         <span class="led-state" id="display-night-schedule-state">Off</span>
                                     </div>
-                                </div>
-
-                                <div class="rlog-fields">
-                                    <div class="form-group">
-                                        <label for="display-night-mode">Night mode</label>
-                                        <div class="set-field" id="f-display-night-mode">
-                                            <select id="display-night-mode">
-                                                <option value="off">Display off</option>
-                                                <option value="dim">Brightness level 1</option>
-                                            </select>
+                                    <div class="rlog-fields board-row-fields">
+                                        <div class="form-group">
+                                            <label for="display-night-mode">Night mode</label>
+                                            <div class="set-field" id="f-display-night-mode">
+                                                <select id="display-night-mode">
+                                                    <option value="off">Display off</option>
+                                                    <option value="dim">Brightness level 1</option>
+                                                </select>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="display-night-start">Night from</label>
-                                        <div class="set-field" id="f-display-night-start">
-                                            <input type="time" id="display-night-start">
+                                        <div class="form-group">
+                                            <label for="display-night-start">From</label>
+                                            <div class="set-field" id="f-display-night-start">
+                                                <input type="time" id="display-night-start">
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="display-night-end">Night until</label>
-                                        <div class="set-field" id="f-display-night-end">
-                                            <input type="time" id="display-night-end">
+                                        <div class="form-group">
+                                            <label for="display-night-end">Until</label>
+                                            <div class="set-field" id="f-display-night-end">
+                                                <input type="time" id="display-night-end">
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -11108,6 +11116,9 @@ document.addEventListener('DOMContentLoaded', () => {
             renderLevel();
             const controls = displaySection.querySelectorAll('input, select, .level');
             controls.forEach(c => { c.disabled = displaySaving; });
+            // The times only matter with the schedule on
+            const scheduleOff = !D('display-night-schedule').checked;
+            ['display-night-start', 'display-night-end'].forEach(id => { D(id).disabled ||= scheduleOff; });
             btnSave.disabled = displaySaving || !displayDirty();
         }
 

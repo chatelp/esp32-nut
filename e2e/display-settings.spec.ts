@@ -116,6 +116,10 @@ test.describe('Status display section', () => {
     await expect(page.locator('#display-night-schedule')).not.toBeChecked();
     await expect(page.locator('#display-night-start')).toHaveValue('22:00');
     await expect(page.locator('#display-night-end')).toHaveValue('07:00');
+    // Night mode and times sit in the night schedule box; the times wait for the switch
+    await expect(page.locator('#row-display-night #display-night-mode')).toBeEnabled();
+    await expect(page.locator('#row-display-night #display-night-start')).toBeDisabled();
+    await expect(page.locator('#row-display-night #display-night-end')).toBeDisabled();
     await expect(page.locator('#btn-save-display')).toBeDisabled();
 
     await toggle(page, 'display-enabled');
@@ -154,6 +158,7 @@ test.describe('Status display section', () => {
     await page.locator('#display-night-mode').selectOption('dim');
     await toggle(page, 'display-night-schedule');
     await expect(page.locator('#display-night-schedule-state')).toHaveText('On');
+    await expect(page.locator('#display-night-start')).toBeEnabled();
     await page.locator('#display-night-start').fill('23:00');
     await page.locator('#display-night-end').fill('06:30');
     await page.locator('#btn-save-display').click();
