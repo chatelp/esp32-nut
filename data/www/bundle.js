@@ -4959,9 +4959,14 @@ document.addEventListener('DOMContentLoaded', () => {
             ['rotate_180', 'display-rotate'],
             ['pixel_shift', 'display-pixel-shift'],
             ['history', 'display-history'],
-            ['button', 'display-button']
+            ['button', 'display-button'],
+            ['night_schedule', 'display-night-schedule']
         ];
-        const DISPLAY_PIN_FIELDS = { sda: 'f-display-sda', scl: 'f-display-scl' };
+        // The fields an error can frame in red
+        const DISPLAY_PIN_FIELDS = {
+            sda: 'f-display-sda', scl: 'f-display-scl',
+            night_start_min: 'f-display-night-start', night_end_min: 'f-display-night-end'
+        };
         const displayLevelBtns = Array.from(D('display-level-picker').querySelectorAll('.level'));
         const btnSave = D('btn-save-display');
         const result = D('display-result');
@@ -4982,6 +4987,19 @@ document.addEventListener('DOMContentLoaded', () => {
             return /^\d{1,3}$/.test(t) ? Number(t) : null;
         }
 
+        // Minutes after midnight -> "HH:MM" of an <input type="time">
+        function timeText(minutes) {
+            if (!Number.isInteger(minutes) || minutes < 0 || minutes >= 1440) return '';
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+        }
+
+        // "23:00" -> 1380; "" -> null
+        function parseTime(text) {
+            const m = /^(\d{2}):(\d{2})/.exec(text);
+            return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+        }
+
         // The settings as the form shows them now, in the shape of the POST body
         function formValues() {
             const v = {
@@ -4989,7 +5007,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 scl: parsePin(D('display-scl').value),
                 address: Number(D('display-address').value),
                 brightness: displayLevel,
-                auto_off_min: Number(D('display-auto-off').value)
+                auto_off_min: Number(D('display-auto-off').value),
+                night_dim: D('display-night-mode').value === 'dim',
+                night_start_min: parseTime(D('display-night-start').value),
+                night_end_min: parseTime(D('display-night-end').value)
             };
             DISPLAY_SWITCHES.forEach(([key, id]) => { v[key] = D(id).checked; });
             if (!display.has_button) v.button = false;
@@ -4998,9 +5019,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         function savedValues() {
             const v = {};
-            ['sda', 'scl', 'address', 'brightness', 'auto_off_min'].forEach(k => {
+            ['sda', 'scl', 'address', 'brightness', 'auto_off_min', 'night_start_min', 'night_end_min'].forEach(k => {
                 v[k] = Number.isInteger(display[k]) ? display[k] : null;
             });
+            v.night_dim = display.night_dim === true;
             DISPLAY_SWITCHES.forEach(([key]) => { v[key] = display[key] === true; });
             if (!display.has_button) v.button = false;
             return v;
@@ -5063,6 +5085,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const fields = [];
             if (/\bSDA\b/.test(message)) fields.push('sda');
             if (/\bSCL\b/.test(message)) fields.push('scl');
+            if (/^Night/.test(message)) fields.push('night_start_min', 'night_end_min');
             const m = /^GPIO (-?\d+) does not exist/.exec(message);
             if (m) ['sda', 'scl'].forEach(k => { if (v[k] === Number(m[1])) fields.push(k); });
             return fields;
@@ -5090,6 +5113,9 @@ document.addEventListener('DOMContentLoaded', () => {
             D('display-scl').value = pinText(display.scl);
             D('display-address').value = display.address === 61 ? '61' : '60';
             D('display-auto-off').value = [10, 60].includes(display.auto_off_min) ? String(display.auto_off_min) : '0';
+            D('display-night-mode').value = display.night_dim === true ? 'dim' : 'off';
+            D('display-night-start').value = timeText(display.night_start_min);
+            D('display-night-end').value = timeText(display.night_end_min);
             const level = Number(display.brightness);
             displayLevel = Number.isInteger(level) && level >= 1 && level <= displayLevelBtns.length ? level : 2;
             D('row-display-button').hidden = display.has_button !== true;
@@ -5137,6 +5163,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (v.sda === null) return [['sda'], 'Enter the GPIO number of SDA'];
             if (v.scl === null) return [['scl'], 'Enter the GPIO number of SCL'];
             if (v.sda === v.scl) return [['sda', 'scl'], `GPIO ${v.sda} is used for both SDA and SCL`];
+            if (v.night_start_min === null) return [['night_start_min'], 'Enter the start of the night'];
+            if (v.night_end_min === null) return [['night_end_min'], 'Enter the end of the night'];
+            if (v.night_schedule && v.night_start_min === v.night_end_min) {
+                return [['night_start_min', 'night_end_min'], 'Night start and end must differ'];
+            }
             return null;
         }
 
@@ -5197,7 +5228,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         DISPLAY_SWITCHES.forEach(([, id]) => D(id).addEventListener('change', edited));
         ['display-sda', 'display-scl'].forEach(id => D(id).addEventListener('input', edited));
-        ['display-address', 'display-auto-off'].forEach(id => D(id).addEventListener('change', edited));
+        ['display-address', 'display-auto-off', 'display-night-mode'].forEach(id => D(id).addEventListener('change', edited));
+        ['display-night-start', 'display-night-end'].forEach(id => D(id).addEventListener('input', edited));
         D('display-level-picker').addEventListener('click', (e) => {
             const btn = e.target.closest('.level');
             if (!btn || btn.disabled) return;

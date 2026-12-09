@@ -9,6 +9,7 @@
 #include "core/chip_temp_sampler.h"
 #include "display/display_sampler.h"
 #include "network/network_manager.h"
+#include "network/ntp_clock.h"
 
 #ifndef FIRMWARE_VERSION
 #define FIRMWARE_VERSION "dev"
@@ -47,6 +48,7 @@ void DisplayService::begin(const BoardConfig& board, const DisplaySettings& sett
     _state.ups.output_v = DISPLAY_UNKNOWN;
     _state.net.rssi_dbm = DISPLAY_UNKNOWN;
     _state.sys.chip_temp_c = DISPLAY_UNKNOWN;
+    _state.sys.clock_min = DISPLAY_UNKNOWN;
     copyDisplayText(_state.sys.version, sizeof(_state.sys.version), versionWithoutPrefix(FIRMWARE_VERSION));
     copyDisplayText(_state.net.ap_password, sizeof(_state.net.ap_password), board.defaults.ap_password);
     configureController();
@@ -76,7 +78,7 @@ void DisplayService::apply(const DisplaySettings& settings) {
 }
 
 void DisplayService::applyBrightness() {
-    const DisplayBrightness b = displayBrightness(_settings.brightness);
+    const DisplayBrightness b = displayBrightness(_dimmed ? 1 : _settings.brightness);
     _panel.setBrightness(b.contrast, b.precharge, b.vcomh);
 }
 
@@ -105,6 +107,10 @@ void DisplayService::configureController() {
     options.auto_off_min = _settings.auto_off_min;
     options.history = _settings.history;
     options.button = _settings.button;
+    options.night_dim = _settings.night_dim;
+    options.night_schedule = _settings.night_schedule;
+    options.night_start_min = _settings.night_start_min;
+    options.night_end_min = _settings.night_end_min;
     _controller.configure(options);
 }
 
@@ -201,6 +207,15 @@ void DisplayService::sampleSystem() {
     const ChipTemperatureReading* t = _sources.chip_temperature;
     s.chip_temp_c = (t && t->valid) ? (int16_t)lroundf(t->celsius) : DISPLAY_UNKNOWN;
     s.nut_clients = _sources.nut ? _sources.nut->activeClientCount() : 0;
+    s.clock_min = localMinutes();
+}
+
+int16_t DisplayService::localMinutes() const {
+    int64_t epoch_ms = 0;
+    if (!_sources.clock || !_sources.clock->epochMsAt(millis(), epoch_ms)) return DISPLAY_UNKNOWN;
+    struct tm local = {};
+    NtpClock::localTm(epoch_ms, local);
+    return (int16_t)(local.tm_hour * 60 + local.tm_min);
 }
 
 void DisplayService::updateBoot(uint32_t now_ms) {
@@ -223,6 +238,10 @@ void DisplayService::tick(uint32_t now_ms) {
     _last_tick_ms = now_ms;
     _controller.update(_state, buttonPressed(), now_ms);
     const bool lit = _controller.panelOn();
+    if (_controller.dimmed() != _dimmed) {
+        _dimmed = _controller.dimmed();
+        applyBrightness();
+    }
     // Frame first, then the panel on: never show the RAM left from before
     if (lit && (_controller.frameDirty() || _needs_frame)) {
         if (_panel.writeFrame(_controller.frame().data())) {

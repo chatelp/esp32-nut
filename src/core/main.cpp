@@ -368,7 +368,7 @@ void setup() {
             display_service.setOta(active, percent, new_version);
         });
     }
-    display_service.setSources({ &usb_ups, &network_mgr, &nut_server, &chip_temperature.reading() });
+    display_service.setSources({ &usb_ups, &network_mgr, &nut_server, &chip_temperature.reading(), &ntp_clock });
     web_server.setStatusLed(&diagnostic_led);
     web_server.setAutoShutdown(&auto_shutdown);
     nut_override_store.load(nut_overrides);

@@ -59,6 +59,7 @@ struct DisplayNet {
 struct DisplaySystem {
     char version[16];        // firmware version without the leading "v"
     uint32_t uptime_s;
+    int16_t clock_min;       // local time in minutes after midnight, DISPLAY_UNKNOWN without the time
     int16_t chip_temp_c;     // DISPLAY_UNKNOWN when not sampled
     uint32_t free_heap_kb;
     uint8_t nut_clients;

@@ -2060,7 +2060,8 @@ void test_display_json_defaults(void) {
     TEST_ASSERT_EQUAL_STRING(
         "{\"available\":true,\"has_button\":true,\"default_pins\":{\"sda\":8,\"scl\":9},\"enabled\":false,"
         "\"sda\":8,\"scl\":9,\"address\":60,\"brightness\":2,\"rotate_180\":false,\"pixel_shift\":true,"
-        "\"auto_off_min\":0,\"history\":true,\"button\":true}",
+        "\"auto_off_min\":0,\"history\":true,\"button\":true,\"night_dim\":false,\"night_schedule\":false,"
+        "\"night_start_min\":1320,\"night_end_min\":420}",
         json.c_str());
 }
 
@@ -2081,10 +2082,11 @@ void test_display_body_valid_full(void) {
     String out;
     TEST_ASSERT_EQUAL(0, displayStatus("{\"enabled\":true,\"sda\":4,\"scl\":5,\"address\":61,\"brightness\":5,"
                                        "\"rotate_180\":true,\"pixel_shift\":false,\"auto_off_min\":60,"
-                                       "\"history\":false,\"button\":false}",
+                                       "\"history\":false,\"button\":false,\"night_dim\":true,\"night_schedule\":true,"
+                                       "\"night_start_min\":1380,\"night_end_min\":390}",
                                        board(), displayDefaultsFor(board()), next, out));
     TEST_ASSERT_EQUAL_STRING("{\"success\":true}", out.c_str());
-    DisplaySettings expected = { true, 4, 5, 0x3D, 5, true, false, 60, false, false };
+    DisplaySettings expected = { true, 4, 5, 0x3D, 5, true, false, 60, false, false, true, true, 1380, 390 };
     TEST_ASSERT_TRUE(next == expected);
 }
 
@@ -2103,7 +2105,9 @@ void test_display_body_invalid_requests(void) {
     const char* bodies[] = { "[]", "5", "{\"enabled\":1}", "{\"enabled\":null}", "{\"sda\":\"8\"}",
                              "{\"scl\":9.5}", "{\"address\":\"0x3C\"}", "{\"brightness\":true}",
                              "{\"rotate_180\":\"yes\"}", "{\"pixel_shift\":0}", "{\"auto_off_min\":null}",
-                             "{\"history\":1}", "{\"button\":\"on\"}" };
+                             "{\"history\":1}", "{\"button\":\"on\"}", "{\"night_dim\":1}",
+                             "{\"night_schedule\":\"on\"}", "{\"night_start_min\":\"22:00\"}",
+                             "{\"night_end_min\":7.5}" };
     const DisplaySettings current = displayDefaultsFor(board());
     for (const char* json : bodies) {
         DisplaySettings next = current;
@@ -2134,6 +2138,11 @@ void test_display_body_check_messages(void) {
         { "{\"brightness\":-1}", "{\"error\":\"Brightness must be between 1 and 5\"}" },
         { "{\"auto_off_min\":30}", "{\"error\":\"Auto-off must be 0, 10 or 60 minutes\"}" },
         { "{\"auto_off_min\":266}", "{\"error\":\"Auto-off must be 0, 10 or 60 minutes\"}" },
+        { "{\"night_start_min\":1440}", "{\"error\":\"Night times must be between 00:00 and 23:59\"}" },
+        // 65956 = 0x101A4: must not wrap to a valid 420
+        { "{\"night_end_min\":65956}", "{\"error\":\"Night times must be between 00:00 and 23:59\"}" },
+        { "{\"night_end_min\":-1}", "{\"error\":\"Night times must be between 00:00 and 23:59\"}" },
+        { "{\"night_schedule\":true,\"night_start_min\":420}", "{\"error\":\"Night start and end must differ\"}" },
     };
     for (const Case& c : cases) {
         DisplaySettings next = {};

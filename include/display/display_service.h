@@ -11,6 +11,7 @@ class IUSBHostUPS;
 class AppNetworkManager;
 class NUTServer;
 struct ChipTemperatureReading;
+class NtpClock;
 
 // What the status display reads; every pointer may be null until its module is up
 struct DisplaySources {
@@ -18,6 +19,7 @@ struct DisplaySources {
     AppNetworkManager* network;
     NUTServer* nut;
     const ChipTemperatureReading* chip_temperature;
+    const NtpClock* clock;  // local time for the night schedule
 };
 
 enum class BootItem : uint8_t { USB_HOST, WIFI, NUT_SERVER };
@@ -63,6 +65,7 @@ private:
     void sampleUps(uint32_t now_ms);
     void sampleNetwork();
     void sampleSystem();
+    int16_t localMinutes() const;
     void updateBoot(uint32_t now_ms);
     bool buttonPressed() const;
     void tick(uint32_t now_ms);
@@ -78,6 +81,7 @@ private:
     uint32_t _last_sample_ms = 0;
     uint32_t _last_tick_ms = 0;
     bool _sampled = false;
+    bool _dimmed = false;  // night mode at brightness level 1
     bool _panel_lit = false;
     bool _needs_frame = false;
     bool _ups_ok = false;

@@ -36,6 +36,8 @@ public:
     const FrameBuffer& frame() const { return frame_; }
     // False while the panel must be dark (night mode, auto-off, no alert)
     bool panelOn() const { return panel_on_; }
+    // True while the panel shows the night mode at the lowest brightness
+    bool dimmed() const { return dimmed_; }
     // True when the frame changed, or the panel turned on, since clearDirty()
     bool frameDirty() const { return dirty_; }
     void clearDirty() { dirty_ = false; }
@@ -48,6 +50,7 @@ private:
     void trackBattery(const DisplayState& s, uint32_t now_ms);
     void sampleHistory(const DisplayState& s, uint32_t now_ms);
     void handleButton(ButtonEvent event, uint32_t now_ms);
+    void followSchedule(const DisplayState& s);
     bool idleExpired(uint32_t now_ms) const;
     ScreenContext context(uint32_t now_ms) const;
     void renderFrame(const DisplayState& s, uint32_t now_ms);
@@ -66,7 +69,11 @@ private:
     uint32_t page_press_ms_ = 0;
     uint32_t activity_ms_ = 0;  // last button event, for auto-off
     bool night_ = false;
+    // Last schedule state seen: night starts or ends only when it changes, so a long press
+    // holds until the next change. -1 until the time is known with the schedule on
+    int8_t scheduled_night_ = -1;
     bool panel_on_ = true;
+    bool dimmed_ = false;
     bool dirty_ = false;
 
     bool on_battery_ = false;

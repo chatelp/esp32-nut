@@ -170,9 +170,19 @@ a variant of the main screen, not a separate screen.
 ## BOOT button
 
 - Short press (debounced, released before 2 s): next page, Main › Network › System › Main.
-- Long press (held 2 s): display off or on (night mode). While off, an alert (OB, LB, DATA-STALE,
-  SETUP AP, OTA) turns it on again; it goes back off when the alert clears.
+- Long press (held 2 s): starts or ends the night mode. With the schedule on, the long press
+  holds until the next start or end of the scheduled night.
 - When the display is off, a short press turns it on and does not change the page.
+
+## Night mode
+
+- The night mode either turns the display off or keeps it on at brightness level 1, as set in
+  the web UI.
+- During the night mode an alert (OB, LB, DATA-STALE, SETUP AP, OTA) shows at once at the normal
+  brightness; the night mode returns when the alert clears.
+- The optional schedule starts the night mode at a local time and ends it at another, in the
+  time zone of the board; the window may cross midnight. Without the time (no NTP
+  synchronization yet) the schedule does nothing.
 - The button never sends a command to the UPS.
 
 ## Burn-in protection
@@ -196,6 +206,8 @@ A new "Display" card behind the login, with these settings stored in the configu
 | Auto-off | never, 10 min, 1 h | never |
 | Power history | on / off | on |
 | BOOT button | on / off | on |
+| Night mode | display off / brightness level 1 | display off |
+| Night schedule | on / off, start and end time | off, 22:00 to 07:00 |
 
 ## Implementation notes
 

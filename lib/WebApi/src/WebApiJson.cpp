@@ -811,6 +811,10 @@ String WebApiJson::displaySettingsJson(const BoardConfig& board, const DisplaySe
     doc["auto_off_min"] = settings.auto_off_min;
     doc["history"] = settings.history;
     doc["button"] = settings.button;
+    doc["night_dim"] = settings.night_dim;
+    doc["night_schedule"] = settings.night_schedule;
+    doc["night_start_min"] = settings.night_start_min;
+    doc["night_end_min"] = settings.night_end_min;
     std::string out;
     serializeJson(doc, out);
     return String(out.c_str());
@@ -845,6 +849,16 @@ static bool readDisplayByte(JsonObjectConst body, const char* key, uint8_t& valu
     return true;
 }
 
+// Optional minute of the day: a value outside 0-65535 becomes 65535, which the check refuses,
+// so 65956 never wraps to a valid 420
+static bool readDisplayMinutes(JsonObjectConst body, const char* key, uint16_t& value) {
+    bool present = false;
+    long v = 0;
+    if (!readDisplayInt(body, key, present, v)) return false;
+    if (present) value = (v < 0 || v > 65535) ? 65535 : (uint16_t)v;
+    return true;
+}
+
 // Optional GPIO: 0 with the pin set, else 400 with the error in response
 static int readDisplayPin(JsonObjectConst body, const char* key, int8_t& pin, String& response) {
     bool present = false;
@@ -874,7 +888,11 @@ int WebApiJson::checkDisplayBody(JsonVariantConst body, const BoardConfig& board
                           readDisplayBool(obj, "button", candidate.button) &&
                           readDisplayByte(obj, "address", candidate.address) &&
                           readDisplayByte(obj, "brightness", candidate.brightness) &&
-                          readDisplayByte(obj, "auto_off_min", candidate.auto_off_min);
+                          readDisplayByte(obj, "auto_off_min", candidate.auto_off_min) &&
+                          readDisplayBool(obj, "night_dim", candidate.night_dim) &&
+                          readDisplayBool(obj, "night_schedule", candidate.night_schedule) &&
+                          readDisplayMinutes(obj, "night_start_min", candidate.night_start_min) &&
+                          readDisplayMinutes(obj, "night_end_min", candidate.night_end_min);
     if (!types_ok) return sendError(response, 400, "Invalid request");
     if (int status = readDisplayPin(obj, "sda", candidate.sda, response)) return status;
     if (int status = readDisplayPin(obj, "scl", candidate.scl, response)) return status;

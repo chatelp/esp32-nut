@@ -227,6 +227,127 @@ void test_alert_wakes_night_mode_until_it_clears(void) {
     }
 }
 
+void test_night_window_across_and_within_a_day(void) {
+    // 22:00-07:00 crosses midnight; the end minute is already day
+    TEST_ASSERT_TRUE(isNightTime(22 * 60, 7 * 60, 22 * 60));
+    TEST_ASSERT_TRUE(isNightTime(22 * 60, 7 * 60, 0));
+    TEST_ASSERT_TRUE(isNightTime(22 * 60, 7 * 60, 7 * 60 - 1));
+    TEST_ASSERT_FALSE(isNightTime(22 * 60, 7 * 60, 7 * 60));
+    TEST_ASSERT_FALSE(isNightTime(22 * 60, 7 * 60, 12 * 60));
+    // 01:00-06:00 within one day
+    TEST_ASSERT_TRUE(isNightTime(60, 360, 60));
+    TEST_ASSERT_FALSE(isNightTime(60, 360, 0));
+    TEST_ASSERT_FALSE(isNightTime(60, 360, 360));
+    TEST_ASSERT_FALSE(isNightTime(60, 60, 60));
+}
+
+static DisplayOptions nightOptions(bool dim, bool schedule) {
+    DisplayOptions o = options();
+    o.night_dim = dim;
+    o.night_schedule = schedule;
+    o.night_start_min = 22 * 60;
+    o.night_end_min = 7 * 60;
+    return o;
+}
+
+static DisplayState at(int16_t clock_min) {
+    DisplayState s = online();
+    s.sys.clock_min = clock_min;
+    return s;
+}
+
+void test_dim_night_keeps_the_panel_on_and_dims_it(void) {
+    ctl.configure(nightOptions(true, false));
+    const DisplayState s = online();
+    runFor(s, 100);
+    TEST_ASSERT_FALSE(ctl.dimmed());
+    longPress(s);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    TEST_ASSERT_TRUE(ctl.dimmed());
+    longPress(s);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    TEST_ASSERT_FALSE(ctl.dimmed());
+}
+
+void test_alert_shows_at_full_brightness_during_a_dim_night(void) {
+    ctl.configure(nightOptions(true, false));
+    runFor(online(), 100);
+    longPress(online());
+    TEST_ASSERT_TRUE(ctl.dimmed());
+    runFor(onBattery(), 50);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    TEST_ASSERT_FALSE(ctl.dimmed());
+    runFor(online(), 50);
+    TEST_ASSERT_TRUE(ctl.dimmed());
+}
+
+void test_auto_off_still_turns_off_a_dim_night(void) {
+    DisplayOptions o = nightOptions(true, false);
+    o.auto_off_min = 10;
+    ctl.configure(o);
+    runFor(online(), 100);
+    longPress(online());
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    runFor(online(), 10UL * 60 * 1000 + 1000);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+}
+
+void test_schedule_starts_and_ends_the_night(void) {
+    ctl.configure(nightOptions(false, true));
+    runFor(at(21 * 60 + 59), 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    runFor(at(22 * 60), 100);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    runFor(at(3 * 60), 100);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    runFor(at(7 * 60), 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+}
+
+void test_schedule_dims_when_the_night_mode_is_dim(void) {
+    ctl.configure(nightOptions(true, true));
+    runFor(at(23 * 60), 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    TEST_ASSERT_TRUE(ctl.dimmed());
+    runFor(at(8 * 60), 100);
+    TEST_ASSERT_FALSE(ctl.dimmed());
+}
+
+void test_long_press_overrides_the_schedule_until_the_next_change(void) {
+    ctl.configure(nightOptions(false, true));
+    runFor(at(23 * 60), 100);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    longPress(at(23 * 60));
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    runFor(at(23 * 60 + 30), 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    runFor(at(7 * 60), 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+    // Manual night during the day lasts until the next night starts and ends
+    longPress(at(12 * 60));
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    runFor(at(22 * 60), 100);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    runFor(at(7 * 60), 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+}
+
+void test_unknown_time_never_starts_the_scheduled_night(void) {
+    ctl.configure(nightOptions(false, true));
+    runFor(at(DISPLAY_UNKNOWN), 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+}
+
+void test_schedule_works_without_the_button(void) {
+    DisplayOptions o = nightOptions(false, true);
+    o.button = false;
+    ctl.configure(o);
+    runFor(at(23 * 60), 100);
+    TEST_ASSERT_FALSE(ctl.panelOn());
+    runFor(at(7 * 60), 100);
+    TEST_ASSERT_TRUE(ctl.panelOn());
+}
+
 void test_auto_off_after_idle_time_and_wake(void) {
     ctl.configure(options(false, 10));
     const DisplayState s = online();
@@ -383,6 +504,15 @@ int main(int, char**) {
     RUN_TEST(test_long_press_toggles_night_mode);
     RUN_TEST(test_short_press_wakes_without_changing_page);
     RUN_TEST(test_alert_wakes_night_mode_until_it_clears);
+    RUN_TEST(test_night_window_across_and_within_a_day);
+    RUN_TEST(test_dim_night_keeps_the_panel_on_and_dims_it);
+    RUN_TEST(test_alert_shows_at_full_brightness_during_a_dim_night);
+    RUN_TEST(test_auto_off_still_turns_off_a_dim_night);
+    RUN_TEST(test_schedule_starts_and_ends_the_night);
+    RUN_TEST(test_schedule_dims_when_the_night_mode_is_dim);
+    RUN_TEST(test_long_press_overrides_the_schedule_until_the_next_change);
+    RUN_TEST(test_unknown_time_never_starts_the_scheduled_night);
+    RUN_TEST(test_schedule_works_without_the_button);
     RUN_TEST(test_auto_off_after_idle_time_and_wake);
     RUN_TEST(test_auto_off_never_keeps_panel_on);
     RUN_TEST(test_frame_dirty_only_when_it_changes);

@@ -13,6 +13,16 @@ struct DisplayOptions {
     uint8_t auto_off_min = 0;  // 0 = never, 10 or 60
     bool history = true;       // power history band
     bool button = true;        // BOOT button: pages and night mode
+    bool night_dim = false;    // night mode: lowest brightness instead of a dark panel
+    bool night_schedule = false;
+    uint16_t night_start_min = 22 * 60;  // local time, minutes after midnight
+    uint16_t night_end_min = 7 * 60;
 };
+
+// True when the minute of the day falls in [start, end), a window that may cross midnight
+inline bool isNightTime(uint16_t start_min, uint16_t end_min, uint16_t minute) {
+    if (start_min <= end_min) return minute >= start_min && minute < end_min;
+    return minute >= start_min || minute < end_min;
+}
 
 #endif  // DISPLAY_OPTIONS_H

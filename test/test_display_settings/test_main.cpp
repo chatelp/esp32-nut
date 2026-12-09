@@ -40,6 +40,41 @@ void test_defaults_are_off_and_follow_the_spec(void) {
     TEST_ASSERT_EQUAL_UINT8(0, d.auto_off_min);
     TEST_ASSERT_TRUE(d.history);
     TEST_ASSERT_TRUE(d.button);
+    TEST_ASSERT_FALSE(d.night_dim);
+    TEST_ASSERT_FALSE(d.night_schedule);
+    TEST_ASSERT_EQUAL_UINT16(22 * 60, d.night_start_min);
+    TEST_ASSERT_EQUAL_UINT16(7 * 60, d.night_end_min);
+}
+
+void test_night_times_are_checked(void) {
+    DisplaySettings s = valid();
+    s.night_start_min = 1440;
+    assertRefused(s, "Night times must be between 00:00 and 23:59");
+    s = valid();
+    s.night_end_min = 2000;
+    assertRefused(s, "Night times must be between 00:00 and 23:59");
+    s = valid();
+    s.night_schedule = true;
+    s.night_start_min = 600;
+    s.night_end_min = 600;
+    assertRefused(s, "Night start and end must differ");
+    // Equal times are harmless while the schedule is off
+    s.night_schedule = false;
+    DisplayCheck c = {};
+    TEST_ASSERT_TRUE(checkDisplaySettings(board(), s, c));
+}
+
+void test_sanitize_resets_wrong_night_times(void) {
+    DisplaySettings s = valid();
+    s.night_schedule = true;
+    s.night_start_min = 3000;
+    s.night_end_min = 7 * 60;
+    DisplaySettings out = sanitizeDisplay(board(), s);
+    TEST_ASSERT_EQUAL_UINT16(22 * 60, out.night_start_min);
+    TEST_ASSERT_TRUE(out.night_schedule);
+    s.night_start_min = 7 * 60;
+    out = sanitizeDisplay(board(), s);
+    TEST_ASSERT_FALSE(out.night_schedule);
 }
 
 void test_reference_wiring_is_accepted(void) {
@@ -193,6 +228,8 @@ int main(int, char**) {
     RUN_TEST(test_missing_pin_is_refused);
     RUN_TEST(test_pins_are_checked_even_when_off);
     RUN_TEST(test_address_brightness_and_auto_off_ranges);
+    RUN_TEST(test_night_times_are_checked);
+    RUN_TEST(test_sanitize_resets_wrong_night_times);
     RUN_TEST(test_board_without_display_refuses_and_sanitizes_to_off);
     RUN_TEST(test_sanitize_turns_off_a_display_on_forbidden_pins);
     RUN_TEST(test_sanitize_keeps_valid_settings);

@@ -20,9 +20,13 @@ DisplayPage nextPage(DisplayPage page) {
 }  // namespace
 
 void DisplayController::configure(const DisplayOptions& options) {
+    const bool was_scheduled = options_.night_schedule;
     options_ = options;
-    // Without the button nothing could end the night mode
-    if (!options_.button) night_ = false;
+    // New settings: the schedule applies again from the current time
+    scheduled_night_ = -1;
+    // Without the button or the schedule nothing could end the night mode
+    if (!options_.button && !options_.night_schedule) night_ = false;
+    if (was_scheduled && !options_.night_schedule) night_ = false;
 }
 
 void DisplayController::update(const DisplayState& s, bool button_pressed, uint32_t now_ms) {
@@ -36,12 +40,17 @@ void DisplayController::update(const DisplayState& s, bool button_pressed, uint3
     trackScreen(s, ScreenSelector::select(s));
     trackBattery(s, now_ms);
     sampleHistory(s, now_ms);
+    followSchedule(s);
     if (options_.button) handleButton(event, now_ms);
     if (page_ != DisplayPage::MAIN && now_ms - page_press_ms_ >= PAGE_TIMEOUT_MS) page_ = DisplayPage::MAIN;
 
-    const bool on = ScreenSelector::isAlert(screen_) || !(night_ || idleExpired(now_ms));
+    const bool alert = ScreenSelector::isAlert(screen_);
+    const bool dark_night = night_ && !options_.night_dim;
+    const bool on = alert || !(dark_night || idleExpired(now_ms));
     if (on && !panel_on_) dirty_ = true;
     panel_on_ = on;
+    // An alert shows at the normal brightness
+    dimmed_ = on && !alert && night_ && options_.night_dim;
     renderFrame(s, now_ms);
 }
 
@@ -71,6 +80,16 @@ void DisplayController::sampleHistory(const DisplayState& s, uint32_t now_ms) {
     history_.add(s.ups.realpower_w, s.ups.load_pct);
     history_sampled_ = true;
     history_at_ms_ = now_ms;
+}
+
+void DisplayController::followSchedule(const DisplayState& s) {
+    if (!options_.night_schedule || s.sys.clock_min < 0) return;
+    const int8_t night = isNightTime(options_.night_start_min, options_.night_end_min,
+                                     static_cast<uint16_t>(s.sys.clock_min)) ? 1 : 0;
+    if (night == scheduled_night_) return;
+    // The first reading only starts a night: during the day it keeps a manual night
+    if (scheduled_night_ >= 0 || night) night_ = night != 0;
+    scheduled_night_ = night;
 }
 
 void DisplayController::handleButton(ButtonEvent event, uint32_t now_ms) {

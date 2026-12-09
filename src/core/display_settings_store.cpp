@@ -14,6 +14,10 @@ static const char* kKeyPixelShift = "pxshift";
 static const char* kKeyAutoOff = "autooff";
 static const char* kKeyHistory = "history";
 static const char* kKeyButton = "button";
+static const char* kKeyNightDim = "nightdim";
+static const char* kKeyNightSchedule = "nightsched";
+static const char* kKeyNightStart = "nightstart";
+static const char* kKeyNightEnd = "nightend";
 
 DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
     DisplaySettings s = displayDefaultsFor(board);
@@ -30,6 +34,10 @@ DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
     s.auto_off_min = prefs.getUChar(kKeyAutoOff, s.auto_off_min);
     s.history = prefs.getBool(kKeyHistory, s.history);
     s.button = prefs.getBool(kKeyButton, s.button);
+    s.night_dim = prefs.getBool(kKeyNightDim, s.night_dim);
+    s.night_schedule = prefs.getBool(kKeyNightSchedule, s.night_schedule);
+    s.night_start_min = prefs.getUShort(kKeyNightStart, s.night_start_min);
+    s.night_end_min = prefs.getUShort(kKeyNightEnd, s.night_end_min);
     prefs.end();
     const DisplaySettings clean = sanitizeDisplay(board, s);
     if (s.enabled && !clean.enabled) {
@@ -52,7 +60,11 @@ bool DisplaySettingsStore::save(const DisplaySettings& settings) {
               prefs.putBool(kKeyPixelShift, settings.pixel_shift) > 0 &&
               prefs.putUChar(kKeyAutoOff, settings.auto_off_min) > 0 &&
               prefs.putBool(kKeyHistory, settings.history) > 0 &&
-              prefs.putBool(kKeyButton, settings.button) > 0;
+              prefs.putBool(kKeyButton, settings.button) > 0 &&
+              prefs.putBool(kKeyNightDim, settings.night_dim) > 0 &&
+              prefs.putBool(kKeyNightSchedule, settings.night_schedule) > 0 &&
+              prefs.putUShort(kKeyNightStart, settings.night_start_min) > 0 &&
+              prefs.putUShort(kKeyNightEnd, settings.night_end_min) > 0;
     prefs.end();
     return ok;
 }

@@ -26,12 +26,19 @@ struct DisplaySettings {
     uint8_t auto_off_min; // 0 = never, 10 or 60
     bool history;         // ups.realpower history band
     bool button;          // BOOT button: pages and night mode
+    bool night_dim;       // night mode: brightness level 1 instead of a dark panel
+    bool night_schedule;  // night mode between night_start_min and night_end_min
+    uint16_t night_start_min;  // local time, minutes after midnight
+    uint16_t night_end_min;
 };
 
 static const uint8_t DISPLAY_LEVELS = 5;
 static const uint8_t DISPLAY_DEFAULT_LEVEL = 2;
 static const uint8_t DISPLAY_ADDRESS_DEFAULT = 0x3C;
 static const uint8_t DISPLAY_ADDRESS_ALT = 0x3D;
+static const uint16_t DISPLAY_NIGHT_START_DEFAULT = 22 * 60;
+static const uint16_t DISPLAY_NIGHT_END_DEFAULT = 7 * 60;
+static const uint16_t DISPLAY_MINUTES_PER_DAY = 24 * 60;
 
 // Panel registers for one brightness level: contrast (0x81), pre-charge period (0xD9,
 // phase 2 in the high nibble) and VCOMH deselect level (0xDB)
@@ -77,13 +84,19 @@ inline DisplaySettings displayDefaultsFor(const BoardConfig& b) {
     s.history = true;
     // A zero-filled option (no display) has button 0: available decides first
     s.button = b.display.available && b.display.button >= 0;
+    s.night_dim = false;
+    s.night_schedule = false;
+    s.night_start_min = DISPLAY_NIGHT_START_DEFAULT;
+    s.night_end_min = DISPLAY_NIGHT_END_DEFAULT;
     return s;
 }
 
 inline bool operator==(const DisplaySettings& a, const DisplaySettings& b) {
     return a.enabled == b.enabled && a.sda == b.sda && a.scl == b.scl && a.address == b.address &&
            a.brightness == b.brightness && a.rotate_180 == b.rotate_180 && a.pixel_shift == b.pixel_shift &&
-           a.auto_off_min == b.auto_off_min && a.history == b.history && a.button == b.button;
+           a.auto_off_min == b.auto_off_min && a.history == b.history && a.button == b.button &&
+           a.night_dim == b.night_dim && a.night_schedule == b.night_schedule &&
+           a.night_start_min == b.night_start_min && a.night_end_min == b.night_end_min;
 }
 
 inline bool operator!=(const DisplaySettings& a, const DisplaySettings& b) {
@@ -152,6 +165,14 @@ inline bool checkDisplaySettings(const BoardConfig& b, const DisplaySettings& s,
         snprintf(out.message, sizeof(out.message), "No BOOT button on this board");
         return false;
     }
+    if (s.night_start_min >= DISPLAY_MINUTES_PER_DAY || s.night_end_min >= DISPLAY_MINUTES_PER_DAY) {
+        snprintf(out.message, sizeof(out.message), "Night times must be between 00:00 and 23:59");
+        return false;
+    }
+    if (s.night_schedule && s.night_start_min == s.night_end_min) {
+        snprintf(out.message, sizeof(out.message), "Night start and end must differ");
+        return false;
+    }
     out.ok = true;
     return true;
 }
@@ -171,6 +192,9 @@ inline DisplaySettings sanitizeDisplay(const BoardConfig& b, DisplaySettings s) 
     if (s.brightness < 1 || s.brightness > DISPLAY_LEVELS) s.brightness = d.brightness;
     if (!isDisplayAutoOff(s.auto_off_min)) s.auto_off_min = d.auto_off_min;
     if (b.display.button < 0) s.button = false;
+    if (s.night_start_min >= DISPLAY_MINUTES_PER_DAY) s.night_start_min = d.night_start_min;
+    if (s.night_end_min >= DISPLAY_MINUTES_PER_DAY) s.night_end_min = d.night_end_min;
+    if (s.night_start_min == s.night_end_min) s.night_schedule = false;
     return s;
 }
 

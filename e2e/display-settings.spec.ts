@@ -19,6 +19,10 @@ interface DisplayJson {
   auto_off_min: number;
   history: boolean;
   button: boolean;
+  night_dim: boolean;
+  night_schedule: boolean;
+  night_start_min: number;
+  night_end_min: number;
 }
 
 interface Mock {
@@ -34,6 +38,7 @@ function s3Display(): DisplayJson {
     available: true, has_button: true, default_pins: { sda: 8, scl: 9 },
     enabled: false, sda: 8, scl: 9, address: 60, brightness: 2, rotate_180: false,
     pixel_shift: true, auto_off_min: 0, history: true, button: true,
+    night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
   };
 }
 
@@ -107,6 +112,10 @@ test.describe('Status display section', () => {
     await expect(page.locator('#row-display-button')).toBeVisible();
     await expect(page.locator('#display-button')).toBeChecked();
     await expect(page.locator('#display-default-pins')).toHaveText('SDA 8, SCL 9');
+    await expect(page.locator('#display-night-mode')).toHaveValue('off');
+    await expect(page.locator('#display-night-schedule')).not.toBeChecked();
+    await expect(page.locator('#display-night-start')).toHaveValue('22:00');
+    await expect(page.locator('#display-night-end')).toHaveValue('07:00');
     await expect(page.locator('#btn-save-display')).toBeDisabled();
 
     await toggle(page, 'display-enabled');
@@ -134,9 +143,36 @@ test.describe('Status display section', () => {
     expect(mock.posts).toEqual([{
       enabled: true, sda: 4, scl: 5, address: 61, brightness: 5, rotate_180: true,
       pixel_shift: false, auto_off_min: 60, history: false, button: false,
+      night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
     }]);
     await expect(page.locator('#btn-save-display')).toBeDisabled();
     await expect(page.locator('#display-level-readout')).toHaveText('Level 5');
+  });
+
+  test('night mode: level 1 or off, with a schedule', async ({ page }) => {
+    await openBoardTab(page);
+    await page.locator('#display-night-mode').selectOption('dim');
+    await toggle(page, 'display-night-schedule');
+    await expect(page.locator('#display-night-schedule-state')).toHaveText('On');
+    await page.locator('#display-night-start').fill('23:00');
+    await page.locator('#display-night-end').fill('06:30');
+    await page.locator('#btn-save-display').click();
+
+    await expect(page.locator('#display-result')).toContainText('Saved');
+    expect(mock.posts[0]).toMatchObject({
+      night_dim: true, night_schedule: true, night_start_min: 1380, night_end_min: 390,
+    });
+    await expect(page.locator('#btn-save-display')).toBeDisabled();
+  });
+
+  test('a schedule that starts and ends at the same time is refused before the POST', async ({ page }) => {
+    await openBoardTab(page);
+    await toggle(page, 'display-night-schedule');
+    await page.locator('#display-night-start').fill('07:00');
+    await page.locator('#btn-save-display').click();
+    await expect(page.locator('#display-error-text')).toHaveText('Night start and end must differ');
+    await expect(page.locator('#f-display-night-start')).toHaveClass(/invalid/);
+    expect(mock.posts).toHaveLength(0);
   });
 
   test('client-side checks stop the POST and frame the field', async ({ page }) => {
