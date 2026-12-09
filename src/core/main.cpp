@@ -268,7 +268,7 @@ void setup() {
     // Inizializzazione della porta seriale per il debug diagnostico
     Serial.begin(MONITOR_BAUD_RATE);
     delay(1000); // Piccolo delay per stabilizzare la connessione seriale
-    AppLogger::log("INFO", "\n--- ESP32 NUT Server Initialized ---");
+    AppLogger::log("INFO", "\n--- NUTshell Initialized ---");
     CrashDiag::logBootInfo();
     MemDiag::logBootInfo();
     restart_policy = RestartPolicy(CrashDiag::consecutiveRestarts());

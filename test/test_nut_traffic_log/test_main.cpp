@@ -52,7 +52,7 @@ void test_password_is_masked(void) {
 
 void test_keeps_the_last_three_exchanges_newest_first(void) {
     NutTrafficLog log;
-    log.record("10.0.0.1", "VER", "ups", "Network UPS Tools esp32-nut 1.22.0", 1);
+    log.record("10.0.0.1", "VER", "ups", "Network UPS Tools NUTshell 1.22.0", 1);
     log.record("10.0.0.2", "NETVER", "ups", "1.3", 1);
     log.record("10.0.0.3", "HELP", "ups", "Commands: HELP VER", 1);
     log.record("10.0.0.4", "LOGOUT", "ups", "OK Goodbye", 1);

@@ -124,7 +124,7 @@ second, small cross between them). Text at x 52: `UPS USB` (y 15), `link lost` (
 
 Inverted header. `SSID <ssid>` (0,14), `PASS <password>` (0,24), `WEB  <AP IP>` (0,34), separator
 row 45, reason at 0,48 (`Wi-Fi not configured`), `joined: N` at 0,56 (stations on the AP).
-The SSID and password are the configured AP credentials (default `NUT_ESP32_Config` /
+The SSID and password are the configured AP credentials (default `NUTshell_Config` /
 `12345678`).
 
 ### OTA update: `OTA UPDATE`
@@ -137,7 +137,7 @@ fill 6,30 up to 115×7; percentage centred at y 43; `do not unplug` centred at y
 A retro console, chosen on 2026-12-09 (variant 3 of the mockups). It replaces the boot screen
 of 2026-12-08.
 
-- Inverted title band 0,0 127×9 with `ESP32 NUT v<version>` in black at 1,1.
+- Inverted title band 0,0 127×9 with `NUTshell v<version>` in black at 1,1.
 - Then one line every 8 rows from y 10 (six lines at most, y 10 to 50), each typed in at
   4 characters per frame of 125 ms when it appears:
 

@@ -4,7 +4,7 @@
 #include "core/app_logger.h"
 #include <Network.h>
 
-static const char* kAppName = "esp32-nut";
+static const char* kAppName = "nutshell";
 static const uint32_t RESOLVE_REFRESH_MS = 10UL * 60UL * 1000UL;
 static const uint32_t RESOLVE_RETRY_MS = 30UL * 1000UL;
 // Right after the link comes up the lines held since boot leave in a burst, while ARP for
@@ -171,7 +171,7 @@ void SyslogOutput::poll(uint32_t now) {
         return;
     }
     // HOSTNAME of the messages: the name of the Network page, or the default
-    // esp32-nut-xxxxxx (US-113)
+    // nutshell-xxxxxx (US-113)
     if (_hostname.length() == 0) {
         _hostname = _network->hostname();
         if (_hostname.length() == 0) _hostname = kAppName;

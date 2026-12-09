@@ -30,14 +30,14 @@ This document describes how to set up NUTshell after flashing it and the setting
 ## First boot and configuration
 
 > [!NOTE]
-> **ESP32-P4 (Ethernet):** there is no access point and no Wi-Fi setup. Plug in the network cable: without it the board has no network at all and just waits for the link (the serial log repeats `No Ethernet link for N s` every minute). With the cable, the board gets its address by DHCP and starts with the default NUT settings (no NUT credentials, UPS name `ups`): NUT clients can read the data, and to run commands from Home Assistant or `upscmd` set the NUT credentials in the **NUT Server** tab. Find it in your router as `esp32-nut-xxxxxx`, open its address in the browser and continue with the Web UI login below. If you lose the web credentials, a double reset (power the board off and on again within 3 seconds) opens a 10-minute window in which the Web UI lets you create new ones without the current password.
+> **ESP32-P4 (Ethernet):** there is no access point and no Wi-Fi setup. Plug in the network cable: without it the board has no network at all and just waits for the link (the serial log repeats `No Ethernet link for N s` every minute). With the cable, the board gets its address by DHCP and starts with the default NUT settings (no NUT credentials, UPS name `ups`): NUT clients can read the data, and to run commands from Home Assistant or `upscmd` set the NUT credentials in the **NUT Server** tab. Find it in your router as `nutshell-xxxxxx`, open its address in the browser and continue with the Web UI login below. If you lose the web credentials, a double reset (power the board off and on again within 3 seconds) opens a 10-minute window in which the Web UI lets you create new ones without the current password.
 
-1. On first boot (or if no valid Wi-Fi configuration is saved), the ESP32 will create an Access Point named **`NUT_ESP32_Config`** (Password: `12345678`).
+1. On first boot (or if no valid Wi-Fi configuration is saved), the ESP32 will create an Access Point named **`NUTshell_Config`** (Password: `12345678`).
    > **Note:** To manually force Access Point mode (e.g., to change Wi-Fi settings), plug in the ESP32 and unplug it within 3 seconds. On the next boot, the ESP32 will start in Access Point mode. (The AP no longer activates automatically upon signal loss). If the saved configuration is valid and no device stays connected to the access point for 10 minutes, the board restarts in normal mode by itself; while a device is connected it stays in Access Point mode.
 2. Connect your phone or PC to this Wi-Fi network.
 3. A captive portal should automatically open. If not, navigate to `http://192.168.4.1`.
 4. Open the **Network** tab, type your Wi-Fi name and password in **Connection Setup** and press **Initialize Connection**. The board saves them and restarts on your network.
-5. Find the board in your router as `esp32-nut-xxxxxx` and open its address in the browser.
+5. Find the board in your router as `nutshell-xxxxxx` and open its address in the browser.
 
 
 ## Web UI login
@@ -57,7 +57,7 @@ The Web UI is protected by a username and password.
 - ⚠️ **Plain HTTP**: the Web UI is served over HTTP, so passwords travel unencrypted on the network. Use it on a trusted LAN and don't reuse a password you use elsewhere.
 - **Change credentials**: open the **Web Login** tab (sidebar, after **Board Settings**), enter the current password and the new username/password. Saving signs out every other device; the current one stays signed in.
 - **Forgotten password** (the **Forgot your password?** link under the sign-in form shows the steps for your board, ESP32-P4 included, which has no access point):
-  1. Double reset within 3 seconds: the board starts as access point `NUT_ESP32_Config` (password `12345678`).
+  1. Double reset within 3 seconds: the board starts as access point `NUTshell_Config` (password `12345678`).
   2. Connect to it, open the Web UI and go to the **Web Login** tab.
   3. Set the new credentials with **Reset credentials** (no current password needed). All sessions are closed.
   4. Restart the board to go back to the home network (it also goes back by itself 10 minutes after the last device disconnects from the access point).
@@ -78,7 +78,7 @@ The Web UI is protected by a username and password.
 
 ## More settings
 
-- **Hostname** (**Network** tab): the name the board sends to your router, 1-32 letters, digits and hyphens. Empty means the default `esp32-nut-xxxxxx`. The board restarts to apply it.
+- **Hostname** (**Network** tab): the name the board sends to your router, 1-32 letters, digits and hyphens. Empty means the default `nutshell-xxxxxx`. The board restarts to apply it. A board updated from esp32-nut changes its default name from `esp32-nut-xxxxxx` to `nutshell-xxxxxx`; a saved hostname is kept.
 - **W5500 Ethernet module** (**Network** tab, ESP32-S3, off by default): the pins of a W5500 wired to the board and the link to use (Automatic, Ethernet, Wi-Fi), see [Ethernet with a W5500 module](boards.md#ethernet-with-a-w5500-module-esp32-s3). The board restarts to apply them.
 - **Automatic shutdown** (**Board Settings** tab, off by default): when the UPS is on battery and reports low battery (`OB LB`), the board sends `shutdown.default` once, even with no NUT client connected, and not again until the UPS is back on line. The threshold is `battery.charge.low` / `battery.runtime.low` of the UPS (**UPS Settings** tab). Whether the UPS turns back on when power returns depends on the model.
 - **Time** (**Board Settings** tab): NTP on by default (`pool.ntp.org`, UTC), with a time zone list with automatic daylight saving time. The time is only shown in the System Log and written in the syslog lines; without Internet access the board works as before. The sidebar shows the board time (**Time**, next to **Uptime**): green with the network time and a time zone other than UTC, amber with **not synced** or while the zone is still UTC (what a full erase leaves, so the times in the logs and the syslog lines are in UTC without a hint); click it to open these settings.

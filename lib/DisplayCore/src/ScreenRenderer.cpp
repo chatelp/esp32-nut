@@ -447,7 +447,7 @@ void drawOta(FrameBuffer& fb, const DisplayState& s) {
 void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
     fb.fillRect(0, 0, FULL, 9);
     Line line;
-    snprintf(line, sizeof(line), "ESP32 NUT v%s", s.sys.version);
+    snprintf(line, sizeof(line), "NUTshell v%s", s.sys.version);
     fb.text(1, 1, line, Ink::OFF);
     if (c.boot == nullptr) return;
     Line texts[BootConsole::LINE_COUNT];

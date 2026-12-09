@@ -1150,7 +1150,7 @@ void test_ver_and_netver(void) {
     // client.ProtocolVersion meaningful instead of empty.
     server.processCommand(printer, 0, "VER");
     std::string ver = printer.getOutput();
-    TEST_ASSERT_EQUAL_STRING("Network UPS Tools esp32-nut dev\n", ver.c_str());
+    TEST_ASSERT_EQUAL_STRING("Network UPS Tools NUTshell dev\n", ver.c_str());
 
     printer.clear();
     server.processCommand(printer, 0, "NETVER");
@@ -2350,7 +2350,7 @@ void test_no_credentials_reads_are_free(void) {
     mockHost.data.set("battery.charge", "100");
     TEST_ASSERT_TRUE(request(0, "LIST UPS").find("UPS testups \"") != std::string::npos);
     TEST_ASSERT_EQUAL_STRING("VAR testups battery.charge \"100\"\n", request(0, "GET VAR testups battery.charge").c_str());
-    TEST_ASSERT_EQUAL_INT(0, (int)request(0, "VER").find("Network UPS Tools esp32-nut"));
+    TEST_ASSERT_EQUAL_INT(0, (int)request(0, "VER").find("Network UPS Tools NUTshell"));
     TEST_ASSERT_EQUAL(0, (int)logLines.size());
 }
 

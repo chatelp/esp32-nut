@@ -993,7 +993,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // <hostname>-YYYY-MM-DD-hhmm.log, browser time, so downloads do not overwrite each other
     function logFileName(now) {
-        const host = (hostnameSaved && hostnameSaved.name) || 'esp32-nut';
+        const host = (hostnameSaved && hostnameSaved.name) || 'nutshell';
         const s = browserStamp(now);
         return `${host}-${s.date}-${s.time.slice(0, 2)}${s.time.slice(3, 5)}.log`;
     }
@@ -2067,7 +2067,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnStaticIp.classList.add('is-saved');
         setStaticIpBusy(true);
         const countdown = { countdown: true, text: String(STATIC_IP_RESTART_S) };
-        const name = (hostnameSaved && hostnameSaved.name) || 'esp32-nut';
+        const name = (hostnameSaved && hostnameSaved.name) || 'nutshell';
         setRichText(document.getElementById('static-ip-success-text'), next.enabled
             ? ['Saved. The board is restarting at ', { code: next.ip }, ', this page opens ',
                 { code: 'http://' + next.ip }, ' in ', countdown, ' s.']

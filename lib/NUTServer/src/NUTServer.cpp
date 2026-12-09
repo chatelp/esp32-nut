@@ -635,7 +635,7 @@ void NUTServer::answerCommand(Print& client, int slot, const String& cmdLine) {
     }
 
     if (cmd == "VER") {
-        client.printf("Network UPS Tools esp32-nut %s\n", FIRMWARE_VERSION);
+        client.printf("Network UPS Tools NUTshell %s\n", FIRMWARE_VERSION);
         return;
     }
 

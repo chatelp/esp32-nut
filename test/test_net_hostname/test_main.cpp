@@ -45,7 +45,7 @@ void test_other_characters_are_refused(void) {
 }
 
 void test_default_from_last_three_mac_bytes_lower_case(void) {
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-56d784", NetHostname::defaultFor(MAC).c_str());
+    TEST_ASSERT_EQUAL_STRING("nutshell-56d784", NetHostname::defaultFor(MAC).c_str());
 }
 
 void test_effective_uses_the_saved_name_when_valid(void) {
@@ -53,8 +53,8 @@ void test_effective_uses_the_saved_name_when_valid(void) {
 }
 
 void test_effective_falls_back_to_the_default(void) {
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-56d784", NetHostname::effective(String(""), MAC).c_str());
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-56d784", NetHostname::effective(String("bad-"), MAC).c_str());
+    TEST_ASSERT_EQUAL_STRING("nutshell-56d784", NetHostname::effective(String(""), MAC).c_str());
+    TEST_ASSERT_EQUAL_STRING("nutshell-56d784", NetHostname::effective(String("bad-"), MAC).c_str());
 }
 
 int main(int argc, char** argv) {

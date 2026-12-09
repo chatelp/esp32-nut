@@ -42,7 +42,7 @@ static DisplayState sample() {
     s.net.rssi_dbm = -58;
     s.net.channel = 6;
     s.net.sta_retry = 4;
-    strcpy(s.net.ap_ssid, "NUT_ESP32_Config");
+    strcpy(s.net.ap_ssid, "NUTshell_Config");
     strcpy(s.net.ap_password, "12345678");
     strcpy(s.net.ap_ip, "192.168.4.1");
     strcpy(s.net.ap_reason, "Wi-Fi not configured");
@@ -762,7 +762,7 @@ void test_setup_ap_layout(void) {
     render(Screen::SETUP_AP, s, context());
     assertTextAt(fb, 1, 2, "SETUP AP", Ink::OFF);
     TEST_ASSERT_FALSE(fb.pixel(125, 1));  // four bars drawn dark on the band
-    assertTextAt(fb, 0, 14, "SSID NUT_ESP32_Config");
+    assertTextAt(fb, 0, 14, "SSID NUTshell_Config");
     assertTextAt(fb, 0, 24, "PASS 12345678");
     assertTextAt(fb, 0, 34, "WEB  192.168.4.1");
     TEST_ASSERT_TRUE(rowLit(fb, 45, 0, 126));
@@ -836,7 +836,7 @@ void test_boot_console_types_the_first_line(void) {
     TEST_ASSERT_TRUE(rowLit(fb, 0, 0, 126));
     TEST_ASSERT_TRUE(rowLit(fb, 8, 0, 126));
     TEST_ASSERT_FALSE(fb.pixel(127, 0));
-    assertTextAt(fb, 1, 1, "ESP32 NUT v1.22.0", Ink::OFF);
+    assertTextAt(fb, 1, 1, "NUTshell v1.22.0", Ink::OFF);
     assertTextAt(fb, 0, 10, "u");
     TEST_ASSERT_TRUE(cursorAt(7, 10));
     // 4 characters every 125 ms: "usb host" is typed after 250 ms, then 0 to 3 dots, one more

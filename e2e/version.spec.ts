@@ -32,5 +32,7 @@ test.describe('Dynamic Firmware Version', () => {
     // Ensure "v1.0" is not present
     const brandName = page.locator('.brand-name');
     await expect(brandName).not.toContainText('v1.0');
+    await expect(brandName).toContainText('NUTshell');
+    await expect(page).toHaveTitle('NUTshell | Config');
   });
 });

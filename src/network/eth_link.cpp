@@ -98,7 +98,7 @@ void EthLink::begin() {
 
     uint8_t mac[6];
     macAddress(mac);
-    // The saved name (US-113) or esp32-nut-xxxxxx from the Ethernet MAC
+    // The saved name (US-113) or nutshell-xxxxxx from the Ethernet MAC
     m_hostname = NetHostname::effective(m_savedHostname, mac);
     const char* hostname = m_hostname.c_str();
 

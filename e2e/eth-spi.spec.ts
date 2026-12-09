@@ -12,7 +12,7 @@ const WIFI_UP = {
 };
 const S3_CONFIG = {
   wifi: { ssid: 'HomeNetwork', mode: 'STA' },
-  network: { type: 'wifi', links: ['wifi'], hostname: { name: 'esp32-nut-56d784', custom: '', default: 'esp32-nut-56d784' } },
+  network: { type: 'wifi', links: ['wifi'], hostname: { name: 'nutshell-56d784', custom: '', default: 'nutshell-56d784' } },
 };
 
 const NO_PINS = { sck: null, mosi: null, miso: null, cs: null, irq: null, rst: null };

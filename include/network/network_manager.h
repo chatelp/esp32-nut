@@ -73,7 +73,7 @@ public:
     // Name in use on the active link (US-113). The access point has none: then the name
     // the station will use (same MAC). "" without a link
     String hostname() const;
-    // esp32-nut-xxxxxx from the MAC of the active link, "" without a link
+    // nutshell-xxxxxx from the MAC of the active link, "" without a link
     String defaultHostname() const;
     // Stations connected to the configuration access point, 0 outside AP mode
     uint32_t apStationCount() const;

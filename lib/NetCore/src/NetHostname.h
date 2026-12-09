@@ -14,7 +14,7 @@
  * (WiFi.STA, ETH). WiFi.setHostname() is not used: it copies the name into a 32-byte
  * buffer, so it keeps at most 31 characters.
  *
- * Without a valid saved name the board uses esp32-nut-xxxxxx, from the last three bytes
+ * Without a valid saved name the board uses nutshell-xxxxxx, from the last three bytes
  * of the MAC of the link, in lower case (the Ethernet name before US-113).
  */
 namespace NetHostname {
@@ -38,7 +38,7 @@ inline bool isValid(const char* name) {
 
 inline String defaultFor(const uint8_t mac[6]) {
     char name[24];
-    snprintf(name, sizeof(name), "esp32-nut-%02x%02x%02x", mac[3], mac[4], mac[5]);
+    snprintf(name, sizeof(name), "nutshell-%02x%02x%02x", mac[3], mac[4], mac[5]);
     return String(name);
 }
 

@@ -9,8 +9,8 @@ import { serveIndex } from './support/webui';
 
 const ERROR_TEXT =
   'Invalid hostname: use only letters, digits and hyphens, no hyphen at the start or end, at most 32 characters';
-const DEFAULT_S3 = 'esp32-nut-56d784';
-const DEFAULT_P4 = 'esp32-nut-e14b7c';
+const DEFAULT_S3 = 'nutshell-56d784';
+const DEFAULT_P4 = 'nutshell-e14b7c';
 
 const WIFI_UP = {
   type: 'wifi', state: 'connected', ip: '192.168.1.126', gateway: '192.168.1.1',

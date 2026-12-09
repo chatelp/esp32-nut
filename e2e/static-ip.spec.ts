@@ -9,7 +9,7 @@ import { serveIndex } from './support/webui';
 // {error, field} goes in the section alert. One configuration for the active link, Wi-Fi or
 // Ethernet (US-163); paused: saved but not used by this session (double reset).
 
-const DEFAULT_S3 = 'esp32-nut-56d784';
+const DEFAULT_S3 = 'nutshell-56d784';
 const DHCP = { enabled: false, ip: '', mask: '', gateway: '', dns1: '', dns2: '' };
 const STATIC = {
   enabled: true, ip: '192.168.1.50', mask: '255.255.255.0', gateway: '192.168.1.254', dns1: '1.1.1.1', dns2: '8.8.8.8',
@@ -35,7 +35,7 @@ const p4Config = (staticIp: object) => ({
   wifi: { ssid: '', mode: 'STA' },
   network: {
     type: 'ethernet', links: ['ethernet'],
-    hostname: { name: 'esp32-nut-e14b7c', custom: '', default: 'esp32-nut-e14b7c' },
+    hostname: { name: 'nutshell-e14b7c', custom: '', default: 'nutshell-e14b7c' },
     static_ip: staticIp,
   },
 });

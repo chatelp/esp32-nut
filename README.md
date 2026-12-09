@@ -127,10 +127,10 @@ images yet.
 
 ## First steps
 
-1. On first boot the board opens the Wi-Fi access point `NUT_ESP32_Config` (password `12345678`).
+1. On first boot the board opens the Wi-Fi access point `NUTshell_Config` (password `12345678`).
    Join it; the captive portal opens, otherwise browse to `http://192.168.4.1`.
 2. In the **Network** tab, enter your Wi-Fi name and password and press **Initialize Connection**.
-   The board restarts on your network as `esp32-nut-xxxxxx`; reserve its address in your router.
+   The board restarts on your network as `nutshell-xxxxxx`; reserve its address in your router.
 3. Open the board's address and **create the Web UI credentials at once**: the first visitor becomes
    the administrator.
 4. In the **NUT Server** tab, set the UPS name (default `ups`) and NUT credentials, which clients need

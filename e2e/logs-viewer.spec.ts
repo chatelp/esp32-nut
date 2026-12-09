@@ -245,7 +245,7 @@ test.describe('System Logs board time (US-118)', () => {
     // 03:12 in New York when the file is downloaded
     await page.clock.setFixedTime(new Date('2026-11-05T08:12:30Z'));
     await page.route('**/api/config', route => route.fulfill({
-      json: { network: { hostname: { name: 'ups-lab', custom: 'ups-lab', default: 'esp32-nut' } } },
+      json: { network: { hostname: { name: 'ups-lab', custom: 'ups-lab', default: 'nutshell' } } },
     }));
     const first: LogRow[] = [
       { id: 1, time: 1000, level: 'INFO', msg: 'Boot line', board_time: '2026-11-05T09:11:13.000+01:00' },
@@ -292,7 +292,7 @@ test.describe('System Logs board time (US-118)', () => {
     expect(text).toBe('2026-11-05 09:11:13.000 WARN  first second third fourth\n');
   });
 
-  test('without the hostname the file is named after esp32-nut (US-128)', async ({ page }) => {
+  test('without the hostname the file is named after nutshell (US-128)', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-11-05T08:12:30Z'));
     await mockLogs(page, [{ uptime: 60000, rows: [{ id: 1, time: 1000, level: 'INFO', msg: 'Only line' }] }]);
     await openLogs(page);
@@ -301,7 +301,7 @@ test.describe('System Logs board time (US-118)', () => {
     const downloading = page.waitForEvent('download');
     await page.click('#btn-download');
 
-    expect((await downloading).suggestedFilename()).toBe('esp32-nut-2026-11-05-0312.log');
+    expect((await downloading).suggestedFilename()).toBe('nutshell-2026-11-05-0312.log');
   });
 });
 

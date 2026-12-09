@@ -36,10 +36,10 @@ after the first install, later updates go through the Web UI (Firmware OTA tab).
 
 ## 3. First boot
 
-1. The board opens the access point `NUT_ESP32_Config` (password `12345678`).
+1. The board opens the access point `NUTshell_Config` (password `12345678`).
 2. Join it; the captive portal opens, otherwise browse to `http://192.168.4.1`.
 3. In the Network tab, enter the Wi-Fi credentials and press **Initialize Connection**.
-4. The board restarts on the LAN as `esp32-nut-xxxxxx` (see the router's DHCP table). Reserve its
+4. The board restarts on the LAN as `nutshell-xxxxxx` (see the router's DHCP table). Reserve its
    IP address in the router.
 5. Open its address and create the Web UI credentials immediately: the first visitor becomes
    administrator.

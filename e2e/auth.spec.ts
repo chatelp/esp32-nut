@@ -574,7 +574,7 @@ test.describe('Forgot your password (US-149)', () => {
     const wifi = page.locator('#forgot-wifi');
     await expect(wifi).toBeVisible();
     await expect(wifi).toContainText('twice within 3 seconds');
-    await expect(wifi).toContainText('NUT_ESP32_Config');
+    await expect(wifi).toContainText('NUTshell_Config');
     await expect(wifi).toContainText('12345678');
     await expect(wifi).toContainText('Web Login');
     await expect(wifi).toContainText('Reset credentials');
