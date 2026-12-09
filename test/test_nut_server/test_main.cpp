@@ -2100,6 +2100,23 @@ void test_request_count_counts_command_lines(void) {
     TEST_ASSERT_EQUAL_UINT32(before + 3, server.requestCount());
 }
 
+// The display's NUT terminal sees each counted request with the first line of its reply
+void test_traffic_log_records_requests(void) {
+    openClients(1);
+    request(0, "VER");
+    request(0, "   ");
+    const NutTrafficLog& log = server.traffic();
+    NutTrafficLog::Exchange e = {};
+    TEST_ASSERT_TRUE(log.exchange(0, e));
+    TEST_ASSERT_EQUAL_UINT8(1, e.peer);
+    TEST_ASSERT_EQUAL_STRING("VER", e.request);
+    TEST_ASSERT_EQUAL(0, strncmp(e.reply, "Network UPS Tools", 17));
+    request(0, "LIST VAR testups");
+    TEST_ASSERT_TRUE(log.exchange(0, e));
+    TEST_ASSERT_EQUAL_STRING("LIST VAR", e.request);
+    TEST_ASSERT_EQUAL(0, strcmp(e.reply + strlen(e.reply) - 6, " items"));
+}
+
 // Un client che riprova di continuo: una riga ogni NUT_LOG_INTERVAL_MS, con il conteggio
 void test_rejections_are_throttled(void) {
     openClients(8);
@@ -2832,6 +2849,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_active_client_count_follows_sessions);
     RUN_TEST(test_session_info_gives_peer_and_connection_time);
     RUN_TEST(test_request_count_counts_command_lines);
+    RUN_TEST(test_traffic_log_records_requests);
     RUN_TEST(test_rejections_are_throttled);
     RUN_TEST(test_clients_summary_only_on_change);
     RUN_TEST(test_inactivity_close_is_logged);

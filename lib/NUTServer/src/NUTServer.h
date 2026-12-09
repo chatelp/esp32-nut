@@ -6,6 +6,7 @@
 #include "IUpsSource.h"
 #include "NutTracking.h"
 #include "NutOverrides.h"
+#include "NutTrafficLog.h"
 
 #ifndef PIO_UNIT_TESTING
 #include <WiFi.h>
@@ -86,6 +87,8 @@ public:
     // Command lines received since boot, from every session
     uint32_t requestCount() const { return _requestCount; }
     uint16_t port() const { return _port; }
+    // Last requests and replies, for the NUT terminal of the status display
+    const NutTrafficLog& traffic() const { return _traffic; }
 
     // Occupa il primo slot libero per un client appena accettato e ne azzera lo stato.
     // -1 se gli slot sono esauriti: il rifiuto va nel System Log, al più una riga ogni
@@ -145,6 +148,8 @@ public:
 
 private:
     void handleCommand(int slot, const String& cmdLine);
+    // Replies to one command line; processCommand() also records it in the traffic log
+    void answerCommand(Print& client, int slot, const String& cmdLine);
     // IP dei client degli slot attivi, in ordine di slot, separati da ", "
     String slotSummary() const;
     // Riepilogo degli slot nel System Log, solo se cambia e al più ogni NUT_LOG_INTERVAL_MS
@@ -185,6 +190,7 @@ private:
     // When the session opened, clock of setClock()
     uint32_t _clientSince[NUT_MAX_CLIENTS];
     uint32_t _requestCount = 0;
+    NutTrafficLog _traffic;
     // Ultimo riepilogo registrato e quando; rifiuti non ancora registrati (US-084)
     String _lastSummary;
     uint32_t _lastSummaryMs;

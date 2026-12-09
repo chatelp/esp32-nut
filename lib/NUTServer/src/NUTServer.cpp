@@ -560,7 +560,50 @@ void NUTServer::handleCommand(int slot, const String& cmdLine) {
 #endif
 }
 
+namespace {
+
+// Passes the reply on to the client, keeping its first line and counting its lines for the
+// traffic log
+class ReplyCapture : public Print {
+public:
+    explicit ReplyCapture(Print& out) : out_(out) {}
+    size_t write(uint8_t c) override {
+        if (c == '\n') lines_++;
+        else if (lines_ == 0 && used_ < sizeof(first_) - 1) first_[used_++] = static_cast<char>(c);
+        return out_.write(c);
+    }
+    size_t write(const uint8_t* buffer, size_t size) override {
+        for (size_t i = 0; i < size; i++) {
+            if (buffer[i] == '\n') lines_++;
+            else if (lines_ == 0 && used_ < sizeof(first_) - 1) first_[used_++] = static_cast<char>(buffer[i]);
+        }
+        return out_.write(buffer, size);
+    }
+    const char* firstLine() {
+        first_[used_] = '\0';
+        return first_;
+    }
+    uint32_t lines() const { return lines_; }
+
+private:
+    Print& out_;
+    char first_[NutTrafficLog::TEXT_MAX * 2] = {};
+    size_t used_ = 0;
+    uint32_t lines_ = 0;
+};
+
+}  // namespace
+
 void NUTServer::processCommand(Print& client, int slot, const String& cmdLine) {
+    const uint32_t before = _requestCount;
+    ReplyCapture reply(client);
+    answerCommand(reply, slot, cmdLine);
+    if (_requestCount == before) return;
+    const char* peer = slot >= 0 && slot < NUT_MAX_CLIENTS ? _clientPeer[slot].c_str() : "";
+    _traffic.record(peer, cmdLine.c_str(), _config.ups_name.c_str(), reply.firstLine(), reply.lines());
+}
+
+void NUTServer::answerCommand(Print& client, int slot, const String& cmdLine) {
     std::vector<String> tokens = splitTokens(cmdLine);
     if (tokens.empty()) {
         return;
