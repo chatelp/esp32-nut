@@ -17,7 +17,11 @@ public:
     static const uint8_t SIZE = 127;
     static const uint8_t ROW_TOP = 40;
     static const uint8_t ROW_BOTTOM = 51;
-    static const uint16_t MIN_SPAN = 6;
+    // About four steps of the Ellipse ECO estimate (5.2 W): a one-percent change of the load
+    // moves the line by a quarter of the band
+    static const uint16_t MIN_SPAN = 20;
+    // The same scale for ups.load (percent), when the UPS does not report ups.realpower
+    static const uint16_t MIN_SPAN_LOAD = 4;
 
     PowerHistory();
 

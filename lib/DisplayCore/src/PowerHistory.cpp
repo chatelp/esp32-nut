@@ -26,5 +26,5 @@ void PowerHistory::add(int16_t realpower_w, int16_t load_pct) {
 }
 
 bool PowerHistory::rowAt(uint8_t i, uint8_t& row) const {
-    return trend_.rowAt(i, ROW_TOP, ROW_BOTTOM, MIN_SPAN, row);
+    return trend_.rowAt(i, ROW_TOP, ROW_BOTTOM, source_ == Source::LOAD ? MIN_SPAN_LOAD : MIN_SPAN, row);
 }

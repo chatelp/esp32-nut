@@ -270,7 +270,7 @@ Ellipse ECO reports neither `input.voltage` nor `input.frequency` (see the recor
 the trace uses `ups.realpower`, which moves with the load.
 
 - One sample every 30 s, 127 samples in x 0–126: about one hour, newest on the right.
-- Auto-scaled to the visible window with a minimum span of 6 W, drawn as a connected line over
+- Auto-scaled to the visible window with a minimum span of 20 W (about four steps of 5.2 W; 4 % with `ups.load`), drawn as a connected line over
   rows 40 (max) to 51 (min); a flat window draws on the middle row.
 - The newest sample is a 5×5 target (outer square, dark 3×3 inside, centre pixel lit) at
   x 122–126, centred on its row; the line stops at x 122. A vertical line at x 124 joins the
@@ -286,8 +286,8 @@ the trace uses `ups.realpower`, which moves with the load.
   no `ups.power` and no `ups.realpower.nominal`. When the UPS does not report the active power,
   `mge-hid` estimates it as `ups.load × ups.power.nominal × 0.8` (`eaton_compute_realpower_fun`),
   and the firmware reproduces that estimate. The trace then has the shape of the load, in steps
-  of about 5.2 W. This is a hypothesis until a live reading confirms it: on this model every
-  displayed wattage would be a multiple of about 5.2 W.
+  of about 5.2 W. A reading on the board on 2026-12-09 confirmed it: 94 W at 18 % and 99 W at
+  19 % of load.
 
 ## Screen selection and refresh
 

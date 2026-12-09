@@ -252,15 +252,17 @@ void test_history_autoscales_min_and_max(void) {
     TEST_ASSERT_EQUAL_UINT8(49, row);  // 51 - round(11 * 10 / 50)
 }
 
-void test_history_small_changes_use_a_span_of_6(void) {
+// The Ellipse ECO computes ups.realpower from ups.load in steps of about 5.2 W (94 W at 18 %,
+// 99 W at 19 %, read on the board): one step spans a quarter of the band, not all of it
+void test_history_small_changes_use_a_span_of_20(void) {
     PowerHistory h;
-    h.add(100, 0);
-    h.add(102, 0);
+    h.add(94, 0);
+    h.add(99, 0);
     uint8_t row = 0;
     TEST_ASSERT_TRUE(h.rowAt(125, row));
-    TEST_ASSERT_EQUAL_UINT8(47, row);  // window 98..104: 51 - round(11 * 2 / 6)
+    TEST_ASSERT_EQUAL_UINT8(47, row);  // window 86.5..106.5: 51 - round(11 * 7.5 / 20)
     TEST_ASSERT_TRUE(h.rowAt(126, row));
-    TEST_ASSERT_EQUAL_UINT8(44, row);  // 51 - round(11 * 4 / 6)
+    TEST_ASSERT_EQUAL_UINT8(44, row);  // 51 - round(11 * 12.5 / 20)
 }
 
 void test_history_keeps_the_last_127_samples(void) {
@@ -270,7 +272,7 @@ void test_history_keeps_the_last_127_samples(void) {
     TEST_ASSERT_EQUAL_UINT8(127, h.count());
     uint8_t row = 0;
     TEST_ASSERT_TRUE(h.rowAt(0, row));
-    TEST_ASSERT_EQUAL_UINT8(46, row);  // 100 in the window 97.5..103.5, 500 is gone
+    TEST_ASSERT_EQUAL_UINT8(46, row);  // 100 in the window 90.5..110.5, 500 is gone
     TEST_ASSERT_TRUE(h.rowAt(126, row));
     TEST_ASSERT_EQUAL_UINT8(46, row);  // i = 126 -> 100
     TEST_ASSERT_TRUE(h.rowAt(125, row));
@@ -285,6 +287,11 @@ void test_history_falls_back_to_load_and_restarts_on_source_change(void) {
     uint8_t row = 0;
     TEST_ASSERT_TRUE(h.rowAt(126, row));
     TEST_ASSERT_EQUAL_UINT8(40, row);
+    PowerHistory small;
+    small.add(DISPLAY_UNKNOWN, 18);
+    small.add(DISPLAY_UNKNOWN, 19);
+    TEST_ASSERT_TRUE(small.rowAt(126, row));
+    TEST_ASSERT_EQUAL_UINT8(44, row);  // window of 4 %, 16.5..20.5: 51 - round(11 * 2.5 / 4)
     h.add(112, 30);  // watts and percent do not share a scale
     TEST_ASSERT_EQUAL_UINT8(1, h.count());
     h.add(DISPLAY_UNKNOWN, DISPLAY_UNKNOWN);  // nothing to sample
@@ -1292,7 +1299,7 @@ int main(int, char**) {
     RUN_TEST(test_trend_plots_negative_values);
     RUN_TEST(test_history_flat_window_draws_the_middle_row_from_the_right);
     RUN_TEST(test_history_autoscales_min_and_max);
-    RUN_TEST(test_history_small_changes_use_a_span_of_6);
+    RUN_TEST(test_history_small_changes_use_a_span_of_20);
     RUN_TEST(test_history_keeps_the_last_127_samples);
     RUN_TEST(test_history_falls_back_to_load_and_restarts_on_source_change);
     RUN_TEST(test_header_on_mains);
