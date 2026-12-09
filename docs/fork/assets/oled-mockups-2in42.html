@@ -108,6 +108,12 @@ td:first-child{font-weight:700;white-space:nowrap}
 </div></section>
 
 <section class="band alt"><div class="wrap">
+<h2>Écran principal sans la ligne IP</h2>
+<p>La ligne IP du bas laisse sa place aux valeurs et à une courbe plus grande. Comparaison avec l'écran actuel.</p>
+<div class="grid" id="mainv"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
 <h2>Démarrage : trois variantes animées (3 retenue)</h2>
 <p>Pour remplacer l'écran de démarrage actuel. Les trois suivent les vrais états des étapes (hôte USB, Wi-Fi, serveur NUT) ; ici, la séquence est simulée sur 11 s et recommence.</p>
 <div class="grid" id="boot"></div>
@@ -402,6 +408,25 @@ const BOOTV=[
 {t:'Batterie qui se charge',c:'variante 1',tag:'1',d:'Une grande batterie se remplit d\'un tiers à chaque étape terminée, avec « NUT » en vidéo inverse et un léger battement pendant l\'attente. Dessous, trois icônes : en pointillés en attente, clignotantes en cours, pleines quand c\'est fait. Éclair quand tout est prêt.',data:'Les trois états d\'étape (BootStep) et la version, déjà dans DisplayState.',burn:'Aucun : quelques secondes.',r:bootBattery},
 {t:'Oscilloscope',c:'variante 2',tag:'2',d:'Une sinusoïde secteur se dessine sur tout l\'écran, s\'amortit en ligne plate, puis « ESP32 NUT » s\'écrit lettre par lettre. La ligne devient un électrocardiogramme : un battement par étape terminée, le nom de l\'étape dessous.',data:'Les mêmes états d\'étape ; l\'intro de 3 s ne dépend de rien.',burn:'Aucun.',r:bootScope},
 {t:'Console rétro',c:'variante 3, retenue',tag:'3 ✓',d:'Un démarrage façon BIOS : les lignes se tapent avec un curseur, chaque étape finit par des points puis « ok ». Ajoute le modèle d\'onduleur, le SSID et l\'IP dès qu\'ils sont connus.',data:'États d\'étape, version, ups.mfr et ups.model, SSID, IP, port NUT : tout existe.',burn:'Aucun.',r:bootTerm}];
+// Main screen without the IP line: full-width history (127 samples, 30 s), rows 46..59, ticks row 61, baseline row 62
+function histFull(fb,f){const off=Math.floor(f/4)%300,w=HIST.slice(off,off+127);fb.plot(0,46,59,w,6);
+for(let i=0;i<127;i+=2)fb.px(i,62);for(let i=126;i>=0;i-=20)fb.px(i,61);return w}
+function mainNoIp(fb,f,v){const o=MAIN;hdr(fb,o.st,{wifi:3,cl:2,beep:true,clock:'14:27',march:true},f);
+batt(fb,0,15,o.pct,false,f);fb.big(30,13,String(o.pct).padStart(3,' '),10,18,2);fb.text(71,24,'%');
+fb.text(82,13,'RT');fb.textR(126,13,mmss(o.rt));fb.textR(126,21,o.w+' W');fb.textR(126,29,o.v+' V');
+const w=histFull(fb,f);
+if(v==='A'){fb.text(82,37,'LD');fb.textR(126,37,o.ld+'%')}
+else{fb.text(0,37,'LD '+o.ld+'%');fb.textR(126,37,'max '+Math.max(...w)+'W')}}
+// Variant C: right column unchanged, full-width curve rows 40..51, ticks row 52, baseline row 53, values under the curve at y 56
+function mainUnder(fb,f){const o=MAIN;hdr(fb,o.st,{wifi:3,cl:2,beep:true,clock:'14:27',march:true},f);batt(fb,0,15,o.pct,false,f);fb.big(30,13,String(o.pct).padStart(3,' '),10,18,2);fb.text(71,24,'%');fb.text(82,13,'RT');fb.textR(126,13,mmss(o.rt));fb.textR(126,22,o.v+' V');
+const off=Math.floor(f/4)%300,w=HIST.slice(off,off+127);fb.plot(0,40,51,w,6);
+for(let i=0;i<127;i+=2)fb.px(i,53);for(let i=126;i>=0;i-=20)fb.px(i,52);
+fb.text(0,56,'LD '+o.ld+'%');fb.textR(126,56,w[126]+' W')}
+const MAINV=[
+{t:'Actuel',c:'A + B + G',d:'Pour comparer : la ligne IP colle aux chiffres de la charge, et la courbe n\'a que 12 lignes.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27',bigHist:true,march:true})},
+{t:'Courbe pleine largeur',c:'variante A',tag:'A',d:'Plus de ligne IP : la charge rejoint la colonne de droite (RT, W, V, LD). La courbe prend toute la largeur (127 points de 30 s, environ 1 h) sur 14 lignes, avec 3 lignes vides au-dessus. Repère toutes les 10 min.',data:'Rien de nouveau. L\'IP et l\'état « Wi-Fi lost » passent sur la page Réseau ; la croix Wi-Fi de l\'en-tête reste.',burn:'Faible.',r:(fb,f)=>mainNoIp(fb,f,'A')},
+{t:'Courbe + maximum',c:'variante B',tag:'B',d:'Même courbe pleine largeur. La charge passe sous la batterie (LD 17%) et la place libérée à droite affiche le maximum de la courbe sur l\'heure : on sait tout de suite quelle hauteur représente le haut de la courbe.',data:'Le maximum se calcule sur le tampon existant.',burn:'Faible.',r:(fb,f)=>mainNoIp(fb,f,'B')},
+{t:'Valeurs sous la courbe',c:'variante C, retenue',tag:'C ✓',d:'Le haut ne bouge pas (RT, W, V comme aujourd\'hui). La courbe passe en pleine largeur au même endroit, et la ligne libérée en bas, 2 lignes sous la courbe, porte la charge à gauche et la puissance en temps réel à droite, sous le point le plus récent. La colonne de droite garde RT et V.',data:'Rien de nouveau.',burn:'Faible.',r:mainUnder}];
 const LV=[0,.2,.38,.58,.8,1];
 let lvl=2,shift=true,frame=0,cal=1;
 try{cal=(+localStorage.getItem('oledCal')||100)/100}catch(e){}
@@ -410,7 +435,7 @@ document.documentElement.style.setProperty('--cal',cal);
 const cards=[];
 function mk(root,list){root.innerHTML=list.map(s=>`<article class="card"><div class="mod"><i class="hole h1"></i><i class="hole h2"></i><i class="hole h3"></i><i class="hole h4"></i><div class="pins"><span></span><span></span><span></span><span></span></div><div class="lbl"><i>GND</i><i>VCC</i><i>SCL</i><i>SDA</i></div><div class="glass"><canvas width="1" height="1" role="img" aria-label="Écran ${s.t}"></canvas></div></div><h3>${s.tag?`<span class="tag">${s.tag}</span>`:''}${s.t}${s.c?`<code>${s.c}</code>`:''}</h3><p>${s.d}</p>${s.data?`<dl><dt>Données</dt><dd>${s.data}</dd><dt>Marquage</dt><dd>${s.burn}</dd></dl>`:''}</article>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:list[i]}))}
-mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);mk(document.getElementById('qr'),QR);mk(document.getElementById('boot'),BOOTV);
+mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);mk(document.getElementById('qr'),QR);mk(document.getElementById('boot'),BOOTV);mk(document.getElementById('mainv'),MAINV);
 {const TH=[['Network',GEEK[4]],['NUT',GEEK[5]],['System',GEEK[6]],['VU meter',FUN[0]],['Energy flow',FUN[1]],['NUT terminal',FUN[2]],['Game of Life',FUN[3]]];const root=document.getElementById('thumbs');
 root.innerHTML=TH.map(([n])=>`<label><span><input type="checkbox" checked> ${n}</span><div class="tg"><canvas width="1" height="1" role="img" aria-label="Aperçu ${n}"></canvas></div></label>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:TH[i][1]}))}
