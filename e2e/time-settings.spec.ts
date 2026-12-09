@@ -131,9 +131,10 @@ test.describe('Time section (US-117)', () => {
   test('the select holds exactly the zones of the GET', async ({ page }) => {
     mock.zones = ['UTC', 'Australia/Sydney', 'America/Sao_Paulo'];
     await openBoard(page);
-    const values = await page.locator('#time-zone option').evaluateAll(
-      opts => opts.map(o => (o as HTMLOptionElement).value));
-    expect(values).toEqual(['UTC', 'Australia/Sydney', 'America/Sao_Paulo']);
+    // The options come from GET /api/time: wait for them instead of reading them once
+    await expect.poll(() => page.locator('#time-zone option').evaluateAll(
+      opts => opts.map(o => (o as HTMLOptionElement).value)))
+      .toEqual(['UTC', 'Australia/Sydney', 'America/Sao_Paulo']);
     // Underscores are shown as spaces
     await expect(page.locator('#time-zone option[value="America/Sao_Paulo"]')).toHaveText('America/Sao Paulo');
   });
