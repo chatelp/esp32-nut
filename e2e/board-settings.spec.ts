@@ -99,14 +99,15 @@ test.describe('Board page (US-094)', () => {
     });
   });
 
-  test('menu entry between NUT Server and Web Login, one GET per opening', async ({ page }) => {
+  test('menu entry between NUT Server and Display, one GET per opening', async ({ page }) => {
     await page.goto('http://esp32.local/');
     const tab = page.locator('button.tab[data-target="board"]');
     await expect(tab).toHaveText('Board Settings');
     const targets = await page.locator('nav.tabs button.tab').evaluateAll(
       els => els.map(e => e.getAttribute('data-target')));
     expect(targets.indexOf('board')).toBe(targets.indexOf('nut') + 1);
-    expect(targets.indexOf('weblogin')).toBe(targets.indexOf('board') + 1);
+    expect(targets.indexOf('display')).toBe(targets.indexOf('board') + 1);
+    expect(targets.indexOf('weblogin')).toBe(targets.indexOf('display') + 1);
     expect(mock.getHits).toBe(0);
 
     await tab.click();

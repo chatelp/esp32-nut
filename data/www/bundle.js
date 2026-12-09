@@ -4945,12 +4945,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (activeTab && activeTab.getAttribute('data-target') === 'board') loadFwcheck();
     }
 
-    // --- Status display section of Board Settings (docs/fork/oled-display.md). GET /api/display
-    // when the tab opens: the section appears only with a 200 answer and available:true. Save
+    // --- Display tab (docs/fork/oled-display.md). GET /api/display at start and when the tab
+    // opens: the tab and its section appear only with a 200 answer and available:true. Save
     // sends every setting with POST /api/display; the firmware applies it without a restart.
     // A 400 {"error"} is shown as it is, with a red frame on the GPIO field it names ---
     const displaySection = document.getElementById('display-section');
-    if (displaySection) {
+    const displayTab = document.querySelector('.tab[data-target="display"]');
+    if (displaySection && displayTab) {
         const D = (id) => document.getElementById(id);
         const DISPLAY_RESULT_MS = 4000;
         const DISPLAY_SPINNER = '<span class="cmd-spinner"></span>';
@@ -5146,10 +5147,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!data || typeof data !== 'object' || data.available !== true) {
                 display = null;
                 displaySection.hidden = true;
+                displayTab.hidden = true;
                 return;
             }
+            // A form the user is editing is kept: the answer only replaces the saved values
+            const editing = display !== null && displayDirty();
             display = data;
             displaySection.hidden = false;
+            displayTab.hidden = false;
+            if (editing) {
+                refreshControls();
+                return;
+            }
             clearResult();
             renderForm();
         }
@@ -5250,9 +5259,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         tabs.forEach(tab => tab.addEventListener('click', () => {
-            if (tab.getAttribute('data-target') === 'board') loadDisplay();
+            if (tab.getAttribute('data-target') === 'display') loadDisplay();
         }));
-        if (activeTab && activeTab.getAttribute('data-target') === 'board') loadDisplay();
+        // Once at start, so the tab appears on the boards that have a display
+        loadDisplay();
     }
 
     // --- US-117: Time section of Board Settings (ADR 0009). GET /api/time when the tab opens

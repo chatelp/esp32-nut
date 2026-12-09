@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { serveIndex } from './support/webui';
 
-// Status display section of Board Settings (docs/fork/oled-display.md). GET/POST
+// Display tab (docs/fork/oled-display.md). GET/POST
 // /api/display are mocked with the shape of WebApiJson::displaySettingsJson(); the section
 // is shown only with available:true, and every save sends all the settings.
 
@@ -83,10 +83,12 @@ async function toggle(page: Page, id: string) {
   await page.locator(`label.switch:has(#${id})`).click();
 }
 
-async function openBoardTab(page: Page) {
+// The page reads /api/display once at start, to show the tab, and again when the tab opens
+async function openDisplayTab(page: Page) {
   await page.goto('http://esp32.local/');
-  await page.locator('button.tab[data-target="board"]').click();
-  await expect(page.locator('#content-board')).toHaveClass(/active/);
+  await expect.poll(() => mock.gets).toBe(1);
+  await page.locator('button.tab[data-target="display"]').click();
+  await expect(page.locator('#content-display')).toHaveClass(/active/);
 }
 
 test.describe('Status display section', () => {
@@ -96,10 +98,11 @@ test.describe('Status display section', () => {
   });
 
   test('shows the saved settings; Save is enabled only after a change', async ({ page }) => {
-    await openBoardTab(page);
+    await openDisplayTab(page);
     const section = page.locator('#display-section');
     await expect(section).toBeVisible();
-    expect(mock.gets).toBe(1);
+    // Once at start, to show the tab, and once when the tab opens
+    await expect.poll(() => mock.gets).toBe(2);
     await expect(page.locator('#display-enabled')).not.toBeChecked();
     await expect(page.locator('#display-enabled-state')).toHaveText('Off');
     await expect(page.locator('#display-sda')).toHaveValue('8');
@@ -130,7 +133,7 @@ test.describe('Status display section', () => {
   });
 
   test('Save sends every setting and applies without a restart', async ({ page }) => {
-    await openBoardTab(page);
+    await openDisplayTab(page);
     await toggle(page, 'display-enabled');
     await page.locator('#display-sda').fill('4');
     await page.locator('#display-scl').fill('5');
@@ -154,7 +157,7 @@ test.describe('Status display section', () => {
   });
 
   test('night mode: level 1 or off, with a schedule', async ({ page }) => {
-    await openBoardTab(page);
+    await openDisplayTab(page);
     await page.locator('#display-night-mode').selectOption('dim');
     await toggle(page, 'display-night-schedule');
     await expect(page.locator('#display-night-schedule-state')).toHaveText('On');
@@ -171,7 +174,7 @@ test.describe('Status display section', () => {
   });
 
   test('a schedule that starts and ends at the same time is refused before the POST', async ({ page }) => {
-    await openBoardTab(page);
+    await openDisplayTab(page);
     await toggle(page, 'display-night-schedule');
     await page.locator('#display-night-start').fill('07:00');
     await page.locator('#btn-save-display').click();
@@ -180,8 +183,19 @@ test.describe('Status display section', () => {
     expect(mock.posts).toHaveLength(0);
   });
 
+  test('reopening the tab keeps a form being edited', async ({ page }) => {
+    await openDisplayTab(page);
+    await expect.poll(() => mock.gets).toBe(2);
+    await page.locator('#display-sda').fill('4');
+    await page.locator('button.tab[data-target="board"]').click();
+    await page.locator('button.tab[data-target="display"]').click();
+    await expect.poll(() => mock.gets).toBe(3);
+    await expect(page.locator('#display-sda')).toHaveValue('4');
+    await expect(page.locator('#btn-save-display')).toBeEnabled();
+  });
+
   test('client-side checks stop the POST and frame the field', async ({ page }) => {
-    await openBoardTab(page);
+    await openDisplayTab(page);
     await page.locator('#display-sda').fill('');
     await page.locator('#btn-save-display').click();
     await expect(page.locator('#display-error-text')).toHaveText('Enter the GPIO number of SDA');
@@ -199,7 +213,7 @@ test.describe('Status display section', () => {
   test('a 400 of the firmware is shown inline on the field it names; the form keeps the input', async ({ page }) => {
     mock.postStatus = 400;
     mock.postError = 'GPIO 19 cannot be used for SCL: USB port of the UPS';
-    await openBoardTab(page);
+    await openDisplayTab(page);
     await page.locator('#display-scl').fill('19');
     await page.locator('#btn-save-display').click();
     await expect(page.locator('#display-error-text')).toHaveText(mock.postError);
@@ -211,7 +225,7 @@ test.describe('Status display section', () => {
 
   test('no BOOT button on the board: the row is hidden and button is sent false', async ({ page }) => {
     mock.display = { ...s3Display(), has_button: false, button: false };
-    await openBoardTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#row-display-button')).toBeHidden();
     await toggle(page, 'display-enabled');
     await page.locator('#btn-save-display').click();
@@ -220,24 +234,24 @@ test.describe('Status display section', () => {
   });
 });
 
-test.describe('Status display section on a board without a display', () => {
-  test('404: the section stays hidden', async ({ page }) => {
+test.describe('Display tab on a board without a display', () => {
+  test('404: the tab stays hidden', async ({ page }) => {
     mock = { display: null, posts: [], gets: 0, postStatus: 200, postError: '' };
     await routeAll(page);
-    await openBoardTab(page);
-    await expect(page.locator('#board-name')).toHaveText('ESP32-S3 DevKitC-1');
+    await page.goto('http://esp32.local/');
     await expect.poll(() => mock.gets).toBe(1);
+    await expect(page.locator('button.tab[data-target="display"]')).toBeHidden();
     await expect(page.locator('#display-section')).toBeHidden();
   });
 
-  test('available:false: the section stays hidden', async ({ page }) => {
+  test('available:false: the tab stays hidden', async ({ page }) => {
     mock = {
       display: { ...s3Display(), available: false, has_button: false, default_pins: { sda: null, scl: null } },
       posts: [], gets: 0, postStatus: 200, postError: '',
     };
     await routeAll(page);
-    await openBoardTab(page);
+    await page.goto('http://esp32.local/');
     await expect.poll(() => mock.gets).toBe(1);
-    await expect(page.locator('#display-section')).toBeHidden();
+    await expect(page.locator('button.tab[data-target="display"]')).toBeHidden();
   });
 });

@@ -2378,6 +2378,7 @@ body.auth-page {
     gap: 0.9rem;
 }
 .board-section[hidden] { display: none; }
+.tab[hidden] { display: none; }
 
 /* --- Setting row: label + hint on the left, control on the right --- */
 .board-row {
@@ -3922,6 +3923,14 @@ body.auth-page {
                     </svg>
                     Board Settings
                 </button>
+                <!-- Fork: OLED status display, hidden on boards without one -->
+                <button class="tab" data-target="display" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="4" width="20" height="13" rx="2" />
+                        <path d="M6 9h4M6 12h8M8 21h8M12 17v4" />
+                    </svg>
+                    Display
+                </button>
                 <!-- US-063: Web UI credentials (change in STA, reset in AP) -->
                 <button class="tab" data-target="weblogin">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -4797,209 +4806,6 @@ body.auth-page {
                             </div>
                         </section>
 
-                        <!-- Optional SSD1306 status display (docs/fork/oled-display.md): shown only when
-                             GET /api/display answers 200 with available:true. Applied immediately, no restart -->
-                        <section class="board-section" id="display-section" aria-labelledby="display-title" hidden>
-                            <div class="cred-section" id="display-title">Status display</div>
-
-                            <p class="board-hint">A 128×64 SSD1306 OLED panel on I²C shows the UPS state, the charge,
-                                the load and the network address. Applied immediately, no restart.</p>
-
-                            <form class="rlog-form" id="display-form" novalidate>
-                                <div class="board-row">
-                                    <div class="board-label">
-                                        <span class="board-name">Display</span>
-                                        <span class="board-hint">Off by default. A panel that does not answer only
-                                            stays dark: the NUT server and the Web UI keep working.</span>
-                                    </div>
-                                    <div class="board-control led-toggle">
-                                        <label class="switch">
-                                            <input type="checkbox" id="display-enabled" aria-label="Status display on">
-                                            <span class="slider"></span>
-                                        </label>
-                                        <span class="led-state" id="display-enabled-state">Off</span>
-                                    </div>
-                                </div>
-
-                                <div class="rlog-fields">
-                                    <div class="form-group">
-                                        <label for="display-sda">SDA GPIO</label>
-                                        <div class="set-field" id="f-display-sda">
-                                            <input type="text" id="display-sda" inputmode="numeric" maxlength="3"
-                                                autocomplete="off">
-                                        </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="display-scl">SCL GPIO</label>
-                                        <div class="set-field" id="f-display-scl">
-                                            <input type="text" id="display-scl" inputmode="numeric" maxlength="3"
-                                                autocomplete="off">
-                                        </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="display-address">I²C address</label>
-                                        <div class="set-field" id="f-display-address">
-                                            <select id="display-address">
-                                                <option value="60">0x3C</option>
-                                                <option value="61">0x3D</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="display-auto-off">Auto-off</label>
-                                        <div class="set-field" id="f-display-auto-off">
-                                            <select id="display-auto-off">
-                                                <option value="0">Never</option>
-                                                <option value="10">After 10 min</option>
-                                                <option value="60">After 1 h</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="board-row">
-                                    <div class="board-label">
-                                        <span class="board-name">Brightness</span>
-                                        <span class="board-hint">Contrast of the panel.</span>
-                                    </div>
-                                    <div class="board-control level-control">
-                                        <div class="level-picker" id="display-level-picker" role="radiogroup"
-                                            aria-label="Display brightness level">
-                                            <button type="button" class="level" role="radio" data-level="1" aria-checked="false"><span class="level-bar"></span><span class="level-num">1</span></button>
-                                            <button type="button" class="level" role="radio" data-level="2" aria-checked="false"><span class="level-bar"></span><span class="level-num">2</span></button>
-                                            <button type="button" class="level" role="radio" data-level="3" aria-checked="false"><span class="level-bar"></span><span class="level-num">3</span></button>
-                                            <button type="button" class="level" role="radio" data-level="4" aria-checked="false"><span class="level-bar"></span><span class="level-num">4</span></button>
-                                            <button type="button" class="level" role="radio" data-level="5" aria-checked="false"><span class="level-bar"></span><span class="level-num">5</span></button>
-                                        </div>
-                                        <div class="level-scale">
-                                            <span>Min</span>
-                                            <span class="level-readout" id="display-level-readout"></span>
-                                            <span>Max</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="board-row">
-                                    <div class="board-label">
-                                        <span class="board-name">Rotate 180°</span>
-                                        <span class="board-hint">For a panel mounted upside down.</span>
-                                    </div>
-                                    <div class="board-control led-toggle">
-                                        <label class="switch">
-                                            <input type="checkbox" id="display-rotate" aria-label="Rotate 180°">
-                                            <span class="slider"></span>
-                                        </label>
-                                        <span class="led-state" id="display-rotate-state">Off</span>
-                                    </div>
-                                </div>
-
-                                <div class="board-row">
-                                    <div class="board-label">
-                                        <span class="board-name">Pixel shift</span>
-                                        <span class="board-hint">Moves the picture by a pixel from time to time, so the
-                                            OLED does not burn in.</span>
-                                    </div>
-                                    <div class="board-control led-toggle">
-                                        <label class="switch">
-                                            <input type="checkbox" id="display-pixel-shift" aria-label="Pixel shift">
-                                            <span class="slider"></span>
-                                        </label>
-                                        <span class="led-state" id="display-pixel-shift-state">Off</span>
-                                    </div>
-                                </div>
-
-                                <div class="board-row">
-                                    <div class="board-label">
-                                        <span class="board-name">Power history</span>
-                                        <span class="board-hint">A band with the recent ups.realpower values.</span>
-                                    </div>
-                                    <div class="board-control led-toggle">
-                                        <label class="switch">
-                                            <input type="checkbox" id="display-history" aria-label="Power history">
-                                            <span class="slider"></span>
-                                        </label>
-                                        <span class="led-state" id="display-history-state">Off</span>
-                                    </div>
-                                </div>
-
-                                <!-- Only when the board has a BOOT button ("has_button") -->
-                                <div class="board-row" id="row-display-button" hidden>
-                                    <div class="board-label">
-                                        <span class="board-name">BOOT button</span>
-                                        <span class="board-hint">A short press shows the next page, or turns the
-                                            display back on; a 2 s press starts or ends the night mode.</span>
-                                    </div>
-                                    <div class="board-control led-toggle">
-                                        <label class="switch">
-                                            <input type="checkbox" id="display-button" aria-label="BOOT button">
-                                            <span class="slider"></span>
-                                        </label>
-                                        <span class="led-state" id="display-button-state">Off</span>
-                                    </div>
-                                </div>
-
-                                <div class="board-row" id="row-display-night">
-                                    <div class="board-label">
-                                        <span class="board-name">Night schedule</span>
-                                        <span class="board-hint">The night mode turns the display off or keeps it at
-                                            brightness level 1. The schedule starts it and ends it at these times, in
-                                            the board time zone. An alert still shows at the normal brightness.</span>
-                                    </div>
-                                    <div class="board-control led-toggle">
-                                        <label class="switch">
-                                            <input type="checkbox" id="display-night-schedule" aria-label="Night schedule">
-                                            <span class="slider"></span>
-                                        </label>
-                                        <span class="led-state" id="display-night-schedule-state">Off</span>
-                                    </div>
-                                    <div class="rlog-fields board-row-fields">
-                                        <div class="form-group">
-                                            <label for="display-night-mode">Night mode</label>
-                                            <div class="set-field" id="f-display-night-mode">
-                                                <select id="display-night-mode">
-                                                    <option value="off">Display off</option>
-                                                    <option value="dim">Brightness level 1</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="display-night-start">From</label>
-                                            <div class="set-field" id="f-display-night-start">
-                                                <input type="time" id="display-night-start">
-                                            </div>
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="display-night-end">Until</label>
-                                            <div class="set-field" id="f-display-night-end">
-                                                <input type="time" id="display-night-end">
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Client-side check, or the 400 {"error"} of POST /api/display -->
-                                <div class="auth-alert" id="display-error" role="alert" hidden>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <circle cx="12" cy="12" r="10" />
-                                        <path d="M12 8v4M12 16h.01" />
-                                    </svg>
-                                    <span id="display-error-text"></span>
-                                </div>
-
-                                <div class="form-actions">
-                                    <button type="submit" class="btn btn-primary" id="btn-save-display" disabled>
-                                        <span class="glow"></span>
-                                        <span class="btn-label">Save</span>
-                                    </button>
-                                    <span class="cmd-result" id="display-result" aria-live="polite"></span>
-                                </div>
-                            </form>
-
-                            <!-- "default_pins" of GET /api/display, filled by bundle.js -->
-                            <p class="auth-fineprint">Wiring: SDA and SCL to the GPIOs above (<span
-                                    id="display-default-pins">--</span> by default), VCC to 3V3, GND to GND.</p>
-                        </section>
-
                         <!-- UPS USB port (only if the profile has 2+ USB host ports) -->
                         <section class="board-section" id="usb-section" hidden>
                             <div class="cred-section">UPS USB port</div>
@@ -5331,6 +5137,222 @@ body.auth-page {
                         </section>
 
                     </div>
+                </div>
+            </div>
+
+            <!-- Fork: Display tab (docs/fork/oled-display.md). The tab button appears only when
+                 GET /api/display answers 200 with available:true -->
+            <div class="tab-content" id="content-display">
+                <div class="panel config-panel board-panel">
+                    <div class="panel-header">
+                        <h2>Status display</h2>
+                    </div>
+
+                    <p class="auth-lead board-lead">Settings of the optional OLED status display. They are saved on
+                        the device and applied at once, without a restart.</p>
+
+                        <!-- Optional SSD1306 status display (docs/fork/oled-display.md): shown with the tab, only
+                             when GET /api/display answers 200 with available:true. Applied immediately, no restart -->
+                        <section class="board-section" id="display-section" aria-labelledby="display-title" hidden>
+                            <div class="cred-section" id="display-title">Status display</div>
+
+                            <p class="board-hint">A 128×64 SSD1306 OLED panel on I²C shows the UPS state, the charge,
+                                the load and the network address. Applied immediately, no restart.</p>
+
+                            <form class="rlog-form" id="display-form" novalidate>
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Display</span>
+                                        <span class="board-hint">Off by default. A panel that does not answer only
+                                            stays dark: the NUT server and the Web UI keep working.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-enabled" aria-label="Status display on">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-enabled-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="rlog-fields">
+                                    <div class="form-group">
+                                        <label for="display-sda">SDA GPIO</label>
+                                        <div class="set-field" id="f-display-sda">
+                                            <input type="text" id="display-sda" inputmode="numeric" maxlength="3"
+                                                autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="display-scl">SCL GPIO</label>
+                                        <div class="set-field" id="f-display-scl">
+                                            <input type="text" id="display-scl" inputmode="numeric" maxlength="3"
+                                                autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="display-address">I²C address</label>
+                                        <div class="set-field" id="f-display-address">
+                                            <select id="display-address">
+                                                <option value="60">0x3C</option>
+                                                <option value="61">0x3D</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="display-auto-off">Auto-off</label>
+                                        <div class="set-field" id="f-display-auto-off">
+                                            <select id="display-auto-off">
+                                                <option value="0">Never</option>
+                                                <option value="10">After 10 min</option>
+                                                <option value="60">After 1 h</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Brightness</span>
+                                        <span class="board-hint">Contrast of the panel.</span>
+                                    </div>
+                                    <div class="board-control level-control">
+                                        <div class="level-picker" id="display-level-picker" role="radiogroup"
+                                            aria-label="Display brightness level">
+                                            <button type="button" class="level" role="radio" data-level="1" aria-checked="false"><span class="level-bar"></span><span class="level-num">1</span></button>
+                                            <button type="button" class="level" role="radio" data-level="2" aria-checked="false"><span class="level-bar"></span><span class="level-num">2</span></button>
+                                            <button type="button" class="level" role="radio" data-level="3" aria-checked="false"><span class="level-bar"></span><span class="level-num">3</span></button>
+                                            <button type="button" class="level" role="radio" data-level="4" aria-checked="false"><span class="level-bar"></span><span class="level-num">4</span></button>
+                                            <button type="button" class="level" role="radio" data-level="5" aria-checked="false"><span class="level-bar"></span><span class="level-num">5</span></button>
+                                        </div>
+                                        <div class="level-scale">
+                                            <span>Min</span>
+                                            <span class="level-readout" id="display-level-readout"></span>
+                                            <span>Max</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Rotate 180°</span>
+                                        <span class="board-hint">For a panel mounted upside down.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-rotate" aria-label="Rotate 180°">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-rotate-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Pixel shift</span>
+                                        <span class="board-hint">Moves the picture by a pixel from time to time, so the
+                                            OLED does not burn in.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-pixel-shift" aria-label="Pixel shift">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-pixel-shift-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row">
+                                    <div class="board-label">
+                                        <span class="board-name">Power history</span>
+                                        <span class="board-hint">A band with the recent ups.realpower values.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-history" aria-label="Power history">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-history-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <!-- Only when the board has a BOOT button ("has_button") -->
+                                <div class="board-row" id="row-display-button" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">BOOT button</span>
+                                        <span class="board-hint">A short press shows the next page, or turns the
+                                            display back on; a 2 s press starts or ends the night mode.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-button" aria-label="BOOT button">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-button-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row" id="row-display-night">
+                                    <div class="board-label">
+                                        <span class="board-name">Night schedule</span>
+                                        <span class="board-hint">The night mode turns the display off or keeps it at
+                                            brightness level 1. The schedule starts it and ends it at these times, in
+                                            the board time zone. An alert still shows at the normal brightness.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-night-schedule" aria-label="Night schedule">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-night-schedule-state">Off</span>
+                                    </div>
+                                    <div class="rlog-fields board-row-fields">
+                                        <div class="form-group">
+                                            <label for="display-night-mode">Night mode</label>
+                                            <div class="set-field" id="f-display-night-mode">
+                                                <select id="display-night-mode">
+                                                    <option value="off">Display off</option>
+                                                    <option value="dim">Brightness level 1</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="display-night-start">From</label>
+                                            <div class="set-field" id="f-display-night-start">
+                                                <input type="time" id="display-night-start">
+                                            </div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="display-night-end">Until</label>
+                                            <div class="set-field" id="f-display-night-end">
+                                                <input type="time" id="display-night-end">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Client-side check, or the 400 {"error"} of POST /api/display -->
+                                <div class="auth-alert" id="display-error" role="alert" hidden>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10" />
+                                        <path d="M12 8v4M12 16h.01" />
+                                    </svg>
+                                    <span id="display-error-text"></span>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-primary" id="btn-save-display" disabled>
+                                        <span class="glow"></span>
+                                        <span class="btn-label">Save</span>
+                                    </button>
+                                    <span class="cmd-result" id="display-result" aria-live="polite"></span>
+                                </div>
+                            </form>
+
+                            <!-- "default_pins" of GET /api/display, filled by bundle.js -->
+                            <p class="auth-fineprint">Wiring: SDA and SCL to the GPIOs above (<span
+                                    id="display-default-pins">--</span> by default), VCC to 3V3, GND to GND.</p>
+                        </section>
                 </div>
             </div>
 
@@ -11004,12 +11026,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (activeTab && activeTab.getAttribute('data-target') === 'board') loadFwcheck();
     }
 
-    // --- Status display section of Board Settings (docs/fork/oled-display.md). GET /api/display
-    // when the tab opens: the section appears only with a 200 answer and available:true. Save
+    // --- Display tab (docs/fork/oled-display.md). GET /api/display at start and when the tab
+    // opens: the tab and its section appear only with a 200 answer and available:true. Save
     // sends every setting with POST /api/display; the firmware applies it without a restart.
     // A 400 {"error"} is shown as it is, with a red frame on the GPIO field it names ---
     const displaySection = document.getElementById('display-section');
-    if (displaySection) {
+    const displayTab = document.querySelector('.tab[data-target="display"]');
+    if (displaySection && displayTab) {
         const D = (id) => document.getElementById(id);
         const DISPLAY_RESULT_MS = 4000;
         const DISPLAY_SPINNER = '<span class="cmd-spinner"></span>';
@@ -11205,10 +11228,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!data || typeof data !== 'object' || data.available !== true) {
                 display = null;
                 displaySection.hidden = true;
+                displayTab.hidden = true;
                 return;
             }
+            // A form the user is editing is kept: the answer only replaces the saved values
+            const editing = display !== null && displayDirty();
             display = data;
             displaySection.hidden = false;
+            displayTab.hidden = false;
+            if (editing) {
+                refreshControls();
+                return;
+            }
             clearResult();
             renderForm();
         }
@@ -11309,9 +11340,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         tabs.forEach(tab => tab.addEventListener('click', () => {
-            if (tab.getAttribute('data-target') === 'board') loadDisplay();
+            if (tab.getAttribute('data-target') === 'display') loadDisplay();
         }));
-        if (activeTab && activeTab.getAttribute('data-target') === 'board') loadDisplay();
+        // Once at start, so the tab appears on the boards that have a display
+        loadDisplay();
     }
 
     // --- US-117: Time section of Board Settings (ADR 0009). GET /api/time when the tab opens
