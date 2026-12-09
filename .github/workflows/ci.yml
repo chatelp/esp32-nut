@@ -74,7 +74,7 @@ jobs:
 
   # The whole native suite with the host compiler of each OS (#185): GCC on
   # Linux, Apple Clang on macOS, MSYS2 UCRT64 GCC on Windows, as on the
-  # development PCs (README, "Native unit tests")
+  # development PCs (README, "Development")
   native-tests:
     runs-on: ${{ matrix.os }}
     strategy:

@@ -5,16 +5,15 @@ description: "Lists the features planned in the fork, starting with MQTT publish
 tags: [fork, roadmap, mqtt, home-assistant]
 ---
 
-# Fork roadmap
+# Roadmap
 
-This document lists the work planned in the fork. Each item becomes a topic branch and, when it is
-of general use, a pull request to upstream.
+This document lists the work planned in NUTshell. Each item becomes a topic branch.
 
 ## 1. MQTT and Home Assistant discovery
 
 Upstream already analysed MQTT in [Supporto MQTT (stato UPS e log)](../plans/mqtt-support.md)
-(2026-10-20, not scheduled). The fork follows that analysis so that the work can be proposed
-upstream unchanged:
+(2026-10-20, not scheduled). NUTshell takes that analysis as its starting
+point:
 
 - client: `esp-mqtt`, already in the precompiled Arduino core (no new dependency);
 - configuration in `ConfigManager` (broker URI, port, user, password, base topic, TLS, interval,
@@ -29,21 +28,20 @@ Phases, in order:
 1. State publication, configuration, Last Will.
 2. Home Assistant discovery (main value for this installation).
 3. Logs over MQTT as a second `ILogOutput` (ADR 0012).
-4. Commands over MQTT: out of scope until the security model is agreed with upstream.
+4. Commands over MQTT: out of scope until a security model is decided.
 
 Discovery must be off by default. In this installation, Home Assistant already reads the UPS through
 its NUT integration (since 2026-12-08); enabling discovery as well would create a second device for
 the same UPS. Turn it on only together with removing the NUT entry in Home Assistant.
 
-Before starting: open or comment an upstream issue to agree on the design with the maintainer, as
-`AGENTS.md` requires for architectural additions.
+Before starting: record the design in an ADR, as `AGENTS.md` requires for architectural additions.
 
 ## 2. Hardware validation
 
 - Validate the Heemol board (678AB V0.0.1, N16R8 module) with the Ellipse ECO 650: **done on
   2026-12-08** with v1.22.0 (`esp32-s3-standard`). The UPS is detected through the native port
   (`EatonDriver`), and a mains pull test reports `OB DISCHRG` at once, then `OL` again.
-- Report the result upstream (tested models list): pending.
+- Report the result to esp32-nut (tested models list): optional, only with the owner's agreement.
 - Record the `usb_diagnostics.json` export of the Ellipse ECO 650 for future regression tests.
 
 ## 3. OLED status display

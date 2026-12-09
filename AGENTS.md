@@ -6,7 +6,7 @@ contributor do not belong here: see "Personal rules" at the end.
 
 ## Project
 
-ESP32 firmware that bridges USB-HID (and some USB-serial) UPS units to the Network UPS Tools (NUT)
+NUTshell: ESP32 firmware that bridges USB-HID (and some USB-serial) UPS units to the Network UPS Tools (NUT)
 protocol, with a web UI. C++ on Arduino (pioarduino, precompiled ESP-IDF core) built with PlatformIO.
 
 - `src/` firmware (board, core, network), `lib/` libraries (`USBHostUPS`, vendored `usb_host_hid`
@@ -20,7 +20,7 @@ protocol, with a web UI. C++ on Arduino (pioarduino, precompiled ESP-IDF core) b
 - Firmware: `pio run -e esp32-s3-standard` (other boards: `arduino-nano-esp32`, `esp32-p4-eth`,
   `esp32-p4-eth-v1`). If `pio` is not in the PATH, use `~/.platformio/penv/Scripts/pio`.
 - Native unit tests: `pio test -e native`, with the host compiler in the PATH: GCC on Linux,
-  Apple Clang on macOS, MSYS2 UCRT64 GCC on Windows (README, "Native unit tests"). On Windows,
+  Apple Clang on macOS, MSYS2 UCRT64 GCC on Windows (README, "Development"). On Windows,
   when `C:\msys64\ucrt64\bin` is not in the system PATH, the build fails with "g++ not
   recognized"; add it to the session first:
   - PowerShell: `$env:PATH = "C:\msys64\ucrt64\bin;" + $env:PATH`
@@ -104,8 +104,8 @@ protocol, with a web UI. C++ on Arduino (pioarduino, precompiled ESP-IDF core) b
 
 - Formal, technical tone in `docs/` and in the README ("This document describes...", not
   "Welcome to your device...").
-- `README.md` and `README.it.md` are parallel, section by section: every change to one goes,
-  translated, into the other.
+- The README is in English only and stays short: it presents NUTshell and links to `docs/`. Details
+  (UPS lists, board wiring, settings) go in `docs/user/` or `docs/fork/`.
 
 ## Documentation format (OKF)
 

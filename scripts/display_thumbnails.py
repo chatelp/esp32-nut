@@ -69,7 +69,7 @@ def _compiler():
     for name in (os.environ.get("CXX"), "c++", "g++", "clang++"):
         if name and shutil.which(name):
             return name
-    sys.exit("No C++ compiler found: install GCC or Clang (README, \"Native unit tests\")")
+    sys.exit("No C++ compiler found: install GCC or Clang (README, \"Development\")")
 
 
 def render():
