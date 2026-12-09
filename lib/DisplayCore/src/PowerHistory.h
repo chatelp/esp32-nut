@@ -2,6 +2,7 @@
 #define POWER_HISTORY_H
 
 #include <stdint.h>
+#include "Trend.h"
 
 /**
  * @brief Power history band of the main screen (docs/fork/oled-display.md, "Power history").
@@ -25,21 +26,16 @@ public:
     // are unknown. A change of the sampled variable restarts the history, as watts and
     // percent do not share a scale.
     void add(int16_t realpower_w, int16_t load_pct);
-    uint8_t count() const { return count_; }
+    uint8_t count() const { return trend_.count(); }
+    const Trend& trend() const { return trend_; }
     // Row of column i (0..100, newest sample at 100); false when the column has no sample
     bool rowAt(uint8_t i, uint8_t& row) const;
 
 private:
     enum class Source : uint8_t { NONE, REALPOWER, LOAD };
 
-    void updateRange();
-
-    uint16_t values_[SIZE];
-    uint8_t head_;   // index of the next sample
-    uint8_t count_;
+    Trend trend_;
     Source source_;
-    uint16_t min_;
-    uint16_t max_;
 };
 
 #endif  // POWER_HISTORY_H

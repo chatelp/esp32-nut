@@ -157,6 +157,26 @@ void drawBattery(FrameBuffer& fb, int16_t charge, bool charging, uint32_t sec) {
     if (charging) fb.bitmap(9, 18, DisplayGlyphs::BOLT, Ink::XOR);
 }
 
+// Plot of a trend from column x0, consecutive points joined by vertical lines
+void drawTrend(FrameBuffer& fb, int16_t x0, uint8_t top, uint8_t bottom, const Trend& t, uint16_t min_span) {
+    bool has_prev = false;
+    uint8_t prev = 0;
+    for (uint8_t i = 0; i < t.size(); i++) {
+        uint8_t row = 0;
+        if (!t.rowAt(i, top, bottom, min_span, row)) continue;
+        const int16_t x = x0 + i;
+        if (has_prev) {
+            const uint8_t high = prev < row ? prev : row;
+            const uint8_t low = prev < row ? row : prev;
+            fb.vline(x, high, low - high + 1);
+        } else {
+            fb.setPixel(x, row);
+        }
+        prev = row;
+        has_prev = true;
+    }
+}
+
 // Power history in x 26-126, rows 40..51, points joined by vertical lines, over a dotted
 // baseline on row 53 with a tick on row 52 every 10 minutes; a plain line without data
 void drawHistory(FrameBuffer& fb, const PowerHistory* h) {
@@ -164,22 +184,7 @@ void drawHistory(FrameBuffer& fb, const PowerHistory* h) {
         fb.hline(HISTORY_X, 53, PowerHistory::SIZE);
         return;
     }
-    bool has_prev = false;
-    uint8_t prev = 0;
-    for (uint8_t i = 0; i < PowerHistory::SIZE; i++) {
-        uint8_t row = 0;
-        if (!h->rowAt(i, row)) continue;
-        const int16_t x = HISTORY_X + i;
-        if (has_prev) {
-            const uint8_t top = prev < row ? prev : row;
-            const uint8_t bottom = prev < row ? row : prev;
-            fb.vline(x, top, bottom - top + 1);
-        } else {
-            fb.setPixel(x, row);
-        }
-        prev = row;
-        has_prev = true;
-    }
+    drawTrend(fb, HISTORY_X, PowerHistory::ROW_TOP, PowerHistory::ROW_BOTTOM, h->trend(), PowerHistory::MIN_SPAN);
     for (uint8_t i = 0; i < PowerHistory::SIZE; i += 2) fb.setPixel(HISTORY_X + i, 53);
     for (int16_t i = PowerHistory::SIZE - 1; i >= 0; i -= HISTORY_TICK) fb.setPixel(HISTORY_X + i, 52);
 }

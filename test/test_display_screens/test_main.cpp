@@ -180,6 +180,37 @@ void test_alert_screens_and_pages(void) {
     TEST_ASSERT_FALSE(ScreenSelector::hasPages(Screen::SETUP_AP));
 }
 
+// ---- trend ----
+
+void test_trend_keeps_its_size_and_the_newest_sample(void) {
+    Trend t(3);
+    int16_t v = 0;
+    TEST_ASSERT_FALSE(t.latest(v));
+    for (int16_t i = 1; i <= 5; i++) t.add(i);
+    TEST_ASSERT_EQUAL_UINT8(3, t.count());
+    TEST_ASSERT_TRUE(t.latest(v));
+    TEST_ASSERT_EQUAL_INT16(5, v);
+    uint8_t row = 0;
+    TEST_ASSERT_FALSE(t.rowAt(3, 0, 10, 1, row));
+    TEST_ASSERT_TRUE(t.rowAt(0, 0, 10, 1, row));
+    TEST_ASSERT_EQUAL_UINT8(10, row);  // 3, the oldest kept, is the minimum
+}
+
+void test_trend_plots_negative_values(void) {
+    Trend t(87);
+    t.add(-70);
+    t.add(-60);
+    t.add(-58);
+    uint8_t row = 0;
+    // RSSI plot of rows 39-45, span at least 10 dB: the samples span 12 dB
+    TEST_ASSERT_TRUE(t.rowAt(84, 39, 45, 10, row));
+    TEST_ASSERT_EQUAL_UINT8(45, row);
+    TEST_ASSERT_TRUE(t.rowAt(85, 39, 45, 10, row));
+    TEST_ASSERT_EQUAL_UINT8(40, row);  // 45 - round(6 * 10 / 12)
+    TEST_ASSERT_TRUE(t.rowAt(86, 39, 45, 10, row));
+    TEST_ASSERT_EQUAL_UINT8(39, row);
+}
+
 // ---- power history ----
 
 void test_history_empty_has_no_samples(void) {
@@ -798,6 +829,8 @@ int main(int, char**) {
     RUN_TEST(test_selector_wifi_lost_stays_on_main_screen);
     RUN_TEST(test_alert_screens_and_pages);
     RUN_TEST(test_history_empty_has_no_samples);
+    RUN_TEST(test_trend_keeps_its_size_and_the_newest_sample);
+    RUN_TEST(test_trend_plots_negative_values);
     RUN_TEST(test_history_flat_window_draws_the_middle_row_from_the_right);
     RUN_TEST(test_history_autoscales_min_and_max);
     RUN_TEST(test_history_small_changes_use_a_span_of_6);
