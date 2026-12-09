@@ -6,16 +6,17 @@
 /**
  * @brief Power history band of the main screen (docs/fork/oled-display.md, "Power history").
  *
- * Keeps the last 127 samples of ups.realpower, or of ups.load when the UPS does not report
- * ups.realpower, and maps them to rows 49 (maximum of the window) to 53 (minimum); a flat
- * window maps to row 51. The caller decides when to sample (every 30 s). RAM only.
+ * Keeps the last 101 samples of ups.realpower, or of ups.load when the UPS does not report
+ * ups.realpower, and maps them to rows 40 (top of the window) to 51 (bottom). The window is
+ * centred on the samples and spans at least MIN_SPAN, so small changes stay small and a flat
+ * history sits on the middle row. The caller decides when to sample (every 36 s). RAM only.
  */
 class PowerHistory {
 public:
-    static const uint8_t SIZE = 127;
-    static const uint8_t ROW_TOP = 49;
-    static const uint8_t ROW_FLAT = 51;
-    static const uint8_t ROW_BOTTOM = 53;
+    static const uint8_t SIZE = 101;
+    static const uint8_t ROW_TOP = 40;
+    static const uint8_t ROW_BOTTOM = 51;
+    static const uint16_t MIN_SPAN = 6;
 
     PowerHistory();
 
@@ -25,8 +26,8 @@ public:
     // percent do not share a scale.
     void add(int16_t realpower_w, int16_t load_pct);
     uint8_t count() const { return count_; }
-    // Row of column x (0..126, newest sample at 126); false when the column has no sample
-    bool rowAt(uint8_t x, uint8_t& row) const;
+    // Row of column i (0..100, newest sample at 100); false when the column has no sample
+    bool rowAt(uint8_t i, uint8_t& row) const;
 
 private:
     enum class Source : uint8_t { NONE, REALPOWER, LOAD };

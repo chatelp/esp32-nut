@@ -41,19 +41,18 @@ void PowerHistory::updateRange() {
     }
 }
 
-bool PowerHistory::rowAt(uint8_t x, uint8_t& row) const {
-    if (x >= SIZE) return false;
-    const uint8_t age = static_cast<uint8_t>(SIZE - 1 - x);  // 0 = newest
+bool PowerHistory::rowAt(uint8_t i, uint8_t& row) const {
+    if (i >= SIZE) return false;
+    const uint8_t age = static_cast<uint8_t>(SIZE - 1 - i);  // 0 = newest
     if (age >= count_) return false;
-    if (max_ == min_) {
-        row = ROW_FLAT;
-        return true;
-    }
     const uint16_t v = values_[(head_ + SIZE - 1 - age) % SIZE];
-    const uint32_t span = max_ - min_;
+    const uint32_t span = max_ - min_ > MIN_SPAN ? max_ - min_ : MIN_SPAN;
     const uint32_t steps = ROW_BOTTOM - ROW_TOP;
-    // ROW_BOTTOM - round(steps * (v - min) / span)
-    const uint32_t up = (2 * steps * (v - min_) + span) / (2 * span);
+    // The window is centred on the samples: bottom = (min + max - span) / 2. In halves,
+    // v - bottom = (2v - min - max + span) / 2, so up = round(steps * that / span)
+    const uint32_t num = steps * (2u * v - min_ - max_ + span);
+    const uint32_t den = 2 * span;
+    const uint32_t up = (2 * num + den) / (2 * den);
     row = static_cast<uint8_t>(ROW_BOTTOM - up);
     return true;
 }

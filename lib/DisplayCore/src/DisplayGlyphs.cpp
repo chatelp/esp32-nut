@@ -113,6 +113,7 @@ const uint16_t BOLT_ROWS[] = {0x03, 0x06, 0x0C, 0x1F, 0x06, 0x0C, 0x18};
 const uint16_t WARNING_ROWS[] = {0x010, 0x028, 0x028, 0x054, 0x054, 0x082, 0x092, 0x1FF};
 const uint16_t WIFI_CROSS_ROWS[] = {0x11, 0x0A, 0x04, 0x0A, 0x11};
 const uint16_t UNPLUG_CROSS_ROWS[] = {0x5, 0x2, 0x5};
+const uint16_t MOON_ROWS[] = {0x1C, 0x30, 0x60, 0x60, 0x60, 0x30, 0x1C};
 
 }  // namespace
 
@@ -127,5 +128,6 @@ const Bitmap BOLT = {5, 7, BOLT_ROWS};
 const Bitmap WARNING = {9, 8, WARNING_ROWS};
 const Bitmap WIFI_CROSS = {5, 5, WIFI_CROSS_ROWS};
 const Bitmap UNPLUG_CROSS = {3, 3, UNPLUG_CROSS_ROWS};
+const Bitmap MOON = {7, 7, MOON_ROWS};
 
 }  // namespace DisplayGlyphs

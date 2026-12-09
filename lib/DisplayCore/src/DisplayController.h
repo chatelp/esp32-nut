@@ -18,12 +18,12 @@
  * It owns the time-based rules: current page and its 30 s return to main, return to main on a
  * ups.status change, night mode (long press) and auto-off with wake-up on alert, pixel shift
  * every 60 s, the local runtime countdown and the on-battery timer, the history sampling every
- * 30 s and the animation clock.
+ * 36 s and the animation clock.
  */
 class DisplayController {
 public:
     static const uint32_t PAGE_TIMEOUT_MS = 30000;
-    static const uint32_t HISTORY_PERIOD_MS = 30000;
+    static const uint32_t HISTORY_PERIOD_MS = 36000;
     static const uint32_t SHIFT_PERIOD_MS = 60000;
 
     void configure(const DisplayOptions& options);

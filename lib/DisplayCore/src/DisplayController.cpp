@@ -128,6 +128,7 @@ ScreenContext DisplayController::context(uint32_t now_ms) const {
     }
     c.on_battery_s = on_battery_ ? (now_ms - on_battery_since_ms_) / 1000 : 0;
     c.history = options_.history ? &history_ : nullptr;
+    c.night_clock = dimmed_;
     return c;
 }
 

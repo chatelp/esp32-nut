@@ -45,6 +45,7 @@ static DisplayState sample() {
     strcpy(s.net.ap_reason, "Wi-Fi not configured");
     s.net.ap_stations = 1;
     strcpy(s.sys.version, "1.22.0");
+    s.sys.clock_min = 14 * 60 + 27;
     s.sys.uptime_s = 12 * 86400 + 4 * 3600 + 17 * 60 + 5;
     s.sys.chip_temp_c = 47;
     s.sys.free_heap_kb = 182;
@@ -185,19 +186,19 @@ void test_history_empty_has_no_samples(void) {
     PowerHistory h;
     uint8_t row = 0;
     TEST_ASSERT_EQUAL_UINT8(0, h.count());
-    TEST_ASSERT_FALSE(h.rowAt(126, row));
+    TEST_ASSERT_FALSE(h.rowAt(100, row));
 }
 
-void test_history_flat_window_draws_row_51_from_the_right(void) {
+void test_history_flat_window_draws_the_middle_row_from_the_right(void) {
     PowerHistory h;
     h.add(112, 17);
     h.add(112, 17);
     uint8_t row = 0;
-    TEST_ASSERT_TRUE(h.rowAt(126, row));
-    TEST_ASSERT_EQUAL_UINT8(51, row);
-    TEST_ASSERT_TRUE(h.rowAt(125, row));
-    TEST_ASSERT_EQUAL_UINT8(51, row);
-    TEST_ASSERT_FALSE(h.rowAt(124, row));
+    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_EQUAL_UINT8(45, row);  // 51 - round(11 * 3 / 6)
+    TEST_ASSERT_TRUE(h.rowAt(99, row));
+    TEST_ASSERT_EQUAL_UINT8(45, row);
+    TEST_ASSERT_FALSE(h.rowAt(98, row));
 }
 
 void test_history_autoscales_min_and_max(void) {
@@ -207,28 +208,39 @@ void test_history_autoscales_min_and_max(void) {
     h.add(125, 0);
     h.add(110, 0);
     uint8_t row = 0;
-    TEST_ASSERT_TRUE(h.rowAt(123, row));
-    TEST_ASSERT_EQUAL_UINT8(53, row);  // min
-    TEST_ASSERT_TRUE(h.rowAt(124, row));
-    TEST_ASSERT_EQUAL_UINT8(49, row);  // max
-    TEST_ASSERT_TRUE(h.rowAt(125, row));
-    TEST_ASSERT_EQUAL_UINT8(51, row);  // middle
-    TEST_ASSERT_TRUE(h.rowAt(126, row));
-    TEST_ASSERT_EQUAL_UINT8(52, row);  // 53 - round(4 * 10 / 50) = 53 - 1
+    TEST_ASSERT_TRUE(h.rowAt(97, row));
+    TEST_ASSERT_EQUAL_UINT8(51, row);  // min
+    TEST_ASSERT_TRUE(h.rowAt(98, row));
+    TEST_ASSERT_EQUAL_UINT8(40, row);  // max
+    TEST_ASSERT_TRUE(h.rowAt(99, row));
+    TEST_ASSERT_EQUAL_UINT8(45, row);  // 51 - round(5.5)
+    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_EQUAL_UINT8(49, row);  // 51 - round(11 * 10 / 50)
 }
 
-void test_history_keeps_the_last_127_samples(void) {
+void test_history_small_changes_use_a_span_of_6(void) {
+    PowerHistory h;
+    h.add(100, 0);
+    h.add(102, 0);
+    uint8_t row = 0;
+    TEST_ASSERT_TRUE(h.rowAt(99, row));
+    TEST_ASSERT_EQUAL_UINT8(47, row);  // window 98..104: 51 - round(11 * 2 / 6)
+    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_EQUAL_UINT8(44, row);  // 51 - round(11 * 4 / 6)
+}
+
+void test_history_keeps_the_last_101_samples(void) {
     PowerHistory h;
     h.add(500, 0);  // dropped once the window is full
-    for (int i = 0; i < 127; i++) h.add(static_cast<int16_t>(100 + (i % 2)), 0);
-    TEST_ASSERT_EQUAL_UINT8(127, h.count());
+    for (int i = 0; i < 101; i++) h.add(static_cast<int16_t>(100 + (i % 2)), 0);
+    TEST_ASSERT_EQUAL_UINT8(101, h.count());
     uint8_t row = 0;
     TEST_ASSERT_TRUE(h.rowAt(0, row));
-    TEST_ASSERT_EQUAL_UINT8(53, row);  // 100 is the minimum, 500 is gone
-    TEST_ASSERT_TRUE(h.rowAt(126, row));
-    TEST_ASSERT_EQUAL_UINT8(53, row);  // i = 126 -> 100
-    TEST_ASSERT_TRUE(h.rowAt(125, row));
-    TEST_ASSERT_EQUAL_UINT8(49, row);
+    TEST_ASSERT_EQUAL_UINT8(46, row);  // 100 in the window 97.5..103.5, 500 is gone
+    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_EQUAL_UINT8(46, row);  // i = 100 -> 100
+    TEST_ASSERT_TRUE(h.rowAt(99, row));
+    TEST_ASSERT_EQUAL_UINT8(45, row);  // 101
 }
 
 void test_history_falls_back_to_load_and_restarts_on_source_change(void) {
@@ -237,8 +249,8 @@ void test_history_falls_back_to_load_and_restarts_on_source_change(void) {
     h.add(DISPLAY_UNKNOWN, 30);
     TEST_ASSERT_EQUAL_UINT8(2, h.count());
     uint8_t row = 0;
-    TEST_ASSERT_TRUE(h.rowAt(126, row));
-    TEST_ASSERT_EQUAL_UINT8(49, row);
+    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_EQUAL_UINT8(40, row);
     h.add(112, 30);  // watts and percent do not share a scale
     TEST_ASSERT_EQUAL_UINT8(1, h.count());
     h.add(DISPLAY_UNKNOWN, DISPLAY_UNKNOWN);  // nothing to sample
@@ -250,7 +262,7 @@ void test_history_falls_back_to_load_and_restarts_on_source_change(void) {
 void test_header_on_mains(void) {
     render(Screen::ONLINE, sample(), context());
     assertTextAt(fb, 1, 2, "OL");
-    TEST_ASSERT_TRUE(rowLit(fb, 11, 0, 126));
+    assertTextAt(fb, 49, 2, "14:27");
     TEST_ASSERT_FALSE(fb.pixel(127, 11));
     // Bell 7x8 at 91,1
     static const char* const BELL[] = {
@@ -288,6 +300,48 @@ void test_header_weak_signal_shows_dots_for_unlit_bars(void) {
     TEST_ASSERT_FALSE(fb.pixel(123, 8));
     TEST_ASSERT_TRUE(fb.pixel(125, 8));
     TEST_ASSERT_FALSE(fb.pixel(125, 7));
+}
+
+// Dashes of 2 lit and 2 dark pixels that move one pixel to the left at each one-second read
+static void assertSeparator(uint32_t reads) {
+    char msg[32];
+    for (int16_t x = 0; x < 127; x++) {
+        snprintf(msg, sizeof(msg), "separator x %d", x);
+        TEST_ASSERT_EQUAL_MESSAGE((x + reads) % 4 < 2, fb.pixel(x, 11), msg);
+    }
+    TEST_ASSERT_FALSE(fb.pixel(127, 11));
+}
+
+void test_header_separator_moves_at_each_read(void) {
+    DisplayState s = sample();
+    s.sys.uptime_s = 0;
+    render(Screen::ONLINE, s, context());
+    assertSeparator(0);
+    TEST_ASSERT_TRUE(fb.pixel(0, 11));
+    TEST_ASSERT_FALSE(fb.pixel(2, 11));
+    fb.clear();
+    s.sys.uptime_s = 1;
+    render(Screen::ONLINE, s, context());
+    assertSeparator(1);
+    // One read later the dash 0-1 has moved to 3-0
+    TEST_ASSERT_TRUE(fb.pixel(0, 11));
+    TEST_ASSERT_FALSE(fb.pixel(1, 11));
+    TEST_ASSERT_TRUE(fb.pixel(3, 11));
+}
+
+void test_header_clock_needs_the_time_and_room(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OL CHRG");  // ends at x 42: room for the clock
+    render(Screen::CHARGING, s, context());
+    assertTextAt(fb, 49, 2, "14:27");
+    fb.clear();
+    s.sys.clock_min = DISPLAY_UNKNOWN;
+    render(Screen::CHARGING, s, context());
+    TEST_ASSERT_TRUE(regionDark(fb, 49, 2, 77, 8));
+    fb.clear();
+    s = sample();
+    render(Screen::DATA_STALE, s, context());  // "DATA-STALE" ends at x 59
+    TEST_ASSERT_TRUE(regionDark(fb, 61, 2, 89, 8));
 }
 
 // No reconnection counter is known yet: a zero count is left out rather than shown
@@ -368,17 +422,13 @@ void test_main_on_mains_layout(void) {
     assertTextRightAt(fb, 126, 13, "20:50");
     assertTextRightAt(fb, 126, 22, "112 W");
     assertTextRightAt(fb, 126, 31, "230 V");
-    // Load bar: 17 % of 84 px = 14 px
+    // Load as text left of the history, no load bar
     assertTextAt(fb, 0, 40, "LD");
-    TEST_ASSERT_TRUE(rowLit(fb, 39, 14, 101));
-    TEST_ASSERT_TRUE(rowLit(fb, 47, 14, 101));
-    TEST_ASSERT_TRUE(rowLit(fb, 41, 16, 29));
-    TEST_ASSERT_TRUE(rowLit(fb, 45, 16, 29));
-    TEST_ASSERT_FALSE(fb.pixel(30, 43));
-    assertTextRightAt(fb, 126, 40, "17%");
-    // No history: plain line on row 51
-    TEST_ASSERT_TRUE(rowLit(fb, 51, 0, 126));
-    TEST_ASSERT_FALSE(fb.pixel(127, 51));
+    assertTextAt(fb, 0, 48, "17%");
+    TEST_ASSERT_TRUE(regionDark(fb, 26, 39, 126, 52));
+    // No history: plain line on row 53 under the history columns
+    TEST_ASSERT_TRUE(rowLit(fb, 53, 26, 126));
+    TEST_ASSERT_FALSE(fb.pixel(25, 53));
     assertTextAt(fb, 0, 55, "192.168.1.39");
     assertTextRightAt(fb, 126, 55, "-58dBm");
     // Column 127 and row 63 stay free for the pixel shift
@@ -451,11 +501,20 @@ void test_main_draws_power_history_band(void) {
     ScreenContext c = context();
     c.history = &h;
     render(Screen::ONLINE, sample(), c);
-    TEST_ASSERT_TRUE(fb.pixel(124, 53));
+    TEST_ASSERT_TRUE(fb.pixel(124, 51));
     // Consecutive points are joined by a vertical line
-    for (int16_t y = 49; y <= 53; y++) TEST_ASSERT_TRUE(fb.pixel(125, y));
-    for (int16_t y = 49; y <= 53; y++) TEST_ASSERT_TRUE(fb.pixel(126, y));
-    TEST_ASSERT_TRUE(regionDark(fb, 0, 49, 123, 53));
+    for (int16_t y = 40; y <= 51; y++) TEST_ASSERT_TRUE(fb.pixel(125, y));
+    for (int16_t y = 40; y <= 51; y++) TEST_ASSERT_TRUE(fb.pixel(126, y));
+    TEST_ASSERT_TRUE(regionDark(fb, 26, 40, 123, 51));
+    // Dotted baseline on row 53, a tick on row 52 every 17 columns from the newest
+    TEST_ASSERT_TRUE(fb.pixel(26, 53));
+    TEST_ASSERT_FALSE(fb.pixel(27, 53));
+    TEST_ASSERT_TRUE(fb.pixel(126, 53));
+    TEST_ASSERT_FALSE(fb.pixel(25, 53));
+    const int16_t ticks[] = {126, 109, 92, 75, 58, 41};
+    for (int16_t x : ticks) TEST_ASSERT_TRUE(fb.pixel(x, 52));
+    TEST_ASSERT_FALSE(fb.pixel(110, 52));
+    TEST_ASSERT_FALSE(fb.pixel(40, 52));
 }
 
 void test_main_empty_history_draws_plain_line(void) {
@@ -463,7 +522,63 @@ void test_main_empty_history_draws_plain_line(void) {
     ScreenContext c = context();
     c.history = &h;
     render(Screen::ONLINE, sample(), c);
-    TEST_ASSERT_TRUE(rowLit(fb, 51, 0, 126));
+    TEST_ASSERT_TRUE(rowLit(fb, 53, 26, 126));
+    TEST_ASSERT_TRUE(regionDark(fb, 26, 40, 126, 52));
+}
+
+// ---- night clock ----
+
+static FrameBuffer nightClockAt(int16_t x, int16_t y, const char* time, const char* line) {
+    static const char* const MOON[] = {
+        "..###..", ".##....", "##.....", "##.....", "##.....", ".##....", "..###..",
+    };
+    FrameBuffer f;
+    f.segmentText(x, y, time, FrameBuffer::SEG_LARGE);
+    for (int16_t j = 0; j < 7; j++)
+        for (int16_t i = 0; i < 7; i++)
+            if (MOON[j][i] == '#') f.setPixel(x + 2 + i, y + 32 + j);
+    f.text(x + 12, y + 32, line);
+    return f;
+}
+
+void test_night_clock_replaces_the_main_screen(void) {
+    ScreenContext c = context();
+    c.night_clock = true;
+    render(Screen::ONLINE, sample(), c);
+    // Minute 0: the block starts at 17,5; no header
+    TEST_ASSERT_TRUE(fb == nightClockAt(17, 5, "14:27", "OL 100% 112W"));
+}
+
+void test_night_clock_bounces_one_pixel_a_minute(void) {
+    ScreenContext c = context();
+    c.night_clock = true;
+    c.now_ms = 30UL * 60000;  // step 30: x = tri(47, 42) = 37, y = tri(35, 24) = 13
+    render(Screen::ONLINE, sample(), c);
+    TEST_ASSERT_TRUE(fb == nightClockAt(37, 13, "14:27", "OL 100% 112W"));
+}
+
+void test_night_clock_without_time_or_values(void) {
+    DisplayState s = sample();
+    strcpy(s.ups.status, "OL CHRG");
+    s.sys.clock_min = DISPLAY_UNKNOWN;
+    s.ups.charge = DISPLAY_UNKNOWN;
+    s.ups.realpower_w = DISPLAY_UNKNOWN;
+    ScreenContext c = context();
+    c.night_clock = true;
+    render(Screen::CHARGING, s, c);
+    TEST_ASSERT_TRUE(fb == nightClockAt(17, 5, "--:--", "OL CHRG --% --W"));
+}
+
+void test_night_clock_leaves_pages_and_alerts_alone(void) {
+    ScreenContext c = context();
+    c.night_clock = true;
+    render(Screen::ONLINE, sample(), c, DisplayPage::NETWORK);
+    assertTextAt(fb, 0, 14, "SSID Maison");
+    fb.clear();
+    DisplayState ob = sample();
+    strcpy(ob.ups.status, "OB DISCHRG");
+    render(Screen::ON_BATTERY, ob, c);
+    TEST_ASSERT_TRUE(rowLit(fb, 0, 0, 126));  // inverted header of the alert
 }
 
 // ---- on battery ----
@@ -599,7 +714,7 @@ void test_ota_layout(void) {
     render(Screen::OTA, s, context());
     assertTextAt(fb, 1, 2, "OTA UPDATE");
     TEST_ASSERT_TRUE(regionDark(fb, 89, 0, 115, 9));  // Wi-Fi only
-    TEST_ASSERT_TRUE(rowLit(fb, 11, 0, 126));
+    assertSeparator(s.sys.uptime_s);
     assertTextCentredAt(fb, 16, "v1.22.0 > v1.23.0");
     TEST_ASSERT_TRUE(rowLit(fb, 28, 4, 122));
     TEST_ASSERT_TRUE(rowLit(fb, 30, 6, 51));  // 40 % of 115 = 46 px
@@ -683,12 +798,15 @@ int main(int, char**) {
     RUN_TEST(test_selector_wifi_lost_stays_on_main_screen);
     RUN_TEST(test_alert_screens_and_pages);
     RUN_TEST(test_history_empty_has_no_samples);
-    RUN_TEST(test_history_flat_window_draws_row_51_from_the_right);
+    RUN_TEST(test_history_flat_window_draws_the_middle_row_from_the_right);
     RUN_TEST(test_history_autoscales_min_and_max);
-    RUN_TEST(test_history_keeps_the_last_127_samples);
+    RUN_TEST(test_history_small_changes_use_a_span_of_6);
+    RUN_TEST(test_history_keeps_the_last_101_samples);
     RUN_TEST(test_history_falls_back_to_load_and_restarts_on_source_change);
     RUN_TEST(test_header_on_mains);
     RUN_TEST(test_header_weak_signal_shows_dots_for_unlit_bars);
+    RUN_TEST(test_header_separator_moves_at_each_read);
+    RUN_TEST(test_header_clock_needs_the_time_and_room);
     RUN_TEST(test_header_wifi_lost_draws_cross);
     RUN_TEST(test_zero_retry_counts_are_left_out);
     RUN_TEST(test_header_beeper_disabled_is_struck_and_unknown_hidden);
@@ -698,6 +816,10 @@ int main(int, char**) {
     RUN_TEST(test_main_charging_fill_grows_one_step_per_second);
     RUN_TEST(test_main_draws_power_history_band);
     RUN_TEST(test_main_empty_history_draws_plain_line);
+    RUN_TEST(test_night_clock_replaces_the_main_screen);
+    RUN_TEST(test_night_clock_bounces_one_pixel_a_minute);
+    RUN_TEST(test_night_clock_without_time_or_values);
+    RUN_TEST(test_night_clock_leaves_pages_and_alerts_alone);
     RUN_TEST(test_on_battery_layout);
     RUN_TEST(test_on_battery_unknown_runtime_shows_dashes);
     RUN_TEST(test_low_battery_band_blinks_at_1_hz);

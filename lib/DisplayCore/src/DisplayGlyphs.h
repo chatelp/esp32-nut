@@ -30,6 +30,7 @@ extern const Bitmap BOLT;           // 5x7, charging
 extern const Bitmap WARNING;        // 9x8, low battery
 extern const Bitmap WIFI_CROSS;     // 5x5, STA link down
 extern const Bitmap UNPLUG_CROSS;   // 3x3, between plug and socket (DATA-STALE)
+extern const Bitmap MOON;           // 7x7, night clock
 
 }  // namespace DisplayGlyphs
 

@@ -16,6 +16,7 @@ struct ScreenContext {
     int32_t countdown_s;          // local runtime countdown on battery; DISPLAY_UNKNOWN if unknown
     uint32_t on_battery_s;        // time since the switch to battery
     const PowerHistory* history;  // nullptr when the power history setting is off
+    bool night_clock;             // the night mode at level 1 shows the night clock, not the main screen
 };
 
 /**
@@ -34,6 +35,7 @@ void drawDataStale(FrameBuffer& fb, const DisplayState& s, const ScreenContext& 
 void drawSetupAp(FrameBuffer& fb, const DisplayState& s);
 void drawOta(FrameBuffer& fb, const DisplayState& s);
 void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c);
+void drawNightClock(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c);
 // The pages keep the header of the current screen, so the UPS status stays visible
 void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen);
 void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen);

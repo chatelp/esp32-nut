@@ -18,6 +18,9 @@ const uint8_t LABEL_CHARS = 14;     // header text that stays left of the bell a
 const uint8_t MODEL_CHARS = 16;
 const int16_t RIGHT = 126;          // last column of the layouts; 127 is kept for the pixel shift
 const int16_t FULL = 127;
+const int16_t CLOCK_X = 49;         // header clock, shown when the status text ends before x 46
+const int16_t HISTORY_X = 26;       // first column of the power history
+const uint8_t HISTORY_TICK = 17;    // columns between two ticks: 10 minutes of 36 s samples
 
 typedef char Line[LINE_CHARS + 1];
 
@@ -83,12 +86,30 @@ void drawWifi(FrameBuffer& fb, const DisplayState& s, Ink ink) {
     }
 }
 
+// HH:MM of the local time, or "--:--" without it
+void formatClock(Line out, int16_t clock_min) {
+    if (clock_min < 0) snprintf(out, sizeof(Line), "--:--");
+    else snprintf(out, sizeof(Line), "%02d:%02d", clock_min / 60 % 24, clock_min % 60);
+}
+
+// Dashes of 2 lit and 2 dark pixels, one pixel further left at each one-second read: a
+// frozen separator means the firmware is stuck
+void drawSeparator(FrameBuffer& fb, uint32_t reads) {
+    for (int16_t x = 0; x < FULL; x++)
+        if ((static_cast<uint32_t>(x) + reads) % 4 < 2) fb.setPixel(x, 11);
+}
+
 void drawHeader(FrameBuffer& fb, const DisplayState& s, const Header& h) {
     const Ink ink = h.inverted ? Ink::OFF : Ink::ON;
     if (h.inverted) fb.fillRect(0, 0, FULL, 10);
     char label[LABEL_CHARS + 1];
     snprintf(label, sizeof(label), "%s", h.label);
     fb.text(1, 2, label, ink);
+    if (s.sys.clock_min >= 0 && 1 + FrameBuffer::textWidth(label) < CLOCK_X - 3) {
+        Line clock;
+        formatClock(clock, s.sys.clock_min);
+        fb.text(CLOCK_X, 2, clock, ink);
+    }
     drawWifi(fb, s, ink);
     if (h.clients) {
         fb.bitmap(101, 2, DisplayGlyphs::MONITOR, ink);
@@ -104,7 +125,7 @@ void drawHeader(FrameBuffer& fb, const DisplayState& s, const Header& h) {
             }
         }
     }
-    if (!h.inverted) fb.hline(0, 11, FULL);
+    if (!h.inverted) drawSeparator(fb, s.sys.uptime_s);
 }
 
 Header headerFor(Screen screen, const DisplayState& s) {
@@ -136,17 +157,19 @@ void drawBattery(FrameBuffer& fb, int16_t charge, bool charging, uint32_t sec) {
     if (charging) fb.bitmap(9, 18, DisplayGlyphs::BOLT, Ink::XOR);
 }
 
-// Power history over rows 49..53, points joined by vertical lines; a plain line without data
+// Power history in x 26-126, rows 40..51, points joined by vertical lines, over a dotted
+// baseline on row 53 with a tick on row 52 every 10 minutes; a plain line without data
 void drawHistory(FrameBuffer& fb, const PowerHistory* h) {
     if (h == nullptr || h->count() == 0) {
-        fb.hline(0, PowerHistory::ROW_FLAT, FULL);
+        fb.hline(HISTORY_X, 53, PowerHistory::SIZE);
         return;
     }
     bool has_prev = false;
     uint8_t prev = 0;
-    for (uint8_t x = 0; x < PowerHistory::SIZE; x++) {
+    for (uint8_t i = 0; i < PowerHistory::SIZE; i++) {
         uint8_t row = 0;
-        if (!h->rowAt(x, row)) continue;
+        if (!h->rowAt(i, row)) continue;
+        const int16_t x = HISTORY_X + i;
         if (has_prev) {
             const uint8_t top = prev < row ? prev : row;
             const uint8_t bottom = prev < row ? row : prev;
@@ -157,6 +180,14 @@ void drawHistory(FrameBuffer& fb, const PowerHistory* h) {
         prev = row;
         has_prev = true;
     }
+    for (uint8_t i = 0; i < PowerHistory::SIZE; i += 2) fb.setPixel(HISTORY_X + i, 53);
+    for (int16_t i = PowerHistory::SIZE - 1; i >= 0; i -= HISTORY_TICK) fb.setPixel(HISTORY_X + i, 52);
+}
+
+// Triangle wave 0..max..0 of n, for the bouncing night clock
+int16_t bounce(uint32_t n, uint32_t max) {
+    const uint32_t p = n % (2 * max);
+    return static_cast<int16_t>(p <= max ? p : 2 * max - p);
 }
 
 // IP and RSSI at row 55, or the Wi-Fi reconnection state when the STA link is down
@@ -212,6 +243,11 @@ void render(FrameBuffer& fb, Screen screen, DisplayPage page, const DisplayState
         drawSystemPage(fb, s, screen);
         return;
     }
+    const bool main_screen = screen == Screen::ONLINE || screen == Screen::CHARGING;
+    if (c.night_clock && main_screen && page == DisplayPage::MAIN) {
+        drawNightClock(fb, s, c);
+        return;
+    }
     switch (screen) {
         case Screen::OTA: drawOta(fb, s); break;
         case Screen::BOOT: drawBoot(fb, s, c); break;
@@ -240,10 +276,8 @@ void drawMain(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c, bo
     formatValue(line, "", s.ups.output_v, " V");
     fb.textRight(RIGHT, 31, line);
     fb.text(0, 40, "LD");
-    fb.frameRect(14, 39, 88, 9);
-    if (s.ups.load_pct > 0) fb.fillRect(16, 41, static_cast<int16_t>(roundDiv(84 * clampPercent(s.ups.load_pct), 100)), 5);
     formatValue(line, "", s.ups.load_pct, "%");
-    fb.textRight(RIGHT, 40, line);
+    fb.text(0, 48, line);
     drawHistory(fb, c.history);
     drawNetworkLine(fb, s);
 }
@@ -352,6 +386,24 @@ void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
         fb.text(8, y, names[i]);
         fb.textRight(118, y, bootStepText(steps[i], c.now_ms));
     }
+}
+
+// No header: a block of 84x39 (clock, moon, status line) that bounces one pixel a minute
+// inside x 0-42 and y 0-24, so nothing stays lit on the same pixels
+void drawNightClock(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
+    const uint32_t step = c.now_ms / 60000;
+    const int16_t x = bounce(step + 17, 42);
+    const int16_t y = bounce(step + 5, 24);
+    Line line;
+    formatClock(line, s.sys.clock_min);
+    fb.segmentText(x, y, line, FrameBuffer::SEG_LARGE);
+    fb.bitmap(x + 2, y + 32, DisplayGlyphs::MOON);
+    Line charge;
+    Line power;
+    formatValue(charge, "", s.ups.charge, "%");
+    formatValue(power, "", s.ups.realpower_w, "W");
+    snprintf(line, sizeof(line), "%s %s %s", s.ups.status, charge, power);
+    fb.text(x + 12, y + 32, line);
 }
 
 void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen) {
