@@ -83,7 +83,7 @@ RSSI to bars: ≥ −60 dBm: 4, ≥ −70: 3, ≥ −80: 2, otherwise 1.
 | Output voltage | right-aligned at 126,22, `230 V` | `output.voltage` |
 | Power history | x 0–126, rows 40–53 (see "Power history") | `ups.realpower` |
 | Load | `LD n%` at 0,56 | `ups.load` |
-| Live power | right-aligned at 126,56, `112 W`, under the newest point of the history | `ups.realpower` |
+| Live power | `PWR <n> W` right-aligned at 126,56, under the newest point of the history | `ups.realpower` |
 
 `OL CHRG`: same layout; the bolt bitmap is XOR-drawn in the battery at 9,18 and the fill grows
 from the current charge to full, one step per second, then restarts.
@@ -268,6 +268,9 @@ the trace uses `ups.realpower`, which moves with the load.
 - One sample every 30 s, 127 samples in x 0–126: about one hour, newest on the right.
 - Auto-scaled to the visible window with a minimum span of 6 W, drawn as a connected line over
   rows 40 (max) to 51 (min); a flat window draws on the middle row.
+- The newest sample is a 5×5 target (outer square, dark 3×3 inside, centre pixel lit) at
+  x 122–126, centred on its row; the line stops at x 122. A vertical line at x 124 joins the
+  target to row 54, just above `PWR`, to show that the curve is the power.
 - Baseline on row 53, one pixel every 2; a tick on row 52 every 20 columns (10 minutes),
   counted from the newest sample. Rows 54–55 stay dark above the bottom line.
 - Kept in RAM only (127 bytes); empty after a reboot (the line starts from the right).

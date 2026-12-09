@@ -111,6 +111,8 @@ td:first-child{font-weight:700;white-space:nowrap}
 <h2>Écran principal sans la ligne IP</h2>
 <p>La ligne IP du bas laisse sa place aux valeurs et à une courbe plus grande. Comparaison avec l'écran actuel.</p>
 <div class="grid" id="mainv"></div>
+<h3 style="margin-top:34px;font-size:20px">Dire que la courbe est la puissance</h3>
+<div class="grid" id="labv"></div>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -422,6 +424,18 @@ function mainUnder(fb,f){const o=MAIN;hdr(fb,o.st,{wifi:3,cl:2,beep:true,clock:'
 const off=Math.floor(f/4)%300,w=HIST.slice(off,off+127);fb.plot(0,40,51,w,6);
 for(let i=0;i<127;i+=2)fb.px(i,53);for(let i=126;i>=0;i-=20)fb.px(i,52);
 fb.text(0,56,'LD '+o.ld+'%');fb.textR(126,56,w[126]+' W')}
+// Labelling the curve as power: 'dot' = marker on the newest point + dotted drop line to the live value; 'pwr' = label PWR
+function mainLabel(fb,f,mode){const o=MAIN;hdr(fb,o.st,{wifi:3,cl:2,beep:true,clock:'14:27',march:true},f);batt(fb,0,15,o.pct,false,f);fb.big(30,13,String(o.pct).padStart(3,' '),10,18,2);fb.text(71,24,'%');fb.text(82,13,'RT');fb.textR(126,13,mmss(o.rt));fb.textR(126,22,o.v+' V');
+const off=Math.floor(f/4)%300,w=HIST.slice(off,off+127);const lo0=Math.min(...w),hi0=Math.max(...w),sp=Math.max(6,hi0-lo0),lo=(lo0+hi0)/2-sp/2;
+const last=51-Math.round(11*(w[126]-lo)/sp);
+if(mode.includes('dot')){fb.plot(0,40,51,w.slice(0,122),6);fb.line(121,51-Math.round(11*(w[121]-lo)/sp),122,last);fb.rect(122,last-2,5,5);fb.rect(123,last-1,3,3,0);fb.px(124,last);for(let y=last+3;y<55;y++)fb.px(124,y)}
+else fb.plot(0,40,51,w,6);
+for(let i=0;i<123;i+=2)fb.px(i,53);for(let i=126;i>=0;i-=20)if(i<123)fb.px(i,52);
+fb.text(0,56,'LD '+o.ld+'%');fb.textR(126,56,(mode.includes('pwr')?'PWR ':'')+w[126]+' W')}
+const LABV=[
+{t:'Repère sur le dernier point',c:'étiquette 1',tag:'1',d:'Le point le plus récent de la courbe est une cible 5×5, reliée par un trait vertical à la puissance en bas à droite : la courbe « tombe » sur sa valeur.',data:'Rien de nouveau.',burn:'Faible.',r:(fb,f)=>mainLabel(fb,f,'dot')},
+{t:'Étiquette PWR',c:'étiquette 2',tag:'2',d:'La valeur du bas devient « PWR 112 W », sur le modèle de « LD 17% » et « RT » : la ligne du bas se lit comme une légende de la courbe.',data:'Rien de nouveau.',burn:'Faible.',r:(fb,f)=>mainLabel(fb,f,'pwr')},
+{t:'Les deux',c:'étiquette 1 + 2, retenue',tag:'1+2 ✓',d:'Repère et étiquette ensemble.',data:'Rien de nouveau.',burn:'Faible.',r:(fb,f)=>mainLabel(fb,f,'dot pwr')}];
 const MAINV=[
 {t:'Actuel',c:'A + B + G',d:'Pour comparer : la ligne IP colle aux chiffres de la charge, et la courbe n\'a que 12 lignes.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27',bigHist:true,march:true})},
 {t:'Courbe pleine largeur',c:'variante A',tag:'A',d:'Plus de ligne IP : la charge rejoint la colonne de droite (RT, W, V, LD). La courbe prend toute la largeur (127 points de 30 s, environ 1 h) sur 14 lignes, avec 3 lignes vides au-dessus. Repère toutes les 10 min.',data:'Rien de nouveau. L\'IP et l\'état « Wi-Fi lost » passent sur la page Réseau ; la croix Wi-Fi de l\'en-tête reste.',burn:'Faible.',r:(fb,f)=>mainNoIp(fb,f,'A')},
@@ -435,7 +449,7 @@ document.documentElement.style.setProperty('--cal',cal);
 const cards=[];
 function mk(root,list){root.innerHTML=list.map(s=>`<article class="card"><div class="mod"><i class="hole h1"></i><i class="hole h2"></i><i class="hole h3"></i><i class="hole h4"></i><div class="pins"><span></span><span></span><span></span><span></span></div><div class="lbl"><i>GND</i><i>VCC</i><i>SCL</i><i>SDA</i></div><div class="glass"><canvas width="1" height="1" role="img" aria-label="Écran ${s.t}"></canvas></div></div><h3>${s.tag?`<span class="tag">${s.tag}</span>`:''}${s.t}${s.c?`<code>${s.c}</code>`:''}</h3><p>${s.d}</p>${s.data?`<dl><dt>Données</dt><dd>${s.data}</dd><dt>Marquage</dt><dd>${s.burn}</dd></dl>`:''}</article>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:list[i]}))}
-mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);mk(document.getElementById('qr'),QR);mk(document.getElementById('boot'),BOOTV);mk(document.getElementById('mainv'),MAINV);
+mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);mk(document.getElementById('qr'),QR);mk(document.getElementById('boot'),BOOTV);mk(document.getElementById('mainv'),MAINV);mk(document.getElementById('labv'),LABV);
 {const TH=[['Network',GEEK[4]],['NUT',GEEK[5]],['System',GEEK[6]],['VU meter',FUN[0]],['Energy flow',FUN[1]],['NUT terminal',FUN[2]],['Game of Life',FUN[3]]];const root=document.getElementById('thumbs');
 root.innerHTML=TH.map(([n])=>`<label><span><input type="checkbox" checked> ${n}</span><div class="tg"><canvas width="1" height="1" role="img" aria-label="Aperçu ${n}"></canvas></div></label>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:TH[i][1]}))}
