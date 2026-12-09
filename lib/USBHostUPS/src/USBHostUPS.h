@@ -161,6 +161,7 @@ public:
     uint32_t getPortCyclesSinceBoot() const { return _port_cycles.cyclesSinceBoot(); }
     // Stuck control transfers canceled on EP0 since the boot (US-157)
     uint32_t getEp0CancelsSinceBoot() const { return _stat_ep0_cancels; }
+    uint32_t recoveryActions() const override { return _recovery_actions; }
 
     const std::vector<HIDUsageDef>& getUsages() const override { return _hid_parser.getUsages(); }
     const HIDUsageDef* getUsageDef(uint32_t usage) const override { return _hid_parser.getUsageDef(usage); }
@@ -609,6 +610,8 @@ private:
     // On-demand read of the export (US-119): written by the poll task under _mutex
     DiagSweep _diag;
     std::atomic<bool> _diag_requested{false};
+    // Interface restarts and USB port power cycles since boot (status display, retry #N)
+    std::atomic<uint32_t> _recovery_actions{0};
     uint32_t _last_ctrl_at = 0;   // end of the last control request (noteControlResult)
     uint32_t _diag_last_at = 0;   // end of the last request of the on-demand read
 

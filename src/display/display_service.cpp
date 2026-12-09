@@ -181,7 +181,7 @@ void DisplayService::sampleUps(uint32_t now_ms) {
     if (_ups_ok && !ok) _ups_lost_ms = now_ms;
     _ups_ok = ok;
     u.stale_since_s = ok ? 0 : (now_ms - _ups_lost_ms) / 1000;
-    u.retry = 0;  // no reconnection counter yet: the screen leaves the line out
+    u.retry = _usb_retry.update(ok, ups.recoveryActions());
 }
 
 void DisplayService::sampleNetwork() {
@@ -198,7 +198,7 @@ void DisplayService::sampleNetwork() {
     n.rssi_dbm = info.has_rssi ? (int16_t)info.rssi : DISPLAY_UNKNOWN;
     const bool wifi = strcmp(info.type, "wifi") == 0;
     n.channel = wifi && n.sta_up ? (uint8_t)WiFi.channel() : 0;
-    n.sta_retry = 0;  // no reconnection counter yet: the screen leaves it out
+    n.sta_retry = info.retries;
     if (n.ap_mode) {
         copyString(n.ap_ssid, sizeof(n.ap_ssid), info.ssid);
         copyString(n.ap_ip, sizeof(n.ap_ip), info.ip);

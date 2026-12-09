@@ -680,11 +680,13 @@ void test_on_battery_layout(void) {
     TEST_ASSERT_TRUE(fb.pixel(126, 53));
     assertTextAt(fb, 0, 55, "OB since");
     assertTextRightAt(fb, 126, 55, "02:14");
+    // The mains trace stays dotted with the power history turned off
+    c.history = nullptr;
+    render(Screen::ON_BATTERY, s, c);
+    TEST_ASSERT_TRUE(fb.pixel(0, 53));
+    TEST_ASSERT_FALSE(fb.pixel(1, 53));
+    TEST_ASSERT_TRUE(fb.pixel(3, 53));
     TEST_ASSERT_TRUE(regionDark(fb, 2, 30, 10, 37));  // no warning sign
-    // With the history setting off, a plain line replaces the dotted trace
-    fb.clear();
-    render(Screen::ON_BATTERY, s, context());
-    TEST_ASSERT_TRUE(rowLit(fb, 53, 0, 126));
 }
 
 void test_on_battery_unknown_runtime_shows_dashes(void) {
@@ -945,7 +947,7 @@ void test_vu_meter_nominal_scale_and_unknown_power(void) {
     assertTextRightAt(fb, 126, 56, "pk --");
 }
 
-// Socket, UPS and computer; packets 1x3 every 6 pixels move towards the load
+// Socket, UPS and computer; packets 2x3 every 6 pixels (as the mockup) move towards the load
 void test_energy_flow_on_mains(void) {
     const DisplayState s = sample();
     ScreenContext c = context();
@@ -965,8 +967,10 @@ void test_energy_flow_on_mains(void) {
         TEST_ASSERT_TRUE(fb.pixel(79, y));
         TEST_ASSERT_TRUE(fb.pixel(85, y));
     }
-    TEST_ASSERT_FALSE(fb.pixel(25, 33));
-    TEST_ASSERT_FALSE(fb.pixel(80, 33));
+    TEST_ASSERT_TRUE(fb.pixel(25, 33));
+    TEST_ASSERT_TRUE(fb.pixel(80, 33));
+    TEST_ASSERT_FALSE(fb.pixel(26, 33));
+    TEST_ASSERT_FALSE(fb.pixel(81, 33));
     // Labels centred under the icons
     assertTextAt(fb, 1, 48, "230V");
     assertTextAt(fb, 52, 48, "100%");
@@ -977,7 +981,9 @@ void test_energy_flow_on_mains(void) {
     c.now_ms = 1000;
     render(Screen::ONLINE, s, c, DisplayPage::FLOW);
     TEST_ASSERT_TRUE(fb.pixel(28, 33));
+    TEST_ASSERT_TRUE(fb.pixel(29, 33));
     TEST_ASSERT_FALSE(fb.pixel(24, 33));
+    TEST_ASSERT_FALSE(fb.pixel(30, 33));
 }
 
 // On battery the socket is crossed and its cable dotted and still
@@ -1029,12 +1035,24 @@ void test_nut_terminal_lines(void) {
     assertTextAt(fb, 0, 30, "31>GET VAR battery.ch");  // cut at 21 characters
     assertTextAt(fb, 0, 46, "45>GET VAR ups.load");
     assertTextAt(fb, 0, 54, "  < 17");
-    for (int16_t y = 54; y < 61; y++) TEST_ASSERT_TRUE(rowLit(fb, y, 37, 41));  // cursor
-    // Half a second after it came, half of the newest line; the cursor blinks off
+    for (int16_t y = 54; y < 61; y++) TEST_ASSERT_TRUE(rowLit(fb, y, 36, 40));  // cursor, as the mockup
+    // The newest exchange is typed over one second, request then reply (25 characters).
+    // Half a second after it came: 12 characters of the request, no reply yet; cursor off
     c.now_ms = 1500;
     render(Screen::ONLINE, s, c, DisplayPage::TERMINAL);
+    assertTextAt(fb, 0, 46, "45>GET VAR u");
+    TEST_ASSERT_TRUE(regionDark(fb, 72, 46, 126, 62));
+    // A quarter of a second: 6 characters, the cursor right after them
+    c.now_ms = 1250;
+    render(Screen::ONLINE, s, c, DisplayPage::TERMINAL);
+    assertTextAt(fb, 0, 46, "45>GET");
+    for (int16_t y = 46; y < 53; y++) TEST_ASSERT_TRUE(rowLit(fb, y, 36, 40));
+    TEST_ASSERT_TRUE(regionDark(fb, 41, 46, 126, 62));
+    // 0.9 s: the whole request and 3 characters of the reply
+    c.now_ms = 1900;
+    render(Screen::ONLINE, s, c, DisplayPage::TERMINAL);
+    assertTextAt(fb, 0, 46, "45>GET VAR ups.load");
     assertTextAt(fb, 0, 54, "  <");
-    TEST_ASSERT_TRUE(regionDark(fb, 18, 54, 126, 62));
 }
 
 void test_nut_terminal_without_traffic(void) {
@@ -1042,7 +1060,7 @@ void test_nut_terminal_without_traffic(void) {
     c.now_ms = 0;
     render(Screen::ONLINE, sample(), c, DisplayPage::TERMINAL);
     TEST_ASSERT_TRUE(regionDark(fb, 6, 13, 126, 62));
-    for (int16_t y = 14; y < 21; y++) TEST_ASSERT_TRUE(rowLit(fb, y, 1, 5));  // cursor alone
+    for (int16_t y = 14; y < 21; y++) TEST_ASSERT_TRUE(rowLit(fb, y, 0, 4));  // cursor alone
 }
 
 // Cells of 2x2 pixels from row 13

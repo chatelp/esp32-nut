@@ -263,11 +263,10 @@ void formatSessionAge(Line out, uint32_t age_s) {
 
 void drawBodyLine(FrameBuffer& fb, uint8_t index, const char* text) { fb.text(0, 14 + index * 8, text); }
 
-// Console block cursor after `chars` characters of the line at y, blinking at 1 Hz
-void drawCursor(FrameBuffer& fb, size_t chars, int16_t y, uint32_t now_ms) {
+// Console block cursor at column x of the line at y, blinking at 1 Hz
+void drawCursor(FrameBuffer& fb, int16_t x, int16_t y, uint32_t now_ms) {
     if ((now_ms / 500) % 2 != 0) return;
-    const int16_t end = static_cast<int16_t>(6 * chars + 1);
-    fb.fillRect(end < FULL - 6 ? end : FULL - 6, y, 5, 7);
+    fb.fillRect(x < FULL - 6 ? x : FULL - 6, y, 5, 7);
 }
 
 // Text centred on column cx, kept on the screen
@@ -371,12 +370,8 @@ void drawOnBattery(FrameBuffer& fb, const DisplayState& s, const ScreenContext& 
         fb.textCentre(56, "SHUTDOWN IMMINENT", band ? Ink::OFF : Ink::ON);
         return;
     }
-    // Mains trace: the history band becomes a dotted line while the mains are absent
-    if (c.history != nullptr) {
-        for (int16_t x = 0; x < FULL; x += 3) fb.setPixel(x, 53);
-    } else {
-        fb.hline(0, 53, FULL);
-    }
+    // Mains trace: a dotted line while the mains are absent
+    for (int16_t x = 0; x < FULL; x += 3) fb.setPixel(x, 53);
     fb.text(0, 55, "OB since");
     formatDuration(line, static_cast<int32_t>(c.on_battery_s));
     fb.textRight(RIGHT, 55, line);
@@ -472,7 +467,8 @@ void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
         last_y = y;
         y += 8;
     }
-    if (last_y >= 0) drawCursor(fb, last_chars, last_y, c.now_ms);
+    // One column right of the last character typed (spec "Boot")
+    if (last_y >= 0) drawCursor(fb, static_cast<int16_t>(6 * last_chars + 1), last_y, c.now_ms);
 }
 
 // No header: a block of 84x39 (clock, moon, status line) that bounces one pixel a minute
@@ -600,12 +596,12 @@ void vuLine(FrameBuffer& fb, float r0, float r1, float degrees) {
     fb.line(a.x, a.y, b.x, b.y);
 }
 
-// Packets 1x3 every 6 pixels on rows 32-34 moving right, or a still dotted cable
+// Packets 2x3 every 6 pixels on rows 32-34 moving right, or a still dotted cable
 void drawCable(FrameBuffer& fb, int16_t x0, int16_t x1, bool flowing, uint32_t phase) {
     for (int16_t x = x0; x <= x1; x++) {
         if (!flowing) {
             if (x % 3 == 0) fb.setPixel(x, 33);
-        } else if ((x - x0 + 6 - static_cast<int16_t>(phase)) % 6 == 0) {
+        } else if ((x - x0 + 6 - static_cast<int16_t>(phase)) % 6 < 2) {
             fb.vline(x, 32, 3);
         }
     }
@@ -684,34 +680,38 @@ void drawEnergyFlow(FrameBuffer& fb, const DisplayState& s, Screen screen, const
     fb.textRight(RIGHT, 56, line);
 }
 
-// The last NUT exchanges as a console, the newest line typed over one second
+// The last NUT exchanges as a console, the newest exchange (request, then reply) typed over
+// one second
 void drawNutTerminal(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c) {
     drawHeader(fb, s, headerFor(screen, s));
     const uint8_t count = s.sys.nut_log_count < DISPLAY_NUT_LOG ? s.sys.nut_log_count : DISPLAY_NUT_LOG;
     int16_t y = 14;
     size_t last_chars = 0;
     int16_t last_y = y;
+    const uint32_t elapsed = c.now_ms - c.terminal_at_ms;
     for (int8_t i = static_cast<int8_t>(count) - 1; i >= 0; i--) {
         const DisplayNutExchange& e = s.sys.nut_log[i];
         Line lines[2];
         snprintf(lines[0], sizeof(Line), "%u>%s", static_cast<unsigned>(e.peer), e.request);
         snprintf(lines[1], sizeof(Line), "  < %s", e.reply);
+        lines[0][LINE_CHARS] = '\0';
+        lines[1][LINE_CHARS] = '\0';
+        const size_t total = strlen(lines[0]) + strlen(lines[1]);
+        // Characters of the exchange shown so far: all but the newest, which types in
+        size_t left = i == 0 && elapsed < 1000 ? total * elapsed / 1000 : total;
         for (uint8_t k = 0; k < 2; k++) {
-            lines[k][LINE_CHARS] = '\0';
-            size_t chars = strlen(lines[k]);
-            const uint32_t elapsed = c.now_ms - c.terminal_at_ms;
-            if (i == 0 && k == 1 && elapsed < 1000) {
-                const size_t typed = chars * elapsed / 1000;
-                chars = typed > 0 ? typed : 1;
-                lines[k][chars] = '\0';
-            }
+            const size_t len = strlen(lines[k]);
+            if (k == 1 && left == 0) break;  // the reply comes once its request is typed
+            const size_t chars = left < len ? left : len;
+            left -= chars;
+            lines[k][chars] = '\0';
             fb.text(0, y, lines[k]);
             last_chars = chars;
             last_y = y;
             y += 8;
         }
     }
-    drawCursor(fb, last_chars, last_y, c.now_ms);
+    drawCursor(fb, static_cast<int16_t>(6 * last_chars), last_y, c.now_ms);
 }
 
 // Cells of 2x2 pixels in rows 13-62

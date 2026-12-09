@@ -1328,6 +1328,7 @@ void USBHostUPS::noteControlResult(esp_err_t err, uint32_t now) {
 }
 
 void USBHostUPS::recoverInterface(const char* why, uint32_t now, bool clear_in_halt) {
+    _recovery_actions++;
     if (!_in_pipe_wanted) {
         // A Q* transport without interrupt IN (US-136): no IN pipe to stop, clear or start,
         // only the driver starts again (the protocol is detected again)
@@ -1722,6 +1723,7 @@ void USBHostUPS::powerCyclePort(uint32_t now) {
     // No other RESTART before the disconnection event; claimInterface() resets it again
     _link.reset(now);
     _stat_port_cycles++;
+    _recovery_actions++;
     cycleRootPort();
 }
 

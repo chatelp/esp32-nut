@@ -46,7 +46,6 @@ are the reference when the two disagree on a pixel.
 | Primitive | Size | Use |
 |---|---|---|
 | Text font | 5×7 glyphs in a 6×8 cell (21 columns), ASCII 32–126 | All labels and values |
-| Text ×2 | 5×7 scaled 2× (10×14, 12 px advance) | Boot title only |
 | Seven-segment, small | 10×18, stroke 2, 14 px advance | Battery charge on the main screen |
 | Seven-segment, large | 16×28, stroke 3, 20 px advance; colon 3×3 dots, 8 px advance | Runtime countdown on battery |
 | Icons | 1-bit bitmaps (bell 7×8, client monitor 7×7, bolt 5×7, warning 9×8) | Header and battery |
@@ -55,7 +54,8 @@ Seven-segment digits are drawn with filled rectangles; segment corners are left 
 digits read as a UPS front-panel LCD. The bitmaps are in the mockup source.
 
 Coordinates below are `x,y` of the top-left pixel; the screen is 0–127 × 0–63. All layouts keep
-column 127 and row 63 free for the pixel shift.
+column 127 and row 63 free for the pixel shift, except the hub of the VU meter, which reaches
+row 63 (its last row is lost in two of the four shift positions).
 
 ## Common header (rows 0–11)
 
@@ -66,7 +66,7 @@ column 127 and row 63 free for the pixel shift.
 | NUT clients | monitor 101,2 + digit 109,2 | number of connected NUT clients |
 | Wi-Fi bars | 4 bars 2 px wide at x 116, 119, 122, 125, heights 2/4/6/8, bottom at row 8 | from RSSI; a dot replaces an unlit bar; a 5×5 cross at 118,1 when the STA link is down |
 | Clock | 49,2, `HH:MM` | local time (`sys.clock_min`, NTP); on every screen with this header; hidden without the time and when the status text ends right of x 45 (OB and LB bands) |
-| Separator | row 11: dashes of 2 lit and 2 dark pixels that move by one pixel to the left at each one-second read of the UPS ("living separator") | only when the header is not inverted; a frozen separator means the firmware is stuck |
+| Separator | row 11: dashes of 2 lit and 2 dark pixels that move by one pixel to the left at each one-second read of the UPS ("living separator"); the mockup animation moves them to the right, the firmware follows this text | only when the header is not inverted; a frozen separator means the firmware is stuck |
 | Inverted header | filled 0,0 127×10, text and icons drawn in black | OB, LB, SETUP AP |
 
 RSSI to bars: ≥ −60 dBm: 4, ≥ −70: 3, ≥ −80: 2, otherwise 1.
@@ -91,7 +91,8 @@ from the current charge to full, one step per second, then restarts.
 The main screen has no network line since 2026-12-09 (variant C of the mockups): the IP, the
 RSSI and the Wi-Fi state are on the Network screen. Wi-Fi lost (UPS fine, STA down): same
 screen, header Wi-Fi cross, clients 0; the Network screen shows `Wi-Fi lost, retry N` in place
-of its `IP` line.
+of its `IP` line. N counts the reconnection attempts (one every 15 s) since the link was lost;
+`, retry N` is left out while N is 0.
 
 ### On battery: `OB DISCHRG`
 
@@ -101,7 +102,7 @@ of its `IP` line.
 | `RT` | 1,16 | label |
 | Countdown | large 7-segment `mm:ss`, centred, top at y 15 | `battery.runtime` |
 | Values row | charge at 0,45; power centred at y 45; `LD n%` right-aligned at 126,45 | `battery.charge`, `ups.realpower`, `ups.load` |
-| Mains trace | dotted row 53 (one pixel every 3) | mains absent |
+| Mains trace | dotted row 53 (one pixel every 3), with or without the power history | mains absent |
 | Outage line | `OB since` at 0,55; elapsed `mm:ss` right-aligned at 126,55 | time since the switch to battery |
 
 The countdown decreases every second locally and is reset to each new `battery.runtime` value
@@ -118,7 +119,9 @@ element of the design.
 Shown when the USB link to the UPS is lost or the data are stale. Normal header (clients, Wi-Fi,
 no bell). Unplugged plug drawing in x 1–46, y 23–38 (cable, plug, socket that moves by 1 px every
 second, small cross between them). Text at x 52: `UPS USB` (y 15), `link lost` (25),
-`since mm:ss` (35), `retry #N` (45). Separator row 53, network line at 55.
+`since mm:ss` (35), `retry #N` (45). Separator row 53, network line at 55. N counts the USB
+recovery actions (interface restarts and USB port power cycles) since the link was lost, or since
+boot when the UPS never answered; the line is left out while N is 0.
 
 ### Access point setup: `SETUP AP`
 
@@ -152,8 +155,9 @@ of 2026-12-08.
 
 - A 5×7 block cursor blinks at 1 Hz one column right of the last character typed.
 - The screen stays up to one second after `ready`, then the normal screen selection applies.
-- A line whose data never comes (no UPS, no Wi-Fi) stays at its dots; the boot screen ends with
-  the steps, as before.
+- A line whose data never comes (no UPS, no Wi-Fi) stays at its dots. The boot screen ends one
+  second after `ready`, or 30 s after boot when a step is still not done: the normal screens then
+  show what is missing (UPS lost, Wi-Fi lost, setup access point).
 
 ### Night clock
 
@@ -207,14 +211,14 @@ Analog dial of `ups.realpower`. Pivot at 63,74 (below the screen). Arc of radius
 +50°; a tick every 50 W from radius 53 (radius 51 every 100 W); labels `0` at 12,47, `200` centred
 at y 26, `400` at 105,47. Full scale is `ups.realpower.nominal` when the UPS reports it, otherwise
 400 W. The needle goes from radius 12 to 52; the hub is a filled 13×5 rectangle at 57,59. The peak
-of the last minute is a 3-pixel mark at radius 58. Bottom line: `<n>W` at 0,56, `pk <n>` (peak)
+of the last minute is a 4-pixel T mark at radius 58, as in the mockup. Bottom line: `<n>W` at 0,56, `pk <n>` (peak)
 right-aligned at 126,56.
 
 #### Energy flow
 
 Pixel-art socket (frame 3,24 19×19), UPS (frame 50,22 27×23 with `UPS` and a 13-pixel battery
 gauge) and computer (screen frame 103,23 23×16, stand and foot). Cables on rows 32–34, x 24–48 and
-79–101: packets 1×3 every 6 pixels move towards the load at a speed proportional to
+79–101: packets 2×3 every 6 pixels move towards the load at a speed proportional to
 `ups.realpower`. Labels at y 48: `output.voltage` under the socket, `battery.charge` under the
 UPS, `ups.realpower` under the computer. Bottom line: `mains` or `from battery` at 0,56,
 `RT <runtime>` right-aligned. On battery the socket is crossed, its cable becomes dotted and
@@ -224,8 +228,8 @@ still, and the header is inverted as everywhere.
 
 The last NUT exchanges as a console, six lines at y 14 to 54: a request line
 `<last byte of the client IP>><command>` (without the UPS name, cut at 21 characters) and a
-reply line `  < <value>`. The newest line is typed in over one second, with a 5×7 block cursor
-blinking at 1 Hz.
+reply line `  < <value>`. The newest exchange is typed in over one second, its request then its
+reply, with a 5×7 block cursor blinking at 1 Hz right after the last character (x = 6 × characters).
 
 #### Game of Life
 
@@ -272,8 +276,9 @@ the trace uses `ups.realpower`, which moves with the load.
   x 122–126, centred on its row; the line stops at x 122. A vertical line at x 124 joins the
   target to row 54, just above `PWR`, to show that the curve is the power.
 - Baseline on row 53, one pixel every 2; a tick on row 52 every 20 columns (10 minutes),
-  counted from the newest sample. Rows 54–55 stay dark above the bottom line.
-- Kept in RAM only (127 bytes); empty after a reboot (the line starts from the right).
+  counted from the newest sample. Row 55 stays dark above the bottom line; row 54 is lit only
+  by the drop line of the target.
+- Kept in RAM only (127 samples of 2 bytes); empty after a reboot (the line starts from the right).
 - On battery the screen changes to the on-battery layout; sampling continues.
 - When the UPS does not report `ups.realpower`, `ups.load` is used instead; with neither, a plain
   separator line is drawn.
@@ -304,7 +309,8 @@ a variant of the main screen, not a separate screen.
 - Double short press (second press within about 400 ms): shows the admin access QR code.
 - Long press (held 2 s): starts or ends the night mode. With the schedule on, the long press
   holds until the next start or end of the scheduled night.
-- When the display is off, a short press turns it on and does not change the page.
+- When the display is off, a short press turns it on and does not change the page. During the
+  night mode this ends the night until the next start or end of the schedule, as a long press does.
 
 ## Night mode
 

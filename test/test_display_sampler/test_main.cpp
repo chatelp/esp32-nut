@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include "display/display_sampler.h"
+#include "RetryCount.h"
 
 // NUT variables to the values of the status display (docs/fork/oled-display.md)
 
@@ -90,6 +91,34 @@ void test_copy_text_bounds(void) {
     TEST_ASSERT_EQUAL_STRING("", out);
 }
 
+// retry #N of the UPS-lost screen: recovery actions since the link was lost
+void test_retry_count_zero_while_the_link_is_up(void) {
+    RetryCount r;
+    TEST_ASSERT_EQUAL_UINT16(0, r.update(true, 0));
+    TEST_ASSERT_EQUAL_UINT16(0, r.update(true, 7));
+}
+
+void test_retry_count_counts_from_the_loss(void) {
+    RetryCount r;
+    r.update(true, 5);
+    TEST_ASSERT_EQUAL_UINT16(0, r.update(false, 5));
+    TEST_ASSERT_EQUAL_UINT16(1, r.update(false, 6));
+    TEST_ASSERT_EQUAL_UINT16(3, r.update(false, 8));
+    TEST_ASSERT_EQUAL_UINT16(0, r.update(true, 8));
+    TEST_ASSERT_EQUAL_UINT16(0, r.update(false, 8));
+    TEST_ASSERT_EQUAL_UINT16(1, r.update(false, 9));
+}
+
+void test_retry_count_counts_from_boot_when_never_up(void) {
+    RetryCount r;
+    TEST_ASSERT_EQUAL_UINT16(2, r.update(false, 2));
+}
+
+void test_retry_count_saturates(void) {
+    RetryCount r;
+    TEST_ASSERT_EQUAL_UINT16(65535, r.update(false, 100000));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_eaton_ellipse_values);
@@ -99,5 +128,9 @@ int main(int, char**) {
     RUN_TEST(test_muted_and_disabled_beeper);
     RUN_TEST(test_long_text_is_truncated);
     RUN_TEST(test_copy_text_bounds);
+    RUN_TEST(test_retry_count_zero_while_the_link_is_up);
+    RUN_TEST(test_retry_count_counts_from_the_loss);
+    RUN_TEST(test_retry_count_counts_from_boot_when_never_up);
+    RUN_TEST(test_retry_count_saturates);
     return UNITY_END();
 }

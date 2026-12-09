@@ -82,6 +82,7 @@ void WifiStaLink::loop(uint32_t now) {
 
     if (currentStatus == WL_CONNECTED) {
         m_lastConnectionAttempt = now; // Reset attempt timer while connected
+        m_retries = 0;
     }
 
     // Gestione riconnessione e fallback
@@ -92,6 +93,7 @@ void WifiStaLink::loop(uint32_t now) {
             // Forza una nuova connessione
             WiFi.disconnect();
             WiFi.begin(m_ssid.c_str(), m_password.c_str());
+            if (m_retries < 0xFFFF) m_retries++;
         }
     }
 }
@@ -119,6 +121,7 @@ void WifiStaLink::linkInfo(NetLinkInfo& out) const {
     if (!isConnected()) {
         out.state = NetLinkState::CONNECTING;
         out.ssid = m_ssid; // the network it is joining
+        out.retries = m_retries;
         return;
     }
     out.state = NetLinkState::CONNECTED;

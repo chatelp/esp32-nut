@@ -2,6 +2,7 @@
 #define WIFI_LINKS_H
 
 #include <Arduino.h>
+#include <atomic>
 #include <WiFi.h>
 #include "INetLink.h"
 #include "StaticIp.h"
@@ -36,6 +37,8 @@ private:
     wl_status_t m_lastStatus;
     uint32_t m_lastConnectionAttempt;
     uint32_t m_lastDisconnectTime;
+    // Reconnection attempts since the link was lost (status display); read by linkInfo()
+    std::atomic<uint16_t> m_retries{0};
 };
 
 // Configuration access point (first setup, double reset), with the captive portal

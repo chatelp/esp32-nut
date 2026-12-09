@@ -5,6 +5,7 @@
 #include "board/board.h"
 #include "board/display_settings.h"
 #include "DisplayController.h"
+#include "RetryCount.h"
 #include "display/ssd1306_panel.h"
 
 class IUSBHostUPS;
@@ -90,6 +91,7 @@ private:
     bool _needs_frame = false;
     bool _ups_ok = false;
     uint32_t _ups_lost_ms = 0;
+    RetryCount _usb_retry;
 };
 
 #endif // DISPLAY_SERVICE_H

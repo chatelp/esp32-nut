@@ -23,6 +23,9 @@ public:
     bool isConnected() const override = 0;
 
     virtual const HIDUsageDef* getUsageDef(uint32_t usage) const = 0;
+    // Recovery actions since boot (interface restarts, USB port power cycles), any task: the
+    // status display counts them from the loss of the link (retry #N)
+    virtual uint32_t recoveryActions() const { return 0; }
 
     // Control of the attached driver; the USB host reads it from the driver
     virtual const IUpsControl& activeControl() const { return HidControl::instance(); }

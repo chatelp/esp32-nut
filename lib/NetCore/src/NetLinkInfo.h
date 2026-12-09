@@ -25,6 +25,7 @@ struct NetLinkInfo {
     bool has_rssi = false;
     uint16_t link_speed_mbps = 0;      // Ethernet, 0 = unknown
     bool full_duplex = false;
+    uint16_t retries = 0;              // Wi-Fi: reconnection attempts since the link was lost
 };
 
 #endif // NET_LINK_INFO_H
