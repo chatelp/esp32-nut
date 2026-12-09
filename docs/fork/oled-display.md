@@ -216,6 +216,29 @@ generation every half second. At each generation `round(ups.load / 6)` gliders a
 random places. The grid is seeded again when fewer than 60 cells live and when `ups.status`
 changes.
 
+### Admin access QR code
+
+Outside the cycle: a double short press of BOOT shows it for 60 s, so it needs someone in front
+of the UPS. No header. A QR code of version 2 (25×25 modules), 2×2 pixels per module, at x 4–53,
+y 7–56, with the dark screen as quiet zone. Right column at x 62: `ADMIN` (y 3), `scan me` (y 12),
+the remaining display time `0:SS` in small 7-segment at y 25, `one use` (y 47), `2 min` (y 56).
+
+- The QR encodes `HTTP://<ip>/Q/<TOKEN>` in alphanumeric mode (upper case, so that version 2
+  holds it). The token is new at each display, random (`esp_random`), at least 12 base-32
+  characters, valid once and for 2 minutes from the display.
+- The web route exchanges a valid token for a normal admin session cookie, the same as after a
+  login with the password, then forgets the token. An expired or used token gets the login page.
+- After the exchange the screen shows `ADMIN OPENED`, `from <client IP>`, `session as admin`,
+  `link now used up` for 5 s, then returns to the previous screen.
+- The QR is drawn at the day brightness, also during the night mode. An alert replaces it at
+  once and cancels the token.
+- The double press must be told apart from a single press: a single press waits for the double
+  press window (about 400 ms) before it changes the page.
+- The QR encoder is new code or a new dependency; a dependency needs the maintainer's agreement.
+- Security: anyone who sees the screen during the 60 s can open an admin session. The token is
+  single-use and short-lived, so a photo of the screen is useless after 2 minutes or after one
+  use. The setting can turn the feature off.
+
 ## Power history
 
 The band right of the load value is an oscilloscope of real NUT data; it replaces the load bar of
@@ -257,6 +280,7 @@ a variant of the main screen, not a separate screen.
 
 - Short press (debounced, released before 2 s): next enabled screen, Main › Network › NUT ›
   System › VU meter › Energy flow › NUT terminal › Game of Life › Main.
+- Double short press (second press within about 400 ms): shows the admin access QR code.
 - Long press (held 2 s): starts or ends the night mode. With the schedule on, the long press
   holds until the next start or end of the scheduled night.
 - When the display is off, a short press turns it on and does not change the page.
@@ -299,6 +323,7 @@ A new "Display" card behind the login, with these settings stored in the configu
 | Night mode | display off / brightness level 1 | display off |
 | Night schedule | on / off, start and end time | off, 22:00 to 07:00 |
 | After a page change | back after 30 s, back after 5 min, stay, carousel (10 s per screen) | back after 30 s |
+| Admin access QR code | on / off | on |
 | Secondary screens | one switch per screen (Network, NUT, System, VU meter, Energy flow, NUT terminal, Game of Life) | all on |
 
 Each switch of a secondary screen shows a thumbnail of that screen next to it (a static picture
@@ -317,6 +342,7 @@ of the mockup), so that the user sees what it enables.
 | Last six NUT requests and replies | `NUTServer` | new ring buffer |
 | Peak power of the last minute | display sampler | new |
 | Full scale of the VU meter | `ups.realpower.nominal` | exists when the UPS reports it |
+| Admin access token, its time and its use | web server | new route and token store |
 
 ## Implementation notes
 

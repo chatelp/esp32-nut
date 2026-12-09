@@ -138,6 +138,12 @@ td:first-child{font-weight:700;white-space:nowrap}
 </div></section>
 
 <section class="band"><div class="wrap">
+<h2>Accès admin par QR-code</h2>
+<p>Hors du cycle : un double appui court sur BOOT l'affiche, il faut donc être devant l'onduleur. À la luminosité de jour, même la nuit, pour que le téléphone le lise. Une alerte le remplace aussitôt (et annule le jeton).</p>
+<div class="grid" id="qr"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
 <h2>Règles d'affichage</h2>
 <div class="rules">
 <div><h3>Priorité des écrans</h3><ul>
@@ -170,6 +176,7 @@ td:first-child{font-weight:700;white-space:nowrap}
 <div class="row"><span>Rotation · Pixel shift</span><span>0° / 180° · on (default)</span></div>
 <div class="row"><span>Night mode</span><span>display off (default) / level 1</span></div>
 <div class="row"><span>Night schedule</span><span>off (default), 22:00 → 07:00</span></div>
+<div class="row"><span>Admin access QR code (double press of BOOT)</span><span>on (default)</span></div>
 <div class="row"><span>After a BOOT page change</span><span><select aria-label="After a BOOT page change"><option>Back to main after 30 s (default)</option><option>Back to main after 5 min</option><option>Stay on the page</option><option>Carousel, 10 s per screen</option></select></span></div>
 <div class="row" style="border-bottom:0"><span>Screens in the BOOT cycle</span><span>the main screen is always on</span></div>
 <div class="thumbs" id="thumbs"></div>
@@ -343,6 +350,19 @@ const FUN=[
 {t:'Flux d\'énergie animé',c:'écran geek',d:'Secteur, onduleur et PC en pixel art ; des paquets circulent dans les câbles, d\'autant plus vite que la puissance est haute. Sur batterie (alterné ici toutes les 6 s), la prise est barrée et le flux part de la batterie.',data:'Tout existe : ups.status, battery.charge, ups.realpower, battery.runtime, output.voltage.',burn:'Moyen : les trois icônes sont fixes ; le décalage les couvre, les paquets bougent.',r:flow},
 {t:'Terminal NUT',c:'écran geek',d:'Le vrai trafic du serveur NUT qui défile comme une console : dernier octet de l\'IP du client, commande (sans le nom d\'UPS, pour tenir en 21 colonnes) et réponse, tapée caractère par caractère, curseur clignotant.',data:'Nouveau : NUTServer garde les 6 dernières commandes et réponses (environ 6 × 44 octets).',burn:'Faible : le texte change sans cesse.',r:term},
 {t:'Jeu de la vie',c:'écran geek',d:'Automate de Conway en cellules de 2×2 pixels. Des planeurs sont injectés à chaque pas, en nombre proportionnel à ups.load : plus le PC travaille, plus la colonie s\'agite. Réensemencé quand elle s\'éteint ou quand ups.status change.',data:'ups.load et ups.status existent ; grille de 63 × 25 cellules, 200 octets.',burn:'Excellent : aucun pixel fixe hors en-tête.',r:lifeScreen}];
+// QR version 2 (25x25 modules), illustrative: real finder, timing and alignment patterns, random data
+const QRM=(()=>{const n=25,m=[],r=rng(4242);for(let y=0;y<n;y++){m.push([]);for(let x=0;x<n;x++)m[y].push(r()<.5?1:0)}
+const fin=(ox,oy)=>{for(let y=-1;y<8;y++)for(let x=-1;x<8;x++){const X=ox+x,Y=oy+y;if(X<0||Y<0||X>=n||Y>=n)continue;const ring=Math.max(Math.abs(x-3),Math.abs(y-3));m[Y][X]=ring===4?0:ring===3?1:ring===2?0:1}};
+fin(0,0);fin(18,0);fin(0,18);for(let i=8;i<17;i++){m[6][i]=i%2?0:1;m[i][6]=i%2?0:1}
+for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const ring=Math.max(Math.abs(x),Math.abs(y));m[18+y][18+x]=ring===1?0:1}m[17][8]=1;return m})();
+function qrScreen(fb,f,o={}){const left=60-sec(f)%60,s0=sec(f);
+if(o.used){fb.text(1,2,'ADMIN OPENED');fb.hl(0,11,127);fb.text(0,20,'from 192.168.1.20');fb.text(0,32,'session as admin');fb.text(0,44,'link now used up');return}
+// dark quiet zone: QR modules 2x2 at x 4..53, y 7..56
+QRM.forEach((row,y)=>row.forEach((v,x)=>{if(v)fb.rect(4+x*2,7+y*2,2,2)}));
+fb.text(62,3,'ADMIN');fb.text(62,12,'scan me');fb.big(62,25,'0:'+String(left).padStart(2,'0'),10,18,2);fb.text(62,47,'one use');fb.text(62,56,'2 min')}
+const QR=[
+{t:'Accès admin par QR-code',c:'double appui BOOT',d:'Un double appui court sur BOOT affiche pendant 60 s un QR-code qui ouvre une session admin complète dans le navigateur du téléphone, sans identifiant ni mot de passe. Le lien porte un jeton aléatoire neuf à chaque affichage, valable une seule fois et 2 min. QR illustratif : il ne se scanne pas, le firmware générera le vrai.',data:'Nouveau : jeton aléatoire (esp_random), sa date, et une route web qui l\'échange contre un cookie de session. Un encodeur QR (version 2, 25×25 modules, 2 px par module).',burn:'Aucun : 60 s au plus.',r:qrScreen},
+{t:'Après le scan',c:'5 s',d:'Dès que le jeton a servi, l\'écran le confirme avec l\'IP du téléphone pendant 5 s, puis revient à l\'écran précédent. Un second scan du même QR est refusé.',data:'IP du client web qui a utilisé le jeton.',burn:'Aucun.',r:(fb,f)=>qrScreen(fb,f,{used:true})}];
 const LV=[0,.2,.38,.58,.8,1];
 let lvl=2,shift=true,frame=0,cal=1;
 try{cal=(+localStorage.getItem('oledCal')||100)/100}catch(e){}
@@ -351,7 +371,7 @@ document.documentElement.style.setProperty('--cal',cal);
 const cards=[];
 function mk(root,list){root.innerHTML=list.map(s=>`<article class="card"><div class="mod"><i class="hole h1"></i><i class="hole h2"></i><i class="hole h3"></i><i class="hole h4"></i><div class="pins"><span></span><span></span><span></span><span></span></div><div class="lbl"><i>GND</i><i>VCC</i><i>SCL</i><i>SDA</i></div><div class="glass"><canvas width="1" height="1" role="img" aria-label="Écran ${s.t}"></canvas></div></div><h3>${s.tag?`<span class="tag">${s.tag}</span>`:''}${s.t}${s.c?`<code>${s.c}</code>`:''}</h3><p>${s.d}</p>${s.data?`<dl><dt>Données</dt><dd>${s.data}</dd><dt>Marquage</dt><dd>${s.burn}</dd></dl>`:''}</article>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:list[i]}))}
-mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);
+mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);mk(document.getElementById('qr'),QR);
 {const TH=[['Network',GEEK[4]],['NUT',GEEK[5]],['System',GEEK[6]],['VU meter',FUN[0]],['Energy flow',FUN[1]],['NUT terminal',FUN[2]],['Game of Life',FUN[3]]];const root=document.getElementById('thumbs');
 root.innerHTML=TH.map(([n])=>`<label><span><input type="checkbox" checked> ${n}</span><div class="tg"><canvas width="1" height="1" role="img" aria-label="Aperçu ${n}"></canvas></div></label>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:TH[i][1]}))}
