@@ -133,9 +133,26 @@ fill 6,30 up to 115×7; percentage centred at y 43; `do not unplug` centred at y
 
 ### Boot
 
-`ESP32 NUT` in text ×2 centred at y 4; `v<version> chatelp` centred at y 22; three steps at
-x 8, y 35/44/53 (`USB host`, `Wi-Fi`, `NUT server`), each with a right-aligned state at x 118:
-animated dots while in progress, `ok` when done.
+A retro console, chosen on 2026-12-09 (variant 3 of the mockups). It replaces the boot screen
+of 2026-12-08.
+
+- Inverted title band 0,0 127×9 with `ESP32 NUT v<version>` in black at 1,1.
+- Then one line every 8 rows from y 10 (six lines at most, y 10 to 50), each typed in at
+  4 characters per frame of 125 ms when it appears:
+
+| Line | Appears when | End of line |
+|---|---|---|
+| `usb host` | at once | dots growing while in progress; padded with `.` to 19 columns then `ok` when the USB step is done |
+| `ups <ups.mfr> <ups.model>` (cut at 21 characters) | the UPS is identified | none |
+| `wifi <ssid>` | the Wi-Fi step starts | dots, then `ok` as for USB |
+| `ip <ip>` | the STA link has an address | none |
+| `nut :<port>` | the NUT step starts | dots, then `ok` as for USB |
+| `ready` | the three steps are done | none |
+
+- A 5×7 block cursor blinks at 1 Hz one column right of the last character typed.
+- The screen stays up to one second after `ready`, then the normal screen selection applies.
+- A line whose data never comes (no UPS, no Wi-Fi) stays at its dots; the boot screen ends with
+  the steps, as before.
 
 ### Night clock
 
