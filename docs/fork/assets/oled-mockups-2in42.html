@@ -120,7 +120,7 @@ td:first-child{font-weight:700;white-space:nowrap}
 <div class="tbl"><table>
 <thead><tr><th>Piste</th><th>Écran</th><th>Données</th><th>Marquage</th><th>Coût firmware</th></tr></thead>
 <tbody>
-<tr><td>A · Horloge</td><td>Principal, en-tête</td><td><span class="ok">existe</span> : <code>sys.clock_min</code> (NTP)</td><td>Faible : 5 caractères qui changent chaque minute, couverts par le décalage</td><td>Très faible</td></tr>
+<tr><td>A · Horloge</td><td>En-tête de tous les écrans (sauf bandeaux OB et LB)</td><td><span class="ok">existe</span> : <code>sys.clock_min</code> (NTP)</td><td>Faible : 5 caractères qui changent chaque minute, couverts par le décalage</td><td>Très faible</td></tr>
 <tr><td>B · Historique en grand</td><td>Principal, bas</td><td><span class="ok">existe</span> : <code>PowerHistory</code> ; 101 points au lieu de 127, un toutes les 36 s</td><td>Faible : la courbe bouge ; ligne de base en pointillés</td><td>Faible</td></tr>
 <tr><td>C · Horloge de nuit</td><td>Nuit (niveau 1)</td><td><span class="ok">existe</span> : heure, <code>ups.status</code>, charge, puissance</td><td>Le meilleur : le bloc dérive d'1 px par minute sur tout l'écran</td><td>Faible, un écran de plus</td></tr>
 <tr><td>D · Graphe RSSI</td><td>Réseau 2/4</td><td><span class="new">à échantillonner</span> : RSSI toutes les 10 s, 87 octets</td><td>Faible : courbes mobiles, texte couvert par le décalage</td><td>Faible</td></tr>
@@ -284,19 +284,19 @@ const NIGHT=[
 {t:'Alerte pendant la nuit',c:'OB DISCHRG',lv:'day',d:'Coupure secteur à 3 h du matin : l\'écran passe aussitôt à la luminosité de jour, quel que soit le mode nuit, puis revient à la nuit au retour du secteur.',r:(fb,f)=>ob(fb,f,{st:'OB DISCHRG',pct:96,rt:1210,w:121,ld:18,since:12})},
 {t:'Horloge de nuit',c:'piste C',lv:1,tag:'C',d:'Variante du niveau 1 : une horloge 7 segments et une ligne d\'état, qui dérivent lentement sur tout l\'écran (accéléré ici).',r:(fb,f)=>nightClock(fb,f,{fast:true})}];
 const GEEK=[
-{t:'Horloge dans l\'en-tête',c:'principal',tag:'A',d:'L\'heure locale au centre de l\'en-tête, vide aujourd\'hui entre le code d\'état et la cloche. Masquée quand le code d\'état est trop long (bandeaux OB et LB).',data:'sys.clock_min, déjà dans DisplayState (NTP). Rien sans heure NTP.',burn:'Faible.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27'})},
+{t:'Horloge dans l\'en-tête',c:'tous les écrans',tag:'A',d:'L\'heure locale au centre de l\'en-tête, vide aujourd\'hui entre le code d\'état et la cloche. Masquée quand le code d\'état est trop long (bandeaux OB et LB).',data:'sys.clock_min, déjà dans DisplayState (NTP). Rien sans heure NTP.',burn:'Faible.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27'})},
 {t:'Historique en grand',c:'principal',tag:'B',d:'La barre de charge laisse place à une courbe de puissance de 12 lignes au lieu de 5 : 101 points d\'environ 36 s, soit 1 h, avec un repère toutes les 10 min. La charge reste en chiffres à gauche.',data:'PowerHistory existant, même échantillonnage, une autre largeur.',burn:'Faible : ligne de base en pointillés.',r:(fb,f)=>ol(fb,f,{...MAIN,bigHist:true})},
 {t:'Séparateur vivant',c:'toutes les pages',tag:'G',d:'La ligne pleine sous l\'en-tête devient un pointillé qui avance d\'1 pixel à chaque lecture de l\'onduleur. S\'il se fige, le firmware est bloqué : un battement de cœur visible.',data:'Aucune nouvelle : le tic de lecture d\'1 s.',burn:'Améliore : supprime la seule ligne allumée en permanence.',r:(fb,f)=>ol(fb,f,{...MAIN,march:true})},
 {t:'A + B + G ensemble',c:'principal',tag:'A B G',d:'Les trois pistes de l\'écran principal combinées, pour juger de la densité.',data:'Voir A, B et G.',burn:'Faible.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27',bigHist:true,march:true})},
-{t:'Réseau avec graphe RSSI',c:'BOOT, 2/4',tag:'D',d:'La ligne RSSI devient un graphe des 15 dernières minutes, valeur à droite. Le canal passe à droite du SSID. On voit les creux quand le micro-ondes tourne.',data:'net.rssi_dbm existe ; nouveau tampon de 87 valeurs, une toutes les 10 s.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});
+{t:'Réseau avec graphe RSSI',c:'BOOT, 2/4',tag:'D',d:'Horloge dans l\'en-tête comme sur l\'écran principal. La ligne RSSI devient un graphe des 15 dernières minutes, valeur à droite. Le canal passe à droite du SSID. On voit les creux quand le micro-ondes tourne.',data:'net.rssi_dbm existe ; nouveau tampon de 87 valeurs, une toutes les 10 s.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{clock:'14:27',wifi:3,cl:2,beep:true});
 fb.text(0,14,'SSID Maison');fb.textR(126,14,'ch 6');fb.text(0,22,'IP   192.168.1.39');fb.text(0,30,'GW   192.168.1.1');
 const off=Math.floor(f/4)%300;fb.plot(0,39,45,RSSI.slice(off,off+87),10);fb.textR(126,38,Math.round(RSSI[off+86])+'dBm');
 fb.text(0,47,'MAC 34:85:18:9C:4E:21');fb.text(0,55,'NUT 3 clients');fb.textR(126,55,'2/4')}},
-{t:'Page NUT',c:'BOOT, 3/4',tag:'E',d:'Nouvelle page : les clients connectés (IP et durée de session, « +N » au-delà de trois), le débit de requêtes sur 15 min et le total depuis le démarrage.',data:'IP des sessions : déjà dans NUTServer, à exposer. Nouveau : heure de connexion par session, compteur de requêtes, tampon de 87 valeurs par minute.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:3,beep:true});const s0=sec(f);
+{t:'Page NUT',c:'BOOT, 3/4',tag:'E',d:'Nouvelle page : les clients connectés (IP et durée de session, « +N » au-delà de trois), le débit de requêtes sur 15 min et le total depuis le démarrage.',data:'IP des sessions : déjà dans NUTServer, à exposer. Nouveau : heure de connexion par session, compteur de requêtes, tampon de 87 valeurs par minute.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{clock:'14:27',wifi:3,cl:3,beep:true});const s0=sec(f);
 [['192.168.1.20','2h14'],['192.168.1.31','17:'+String(42+s0%18).padStart(2,'0')],['192.168.1.45','00:'+String(8+s0%50).padStart(2,'0')]].forEach(([ip,a],i)=>{fb.text(0,14+i*8,ip);fb.textR(126,14+i*8,a)});
 const off=Math.floor(f/4)%300,w=REQ.slice(off,off+87);fb.plot(0,39,45,w,10);fb.textR(126,38,Math.round(w[86])+'/min');
 fb.text(0,47,'req total '+(48213+s0));fb.text(0,55,'NUT :3493');fb.textR(126,55,'3/4')}},
-{t:'Système : uptime et température',c:'BOOT, 4/4',tag:'F',d:'L\'uptime en jours en 7 segments, la température de la puce sur 70 min à droite. Le modèle d\'onduleur passe en pied de page ; le bip est déjà dans l\'en-tête, et VID:PID reste dans le Web UI.',data:'uptime_s, chip_temp_c, free_heap_kb existent ; nouveau tampon de 69 valeurs, une par minute.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});const s0=sec(f);
+{t:'Système : uptime et température',c:'BOOT, 4/4',tag:'F',d:'L\'uptime en jours en 7 segments, la température de la puce sur 70 min à droite. Le modèle d\'onduleur passe en pied de page ; le bip est déjà dans l\'en-tête, et VID:PID reste dans le Web UI.',data:'uptime_s, chip_temp_c, free_heap_kb existent ; nouveau tampon de 69 valeurs, une par minute.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{clock:'14:27',wifi:3,cl:2,beep:true});const s0=sec(f);
 fb.big(0,14,'12',10,18,2);fb.text(27,25,'d');fb.text(0,35,'04:17:'+String(s0%60).padStart(2,'0'));
 const off=Math.floor(f/4)%300,w=TEMP.slice(off,off+69);fb.textR(126,14,'CPU '+Math.round(w[68])+'C');fb.plot(58,24,39,w,4);
 fb.text(0,45,'FW 1.22.0');fb.textR(126,45,'heap 182k');fb.text(0,55,'Ellipse ECO 650');fb.textR(126,55,'4/4')}},
@@ -305,7 +305,7 @@ fb.text(0,45,'FW 1.22.0');fb.textR(126,45,'heap 182k');fb.text(0,55,'Ellipse ECO
 const RAD=Math.PI/180,PIV=[63,74],WMAX=400;
 const pol=(r,deg)=>[PIV[0]+r*Math.sin(deg*RAD),PIV[1]-r*Math.cos(deg*RAD)];
 const wAng=w=>-50+100*Math.max(0,Math.min(WMAX,w))/WMAX;
-function vu(fb,f){hdr(fb,'OL',{wifi:3,cl:2,beep:true,march:true},f);
+function vu(fb,f){hdr(fb,'OL',{clock:'14:27',wifi:3,cl:2,beep:true,march:true},f);
 for(let a=-50;a<=50;a+=.5){const[x,y]=pol(56,a);fb.px(Math.round(x),Math.round(y))}
 for(let w=0;w<=WMAX;w+=50){const a=wAng(w),[x0,y0]=pol(56,a),[x1,y1]=pol(w%100?53:51,a);fb.line(x0,y0,x1,y1)}
 fb.text(12,47,'0');fb.textC(26,'200');fb.text(105,47,'400');
@@ -314,7 +314,7 @@ const ap=wAng(pk),[px,py]=pol(58,ap);fb.px(Math.round(px),Math.round(py));fb.px(
 const a=wAng(w),[nx,ny]=pol(52,a),[bx,by]=pol(12,a);fb.line(bx,by,nx,ny);fb.rect(PIV[0]-6,59,13,5);
 fb.text(0,56,Math.round(w)+'W');fb.textR(126,56,'pk '+pk)}
 const PLUG=['#######','#.....#','#.#.#.#','#.#.#.#','#.....#','#..#..#','#.....#','#######'];
-function flow(fb,f){const s0=sec(f),ob=s0%12>=6;hdr(fb,ob?'OB DISCHRG':'OL',{inv:ob,wifi:3,cl:2,beep:true},f);
+function flow(fb,f){const s0=sec(f),ob=s0%12>=6;hdr(fb,ob?'OB DISCHRG':'OL',{clock:'14:27',inv:ob,wifi:3,cl:2,beep:true},f);
 // mains socket, UPS box with battery, PC
 fb.frame(3,24,19,19);fb.rect(8,30,2,5);fb.rect(15,30,2,5);fb.rect(11,37,3,2);
 if(ob){fb.line(1,22,23,44);fb.line(23,22,1,44)}
@@ -327,12 +327,12 @@ lane(24,48,!ob);lane(79,101,true);
 fb.textC(48,'');fb.text(ob?6:1,48,ob?'off':'230V');fb.text(ob?54:52,48,ob?'87%':'100%');fb.text(103,48,ob?'124W':'112W');
 fb.text(0,56,ob?'from battery':'mains');fb.textR(126,56,ob?'RT 18:32':'RT 20:50')}
 const TERM=[['20','GET ups.status','OL'],['31','GET battery.charge','100'],['45','GET ups.realpower','112'],['20','GET ups.load','17'],['31','GET battery.runtime','1250'],['45','LIST VAR','110 vars'],['20','GET ups.mfr','EATON']];
-function term(fb,f){hdr(fb,'OL',{wifi:3,cl:3,beep:true,march:true},f);const s0=sec(f),lines=[];
+function term(fb,f){hdr(fb,'OL',{clock:'14:27',wifi:3,cl:3,beep:true,march:true},f);const s0=sec(f),lines=[];
 for(let n=s0-6;n<=s0;n++){const t=TERM[((Math.floor(n/2))%TERM.length+TERM.length)%TERM.length];lines.push(n%2===0?(t[0]+'>'+t[1]).slice(0,21):'  < '+t[2])}
 const vis=lines.slice(-6);vis.forEach((l,i)=>{const last=i===vis.length-1;const shown=last?l.slice(0,Math.min(l.length,(f%8)*3+3)):l;fb.text(0,14+i*8,shown);
 if(last&&f%8<4){const cx=Math.min(126,shown.length*6);fb.rect(cx,14+i*8,5,7)}})}
 let life=null,lifeF=-1;
-function lifeScreen(fb,f){hdr(fb,'OL',{wifi:3,cl:2,beep:true},f);const w=63,h=25,load=17;
+function lifeScreen(fb,f){hdr(fb,'OL',{clock:'14:27',wifi:3,cl:2,beep:true},f);const w=63,h=25,load=17;
 const step=Math.floor(f/4);if(!life||step<lifeF){const r=rng(1250);life=new Uint8Array(w*h);for(let i=0;i<w*h;i++)life[i]=r()<.22?1:0;lifeF=0}
 while(lifeF<step){const r=rng(lifeF*7+3),n=new Uint8Array(w*h);let alive=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let c=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(i||j)c+=life[((y+j+h)%h)*w+(x+i+w)%w];const v=life[y*w+x];n[y*w+x]=(c===3||(v&&c===2))?1:0;alive+=n[y*w+x]}
 for(let k=0;k<Math.round(load/6);k++){const x=Math.floor(r()*(w-3)),y=Math.floor(r()*(h-3));[[1,0],[2,1],[0,2],[1,2],[2,2]].forEach(([a,b])=>n[(y+b)*w+x+a]=1)}
