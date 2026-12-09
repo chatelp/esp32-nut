@@ -9,13 +9,19 @@ date: 2026-12-08
 # OLED status display
 
 This document specifies what the optional OLED display of the bridge shows. It is the visual design
-approved on 2026-12-08; the implementation follows it. The interactive mockups (true 128×64
-pixels, animated) are in [oled-mockups.html](assets/oled-mockups.html); they draw every screen with
-the same coordinates as this document and are the reference when the two disagree on a pixel.
+approved on 2026-12-08 and extended on 2026-12-09 (geek extras, secondary screens, night clock);
+the implementation follows it. The interactive mockups (true 128×64 pixels, animated) are in
+[oled-mockups.html](assets/oled-mockups.html) for the screens of 2026-12-08 and in
+[oled-mockups-2in42.html](assets/oled-mockups-2in42.html) for the 2.42" panel, the night mode and
+the extensions of 2026-12-09. They draw every screen with the same coordinates as this document and
+are the reference when the two disagree on a pixel.
 
 ## Hardware and scope
 
-- Panel: SunFounder 0.96" SSD1306, 128×64, monochrome **blue**, I²C address `0x3C`.
+- Panel: 2.42" module "2.42OLED-IIC VER 1.1", SSD1309 controller (SSD1306 command set), 128×64,
+  monochrome **white**, I²C address `0x3C`, mounted on the front of the UPS. Active area about
+  55 × 27.5 mm (typical value), so a pixel is about 0.43 mm. The first 0.96" SSD1306 blue panel
+  was defective and is no longer used; the layouts are the same on both.
 - Wiring on the reference board: SDA GPIO 8, SCL GPIO 9, 3V3, GND.
 - Button: the board's **BOOT** button (GPIO 0, active low, external pull-up). GPIO 0 is a strapping
   pin only at reset; the firmware does not use it at run time today. RST cannot be used.
@@ -27,7 +33,9 @@ the same coordinates as this document and are the reference when the two disagre
 
 ## Design principles
 
-- One main screen, readable at a glance; no rotating pages.
+- One main screen, readable at a glance. Secondary screens are opt-in, reached with the BOOT
+  button or an optional carousel, and every screen keeps the common header so that the UPS status
+  stays visible.
 - Status labels are raw NUT `ups.status` codes (`OL`, `OL CHRG`, `OB DISCHRG`, `OB DISCHRG LB`).
   Device states with no NUT code use short English labels (`DATA-STALE`, `SETUP AP`, `OTA UPDATE`).
 - Always on and dimmed by default; nothing large stays lit in normal operation (inverted bands
@@ -57,7 +65,8 @@ column 127 and row 63 free for the pixel shift.
 | Beeper bell | 91,1 (7×8) | `ups.beeper.status`; struck through when disabled; hidden when unknown |
 | NUT clients | monitor 101,2 + digit 109,2 | number of connected NUT clients |
 | Wi-Fi bars | 4 bars 2 px wide at x 116, 119, 122, 125, heights 2/4/6/8, bottom at row 8 | from RSSI; a dot replaces an unlit bar; a 5×5 cross at 118,1 when the STA link is down |
-| Separator | row 11, full width | only when the header is not inverted |
+| Clock | 49,2, `HH:MM` | local time (`sys.clock_min`, NTP); on every screen with this header; hidden without the time and when the status text ends right of x 45 (OB and LB bands) |
+| Separator | row 11: dashes of 2 lit and 2 dark pixels that move by one pixel to the left at each one-second read of the UPS ("living separator") | only when the header is not inverted; a frozen separator means the firmware is stuck |
 | Inverted header | filled 0,0 127×10, text and icons drawn in black | OB, LB, SETUP AP |
 
 RSSI to bars: ≥ −60 dBm: 4, ≥ −70: 3, ≥ −80: 2, otherwise 1.
@@ -73,8 +82,8 @@ RSSI to bars: ≥ −60 dBm: 4, ≥ −70: 3, ≥ −80: 2, otherwise 1.
 | `RT` + runtime | label 82,13; value right-aligned to x 126 | `battery.runtime`, `mm:ss`, `NhMM` from one hour |
 | Power | right-aligned at 126,22, `112 W` | `ups.realpower` |
 | Output voltage | right-aligned at 126,31, `230 V` | `output.voltage` |
-| Load bar | `LD` at 0,40; frame 14,39 88×9; fill 16,41 up to 84×5; value right-aligned at 126,40 | `ups.load` |
-| Power history | rows 49–53 (see "Power history") | `ups.realpower` |
+| Load | `LD` at 0,40; value `n%` at 0,48 | `ups.load` |
+| Power history | x 26–126, rows 40–53 (see "Power history") | `ups.realpower` |
 | Network line | IP at 0,55; RSSI right-aligned at 126,55 (`-58dBm`) | STA IP, RSSI |
 
 `OL CHRG`: same layout; the bolt bitmap is XOR-drawn in the battery at 9,18 and the fill grows
@@ -128,34 +137,108 @@ fill 6,30 up to 115×7; percentage centred at y 43; `do not unplug` centred at y
 x 8, y 35/44/53 (`USB host`, `Wi-Fi`, `NUT server`), each with a right-aligned state at x 118:
 animated dots while in progress, `ok` when done.
 
-### Button pages: Network (2/3) and System (3/3)
+### Night clock
 
-Both keep the common header, so the UPS status stays visible. Body lines at x 0, y 14/22/30/38/46,
-bottom line at y 55 with the page number right-aligned at 126.
+Replaces the main screen while the night mode runs at brightness level 1 (not while it turns the
+display off). No header. A block of 84×39 pixels: `HH:MM` in large 7-segment at its top-left;
+below it at +32 rows, the moon bitmap (7×7) at +2 and `<ups.status> <charge>% <realpower>W` at +12
+(for example `OL 100% 112W`). The block moves by one pixel every minute, bouncing inside
+x 0–42 and y 0–24. Without the time, `--:--` is drawn.
 
-| Network | System |
-|---|---|
-| `SSID <ssid>` | `FW   v<version>` |
-| `IP   <ip>` | `UP   <d>d hh:mm:ss` |
-| `GW   <gateway>` | `CPU  <t>C  heap <n>k` (chip temperature, free heap) |
-| `RSSI <dBm>  ch <channel>` | `UPS  <ups.model>` (truncated to 16 characters) |
-| `MAC <mac>` | `USB  <vid>:<pid> <ups.mfr>` |
-| `NUT <n> clients` · `2/3` | `beeper <ups.beeper.status>` · `3/3` |
+### Secondary screens
+
+Reached with the BOOT button in this order, each one enabled or disabled in the web UI:
+Network › NUT › System › VU meter › Energy flow › NUT terminal › Game of Life. All keep the common
+header (with the clock). On the first three, the page number `n/N` is right-aligned at 126,55,
+where N counts the enabled screens plus the main screen.
+
+#### Network
+
+| Element | Position | Data |
+|---|---|---|
+| `SSID <ssid>` | 0,14; `ch <channel>` right-aligned at 126,14 | Wi-Fi |
+| `IP   <ip>`, `GW   <gateway>` | 0,22 and 0,30 | Wi-Fi |
+| RSSI graph | 87 columns x 0–86, rows 39–45, auto-scaled with a minimum span of 10 dB; value `-58dBm` right-aligned at 126,38 | RSSI sampled every 10 s (87 samples, about 15 min) |
+| `MAC <mac>` | 0,47 | Wi-Fi |
+| `NUT <n> clients` | 0,55 | NUT clients |
+
+#### NUT
+
+| Element | Position | Data |
+|---|---|---|
+| Clients | one line per session at 0,14 / 0,22 / 0,30: peer IP, session duration right-aligned at 126 (`mm:ss`, `NhMM` from one hour); a fourth session or more turns the third line into `+N more` | NUT sessions |
+| Request rate | graph x 0–86, rows 39–45, minimum span 10; value `n/min` right-aligned at 126,38 | requests per minute, 87 samples |
+| `req total <n>` | 0,47 | requests since boot |
+| `NUT :<port>` | 0,55 | listening port |
+
+#### System
+
+| Element | Position | Data |
+|---|---|---|
+| Uptime | days in small 7-segment at 0,14, `d` at 27,25, `hh:mm:ss` at 0,35 | `uptime_s` |
+| Chip temperature | `CPU <t>C` right-aligned at 126,14; graph x 58–126, rows 24–39, minimum span 4 °C | sampled every minute, 69 samples |
+| `FW <version>` | 0,45; `heap <n>k` right-aligned at 126,45 | firmware, free heap |
+| `<ups.model>` | 0,55 (truncated to 16 characters) | UPS |
+
+The USB VID:PID and the beeper state leave this page: the first stays in the web UI, the second
+is the bell of the header.
+
+#### VU meter
+
+Analog dial of `ups.realpower`. Pivot at 63,74 (below the screen). Arc of radius 56 from −50° to
++50°; a tick every 50 W from radius 53 (radius 51 every 100 W); labels `0` at 12,47, `200` centred
+at y 26, `400` at 105,47. Full scale is `ups.realpower.nominal` when the UPS reports it, otherwise
+400 W. The needle goes from radius 12 to 52; the hub is a filled 13×5 rectangle at 57,59. The peak
+of the last minute is a 3-pixel mark at radius 58. Bottom line: `<n>W` at 0,56, `pk <n>` (peak)
+right-aligned at 126,56.
+
+#### Energy flow
+
+Pixel-art socket (frame 3,24 19×19), UPS (frame 50,22 27×23 with `UPS` and a 13-pixel battery
+gauge) and computer (screen frame 103,23 23×16, stand and foot). Cables on rows 32–34, x 24–48 and
+79–101: packets 1×3 every 6 pixels move towards the load at a speed proportional to
+`ups.realpower`. Labels at y 48: `output.voltage` under the socket, `battery.charge` under the
+UPS, `ups.realpower` under the computer. Bottom line: `mains` or `from battery` at 0,56,
+`RT <runtime>` right-aligned. On battery the socket is crossed, its cable becomes dotted and
+still, and the header is inverted as everywhere.
+
+#### NUT terminal
+
+The last NUT exchanges as a console, six lines at y 14 to 54: a request line
+`<last byte of the client IP>><command>` (without the UPS name, cut at 21 characters) and a
+reply line `  < <value>`. The newest line is typed in over one second, with a 5×7 block cursor
+blinking at 1 Hz.
+
+#### Game of Life
+
+Conway's Game of Life on 63×25 cells of 2×2 pixels in rows 13–62, wrapped at the edges, one
+generation every half second. At each generation `round(ups.load / 6)` gliders are added at
+random places. The grid is seeded again when fewer than 60 cells live and when `ups.status`
+changes.
 
 ## Power history
 
-The band between the load bar and the network line is an oscilloscope of real NUT data. The Eaton
+The band right of the load value is an oscilloscope of real NUT data; it replaces the load bar of
+2026-12-08. The Eaton
 Ellipse ECO reports neither `input.voltage` nor `input.frequency` (see the recorded registry
 `test/test_record_replay/golden/eaton_ellipse_eco_650_vid0463_pidffff_issue112.registry.txt`), so
 the trace uses `ups.realpower`, which moves with the load.
 
-- One sample every 30 s, 127 samples: about one hour across the screen, newest on the right.
-- Auto-scaled to the minimum and maximum of the visible window, drawn as a connected line over
-  rows 49 (max) to 53 (min); a flat window draws on row 51.
-- Kept in RAM only (127 bytes); empty after a reboot (the line starts from the right).
-- On battery the band becomes the dotted mains trace; sampling continues.
+- One sample every 36 s, 101 samples in x 26–126: about one hour, newest on the right.
+- Auto-scaled to the visible window with a minimum span of 6 W, drawn as a connected line over
+  rows 40 (max) to 51 (min); a flat window draws on the middle row.
+- Baseline on row 53, one pixel every 2; a tick on row 52 every 17 columns (10 minutes),
+  counted from the newest sample.
+- Kept in RAM only (101 bytes); empty after a reboot (the line starts from the right).
+- On battery the screen changes to the on-battery layout; sampling continues.
 - When the UPS does not report `ups.realpower`, `ups.load` is used instead; with neither, a plain
   separator line is drawn.
+- On the Ellipse ECO, `ups.realpower` is probably not a measurement. The recorded registry has
+  no `ups.power` and no `ups.realpower.nominal`. When the UPS does not report the active power,
+  `mge-hid` estimates it as `ups.load × ups.power.nominal × 0.8` (`eaton_compute_realpower_fun`),
+  and the firmware reproduces that estimate. The trace then has the shape of the load, in steps
+  of about 5.2 W. This is a hypothesis until a live reading confirms it: on this model every
+  displayed wattage would be a multiple of about 5.2 W.
 
 ## Screen selection and refresh
 
@@ -164,22 +247,39 @@ a variant of the main screen, not a separate screen.
 
 - Values are read every second; the frame is sent over I²C only when it differs from the last one.
 - A change of `ups.status` switches the screen at once, with no transition, and returns from a
-  button page to the main screen.
-- Button pages return to the main screen after 30 s without a press.
+  secondary screen to the main screen.
+- After a secondary screen is chosen, the web UI setting "After a page change" decides what
+  follows: back to the main screen after 30 s (default) or 5 min without a press, stay on the
+  screen until the next press, or a carousel that shows every enabled screen for 10 s in turn.
+  An alert takes over in every case.
 
 ## BOOT button
 
-- Short press (debounced, released before 2 s): next page, Main › Network › System › Main.
-- Long press (held 2 s): display off or on (night mode). While off, an alert (OB, LB, DATA-STALE,
-  SETUP AP, OTA) turns it on again; it goes back off when the alert clears.
+- Short press (debounced, released before 2 s): next enabled screen, Main › Network › NUT ›
+  System › VU meter › Energy flow › NUT terminal › Game of Life › Main.
+- Long press (held 2 s): starts or ends the night mode. With the schedule on, the long press
+  holds until the next start or end of the scheduled night.
 - When the display is off, a short press turns it on and does not change the page.
+
+## Night mode
+
+- The night mode either turns the display off or keeps it on at brightness level 1, as set in
+  the web UI. At level 1 it shows the night clock instead of the main screen.
+- During the night mode an alert (OB, LB, DATA-STALE, SETUP AP, OTA) shows at once at the normal
+  brightness; the night mode returns when the alert clears.
+- The optional schedule starts the night mode at a local time and ends it at another, in the
+  time zone of the board; the window may cross midnight. Without the time (no NTP
+  synchronization yet) the schedule does nothing.
 - The button never sends a command to the UPS.
 
 ## Burn-in protection
 
 - Always on, low brightness by default (level 2 of 5).
 - Pixel shift: the whole frame moves by one pixel every 60 s through four positions,
-  (0,0) › (1,0) › (1,1) › (0,1).
+  (0,0) › (1,0) › (1,1) › (0,1). It applies to every screen, including a secondary screen left
+  on.
+- The header separator is dashed and moving, so no line stays lit all the time.
+- The night clock moves across the whole screen.
 - Optional auto-off (default never), with wake-up on alert as for the long press.
 
 ## Web UI settings
@@ -190,12 +290,33 @@ A new "Display" card behind the login, with these settings stored in the configu
 |---|---|---|
 | Enabled | on / off | off |
 | I²C SDA / SCL pins, address | GPIO numbers, `0x3C` / `0x3D` | 8 / 9, `0x3C` |
-| Brightness | 1–5 (mapped to the SSD1306 contrast) | 2 |
+| Brightness | 1–5 (mapped to the contrast, pre-charge and VCOMH registers) | 2 |
 | Rotation | 0° / 180° | 0° |
 | Pixel shift | on / off | on |
 | Auto-off | never, 10 min, 1 h | never |
 | Power history | on / off | on |
 | BOOT button | on / off | on |
+| Night mode | display off / brightness level 1 | display off |
+| Night schedule | on / off, start and end time | off, 22:00 to 07:00 |
+| After a page change | back after 30 s, back after 5 min, stay, carousel (10 s per screen) | back after 30 s |
+| Secondary screens | one switch per screen (Network, NUT, System, VU meter, Energy flow, NUT terminal, Game of Life) | all on |
+
+Each switch of a secondary screen shows a thumbnail of that screen next to it (a static picture
+of the mockup), so that the user sees what it enables.
+
+## Data needed by the extensions of 2026-12-09
+
+| Data | Source | Status |
+|---|---|---|
+| Local time | `sys.clock_min` | exists |
+| Power history, 101 samples | `PowerHistory` | exists, new width and period |
+| RSSI history, 87 samples every 10 s | `net.rssi_dbm` | new buffer |
+| Chip temperature history, 69 samples every minute | `sys.chip_temp_c` | new buffer |
+| NUT sessions: peer IP and connection time | `NUTServer` keeps the peer IP per slot | connection time new; both to expose through the display state |
+| NUT request counter and requests per minute, 87 samples | `NUTServer` | new |
+| Last six NUT requests and replies | `NUTServer` | new ring buffer |
+| Peak power of the last minute | display sampler | new |
+| Full scale of the VU meter | `ups.realpower.nominal` | exists when the UPS reports it |
 
 ## Implementation notes
 
