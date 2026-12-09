@@ -1466,6 +1466,7 @@
                                     <div class="board-label">
                                         <span class="board-name">Network screen</span>
                                         <span class="board-hint">SSID, channel, addresses and the Wi-Fi signal of the last 15 minutes.</span>
+                                        <span class="display-thumb display-thumb-network" role="img" aria-label="Preview of the Network screen"></span>
                                     </div>
                                     <div class="board-control led-toggle">
                                         <label class="switch">
@@ -1480,6 +1481,7 @@
                                     <div class="board-label">
                                         <span class="board-name">NUT screen</span>
                                         <span class="board-hint">The NUT clients with their session time and the requests per minute.</span>
+                                        <span class="display-thumb display-thumb-nut" role="img" aria-label="Preview of the NUT screen"></span>
                                     </div>
                                     <div class="board-control led-toggle">
                                         <label class="switch">
@@ -1494,6 +1496,7 @@
                                     <div class="board-label">
                                         <span class="board-name">System screen</span>
                                         <span class="board-hint">Uptime, chip temperature of the last hour, firmware and UPS model.</span>
+                                        <span class="display-thumb display-thumb-system" role="img" aria-label="Preview of the System screen"></span>
                                     </div>
                                     <div class="board-control led-toggle">
                                         <label class="switch">
@@ -1501,6 +1504,66 @@
                                             <span class="slider"></span>
                                         </label>
                                         <span class="led-state" id="display-page-system-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">VU meter</span>
+                                        <span class="board-hint">Analog dial of the power, with the peak of the last minute.</span>
+                                        <span class="display-thumb display-thumb-vu" role="img" aria-label="Preview of the VU meter"></span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-vu" aria-label="VU meter">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-vu-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">Energy flow</span>
+                                        <span class="board-hint">Mains, UPS and computer, with packets that move faster as the power rises.</span>
+                                        <span class="display-thumb display-thumb-flow" role="img" aria-label="Preview of the Energy flow"></span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-flow" aria-label="Energy flow">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-flow-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">NUT terminal</span>
+                                        <span class="board-hint">The last NUT requests and replies, typed in as on a console.</span>
+                                        <span class="display-thumb display-thumb-terminal" role="img" aria-label="Preview of the NUT terminal"></span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-terminal" aria-label="NUT terminal">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-terminal-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">Game of Life</span>
+                                        <span class="board-hint">Conway's Game of Life, fed with gliders by the UPS load.</span>
+                                        <span class="display-thumb display-thumb-life" role="img" aria-label="Preview of the Game of Life"></span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-life" aria-label="Game of Life">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-life-state">Off</span>
                                     </div>
                                 </div>
 

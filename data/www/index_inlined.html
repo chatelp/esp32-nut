@@ -3854,6 +3854,28 @@ body.auth-page {
     .static-ip-fields { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
     .static-ip-actions .btn { width: 100%; }
 }
+/* Thumbnails of the display screens, drawn by the firmware layouts (scripts/display_thumbnails.py) */
+.display-thumb {
+    display: block;
+    width: 256px;
+    max-width: 100%;
+    aspect-ratio: 2 / 1;
+    margin-top: 0.4rem;
+    background-color: #000;
+    background-size: 100% 100%;
+    image-rendering: pixelated;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+}
+/* display-thumbs:begin */
+.display-thumb-network { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEUAAADc7P/+PSb2AAACUklEQVR42o2TwUsbQRTGv52EzZTaZrU95DDo+BQyFEEppUQIEgqVXtu/ILZ/gDFeFDysa9DNtmBoL7YnSS+y5+Khp8WDkUr/gZ6EQs2tES/BU9+uMSot1QfDLD/me/Mx71vgPyV42ZhOvh19fwWZzKlr43kCpt4MppGtPSw97QHnsyUZOH0wqIUTg9XdC3Ca1hhpnVgXwBmTmjfv3i6mOzEo6BENkTr+voub6+P12rqFZPm4IPgC7QC8YQCeGL8KHAYk8k8W84X64TiqkcbCHqXaYbDTCCZ2sKaLkETChGfzjdBMwdPEYFyYpmeGQmMQMDhtFUSeqvmBlwfcQ6u/fSxGwIbCmoI7U4kBaVh+06qR5ab9HoDvwSe4MgFjsaSGTZakl5ITvFwffhOukBdg1Sn7zfI6OTGoAtb+zFxLze2r8j/fo6r7PpIWbL/vI5cA74qPBHzd7vvoSbb7Pi5Bz8c5WC5d+rh5RjOVyetA+8ZlDKwAXVgdFOs7X2D9jFItN7OJ7HDWq84/QgplG9EAGxcQgQkxjGIRS0vocLQoME10kDlCNsIIt1MLv+kWgam30C2prlBWCw+OlMYP4zr7tLpOr83WY5vKCA1GZ+nEY5B7ZXOYGAyVlGRJGx8iTvzbNu7+ojselU3uzObEB8b1Z6nO4MXWkO0wyKNSUpWMsjb4lvNEXK9g0q0gp5HM1YoUAoIPft4ECN3ENw5iRs4dFhL1KCEkOFLSRMONwTOFTwQt5Vi7kZyoUdyjJH2S7+MxWZJQ30M3oxYO3sU/Y+roFsP6A9lhuex5BCtqAAAAAElFTkSuQmCC); }
+.display-thumb-nut { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEUAAADc7P/+PSb2AAACBklEQVR42tWTP2/TQBiHf2e79gWF2qUdPJzS8zVSU4TU0AE1UoVC+CPBpzDlCzgsLAxnN0hJl3QMiMlIDGwsEVOVFolIleATMCRTN1TUpTBxF9sIhrasvLLlu+fee/XY9xq4IAx122jMxh6ffw7HOZU27s9A/cmCBbez1LyVA+8NoQp4v8ECNzwN4mEBTi2O5fF3UgBvhXL1SK4O0TjRYJMvcxjm8echLo+Xf8fgH7YEY3B1OUxPfhoM2zX5mMqQphpcswUEl4JKjrcaiEMDwRQragu5rsGisMBVUk1yY0ODK4KC3/NFbRB0hAa7wkO7P2iP/Xb/tQZPV2+f60H0Eo3cTuFh6s/h9+Jy4TG3pTNKyVLhUdKHQj1SLTzcRINA7hcesfagd7qdwiPWb8vOHAv/Q7j7s75TzptABEyIQTV/BnwD+Qrzg2EtPrgBHEiyA9OGXSZUpBtw5IlLJhVztGVjr5UKlOH7qNcRhqB7iRCq4HwENkFjBMczVgUmMNVQwr1IqGkhJCzqyz8AN0UvzmbvP8npF8bnBE0ycLQmW1WDl5iXZ+wcK1DhbsplViOBfFRNORHNbgbikbz5sRIR9mN8jsTuujSn7CybmBOm+gzhXdVruVKKIwVeCJ4D1QTvVB88rBQZLYZXKmM9oTmoCl1jO7C6+c9eE+gdghz4UQbIiF1+Wr8AEOSKa3w3tmsAAAAASUVORK5CYII=); }
+.display-thumb-system { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEUAAADc7P/+PSb2AAAB5UlEQVR42qXSz08TQRQH8O/+kH2SQLeRQw+bMIweJoYD0cTIwWa3QeLNv0H5B9qzHB6DMSvxD4DEQ1M5GP+AnjzUmLgYY/ovcCDijRYOFtODMwvFLagYfcnO2/0k+96b3QH+EK65JrCY34diehVBcMQTuJ/DwkrZR+npTHznFMJXDhkIz6As3NDCWnsER77AbNZ3RhBeJ2GSnmpjsWfhrpgVcL39z21cHlvjsYm/ieFpdroSD18WwFUtdFpAxxsBtZxEFKEk3doYkPT2xkBJLMkCODsRlqICXJjjt/AeF8D5JQTANBDlMGXhCjAJzORw7TyUxwHDHO7t4kkH39hCyYIQiGMwnzU7D95uNeislnjw87C4PnwCoR7TIKgWIP1QuZo2C7C1TOXnb1GFN0QwMOO/iUlM6sLePn2h5EUR0mVK0lYB6nEUBxH+K74LcjLUze7Mw1wmoEXFVZyewGPVNEAQbI7WfKMLKbZx2CQkeA3cShXPvVPQBjR2AHl8ACkXLDzyK6aG1AryhsJaHK0cbJousvEVje72v0x6/IzsmuH2vslxBM4/jlZcI/NPzMFlXeln0MTrHxlOItHTtEF8SNy7yXBr9hXqd83C6TzD25MWWNkaG8rUeCBN/Wg9s10a2UmXS+MHs1qXoaSagHgAAAAASUVORK5CYII=); }
+.display-thumb-vu { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEUAAADc7P/+PSb2AAABnElEQVR42q3SMU8CMRQH8H/vLtxhEA7DoAkJFTFRJwZjYNEb1OjIwOCm8QvgrrEQEm9CBmM0cdLFT8DMxmQc/AImDK4YFgejtse1VyTBxZdA29+963u0AFPC4J8YysHcpclT2PaQxbATQPE4bSHVzHgbIbgPxOHgKkhTwxVQ70gYWhS53juR4C45lA+N2Q7KAwElmqMwzLenDv6O2/G4wf9F6Te4EynfX+PrLUI+9DUZEOR0SDoE9FWDmoCs9kYXBLAjsCXLyLLgWmoKij76LRjzCrp7JFOBFZNrk20j8wLLZCHEYGG5KjJDSPBr3j3gk8MQ5jg0K3zSDmERBhm2eCOOLCL6HG026pBJMKOByUfynxR2MBqsCLzg21EzUJXh6RmmekSirajaHvrL025uApxpYMtehPd5RYdFsJDhrcU1WF3nxzrDopb2qzwjocHZtRfuER5ZXOwRVCFaFWigBYt+50VeAcXlHY78e3VWlPh5UKYgVcClAVpfE3D+yWs8gjVBGwpSRTAftBllrMBv4+T5SkGB9DZldQFB/AB9d1pkC24S0gAAAABJRU5ErkJggg==); }
+.display-thumb-flow { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEUAAADc7P/+PSb2AAABjUlEQVR42tXTMUvDQBQH8H9ibLLYXqHYJdh41SLiIB3ELtpCXJwU+gEEv0DBxaFDLB3SCla3FgRFl+ro0FkRlA4O/QZiha6VLoJizF2bktRqdfTBkeSXl7vLuzvghxDt5kOC3xPNn4Usdwwf1jgsbgclBPKh5FIPyLmg2ED6ENREwmCv5kBH0hC5fxEcIFFFsy+5iRoSbQbLWkSDONZ6qGF0VLxRxn+LVct69YBdDAUQLOsdEbv1AZBA7AZMh0sDENoYBeGDwQyhDzf5YaA9T7lA0XJsHiQ1/kvgo0StD++wFGIfVA7WmzkM2O/3PuEA7MLThwu6o3BwVwwB69pT05+q/qdIdI7YyVB32EPKr0Of2WTHhO6znXwb1CHpDZYRKydZhqBDmWUZ4nzVYCCmQSY5xOu8DyltL8A6A1rcYqCkkW2yZZDVDIPmydw3h5NH51HNBI5db0yDFkyKxt1CxgGxUoqhSuNGF9qGVMUlLp5oL+PUUOrGFYqU9mp1aJCCeYZCi7adPlYysvplFp9UXXxMUmpMsAAAAABJRU5ErkJggg==); }
+.display-thumb-terminal { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEUAAADc7P/+PSb2AAABs0lEQVR42p2STy8DQRTA366GIcEWB5GGt1OROvkTEU1ElsTFkS9AfAGrV4dXJNqpgyM3icTBwbHnaho94StUSIiLbVz8uZhpmGVQ4iWTmfzy5s17vwxAnbDlaoRk7exg2xo0NT1QI8zWwPByNALtm13e+BtwDiwmgaNBFG1HgXT+HTxEEPrKVesdOHGGcltvzUMyUGAC+xDshpuzPPwee59j9w9XHjdjLxWeKqizF1EtrXMiLlADTGMN8GohdnnOV8Ch44B4rsAFoNfPCVhaXXkmlTF9LTMyqkaX8AZowJ7rP2Tgl3ofiQns2TidHLnqCb5pxIJV07X4DCImYL9mfKlhQapS14df0j66AQhAcO2D1UDLkvbB/FMJOva1D5YZlCDuah8seyvBDNc+mEhI8BT6iPk3BN/6iFeMWRbRmBY9wweSkeGaPlzzFb/+/+i8Rv+eshcajNrIpdaEfmnhxAA7uO8WQQyFf8xF5JC706CDKzA/qEG0NJUqAk/Qz41YgFuqeyvQsyxlyPoApI8sLW+N+UHoQ5DLjtIfMrbJbT/ywxqYITfBm4PQRxlWyrwawD/jFZO2mxfZaDOBAAAAAElFTkSuQmCC); }
+.display-thumb-life { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEUAAADc7P/+PSb2AAABXklEQVR42oXTvWrDMBAA4EsuJBnUyoHuMfQFDgylAYG69En6Gh3a0Ido576D5wMPXVT8GF1VvBrakxwnJFLaA/99SPLdWQb4I6ZyzGET74vy8hEWi+5pDvcR6GE1A/1ydXezg+J9shQo9rAqp0WA53qEblbC+uN7MkJxvSzlsr2oYeMD3JbrEqb49VnD//F2HK+ZIYwkZ40Nn4N+KMZVABazYAewSmZ7zkEMT70DdPosVF5ZJ/P2ySXQyoMBS3QOUBIyBId3HIMKAl4Hj5SAQ1IWnWXNFnKgGeXQMf24QALDWmi19DJoDiDcaCImHwrIQcuKA+w/RALKK4LhwedBcmcwzDBOOQF0KO/ypkEwWTCyUBVGs/sxKgvS4ZZ7z9a04XunIEXLnmoaQm58qDMBg6FtPSqQ8jBkeAoEqgope40cW5yAnHY1j1s0ARoaG6PLAnSHvaazwOrw72AWTuIXIPm3OWnKf74AAAAASUVORK5CYII=); }
+/* display-thumbs:end */
 </style>
 </head>
 
@@ -5310,6 +5332,7 @@ body.auth-page {
                                     <div class="board-label">
                                         <span class="board-name">Network screen</span>
                                         <span class="board-hint">SSID, channel, addresses and the Wi-Fi signal of the last 15 minutes.</span>
+                                        <span class="display-thumb display-thumb-network" role="img" aria-label="Preview of the Network screen"></span>
                                     </div>
                                     <div class="board-control led-toggle">
                                         <label class="switch">
@@ -5324,6 +5347,7 @@ body.auth-page {
                                     <div class="board-label">
                                         <span class="board-name">NUT screen</span>
                                         <span class="board-hint">The NUT clients with their session time and the requests per minute.</span>
+                                        <span class="display-thumb display-thumb-nut" role="img" aria-label="Preview of the NUT screen"></span>
                                     </div>
                                     <div class="board-control led-toggle">
                                         <label class="switch">
@@ -5338,6 +5362,7 @@ body.auth-page {
                                     <div class="board-label">
                                         <span class="board-name">System screen</span>
                                         <span class="board-hint">Uptime, chip temperature of the last hour, firmware and UPS model.</span>
+                                        <span class="display-thumb display-thumb-system" role="img" aria-label="Preview of the System screen"></span>
                                     </div>
                                     <div class="board-control led-toggle">
                                         <label class="switch">
@@ -5345,6 +5370,66 @@ body.auth-page {
                                             <span class="slider"></span>
                                         </label>
                                         <span class="led-state" id="display-page-system-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">VU meter</span>
+                                        <span class="board-hint">Analog dial of the power, with the peak of the last minute.</span>
+                                        <span class="display-thumb display-thumb-vu" role="img" aria-label="Preview of the VU meter"></span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-vu" aria-label="VU meter">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-vu-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">Energy flow</span>
+                                        <span class="board-hint">Mains, UPS and computer, with packets that move faster as the power rises.</span>
+                                        <span class="display-thumb display-thumb-flow" role="img" aria-label="Preview of the Energy flow"></span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-flow" aria-label="Energy flow">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-flow-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">NUT terminal</span>
+                                        <span class="board-hint">The last NUT requests and replies, typed in as on a console.</span>
+                                        <span class="display-thumb display-thumb-terminal" role="img" aria-label="Preview of the NUT terminal"></span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-terminal" aria-label="NUT terminal">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-terminal-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">Game of Life</span>
+                                        <span class="board-hint">Conway's Game of Life, fed with gliders by the UPS load.</span>
+                                        <span class="display-thumb display-thumb-life" role="img" aria-label="Preview of the Game of Life"></span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-life" aria-label="Game of Life">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-life-state">Off</span>
                                     </div>
                                 </div>
 
@@ -11101,7 +11186,11 @@ document.addEventListener('DOMContentLoaded', () => {
             ['night_schedule', 'display-night-schedule'],
             ['page_network', 'display-page-network'],
             ['page_nut', 'display-page-nut'],
-            ['page_system', 'display-page-system']
+            ['page_system', 'display-page-system'],
+            ['page_vu', 'display-page-vu'],
+            ['page_flow', 'display-page-flow'],
+            ['page_terminal', 'display-page-terminal'],
+            ['page_life', 'display-page-life']
         ];
         // The fields an error can frame in red
         const DISPLAY_PIN_FIELDS = {

@@ -116,6 +116,10 @@ void DisplayService::configureController() {
     options.page_network = _settings.page_network;
     options.page_nut = _settings.page_nut;
     options.page_system = _settings.page_system;
+    options.page_vu = _settings.page_vu;
+    options.page_flow = _settings.page_flow;
+    options.page_terminal = _settings.page_terminal;
+    options.page_life = _settings.page_life;
     _controller.configure(options);
 }
 

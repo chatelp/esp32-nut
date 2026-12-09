@@ -27,6 +27,10 @@ interface DisplayJson {
   page_network: boolean;
   page_nut: boolean;
   page_system: boolean;
+  page_vu: boolean;
+  page_flow: boolean;
+  page_terminal: boolean;
+  page_life: boolean;
 }
 
 interface Mock {
@@ -44,6 +48,7 @@ function s3Display(): DisplayJson {
     pixel_shift: true, auto_off_min: 0, history: true, button: true,
     night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
     page_return: 0, page_network: true, page_nut: true, page_system: true,
+    page_vu: true, page_flow: true, page_terminal: true, page_life: true,
   };
 }
 
@@ -157,6 +162,7 @@ test.describe('Status display section', () => {
       pixel_shift: false, auto_off_min: 60, history: false, button: false,
       night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
       page_return: 0, page_network: true, page_nut: true, page_system: true,
+      page_vu: true, page_flow: true, page_terminal: true, page_life: true,
     }]);
     await expect(page.locator('#btn-save-display')).toBeDisabled();
     await expect(page.locator('#display-level-readout')).toHaveText('Level 5');
@@ -194,6 +200,28 @@ test.describe('Status display section', () => {
     await expect(page.locator('#display-result')).toContainText('Saved');
     expect(mock.posts[0]).toMatchObject({
       page_return: 3, page_network: true, page_nut: true, page_system: false,
+    });
+  });
+
+  test('geek screens: one switch each, and a thumbnail next to every screen', async ({ page }) => {
+    mock.display = { ...s3Display(), page_life: false };
+    await openDisplayTab(page);
+    await expect(page.locator('#display-page-vu')).toBeChecked();
+    await expect(page.locator('#display-page-life')).not.toBeChecked();
+    for (const key of ['network', 'nut', 'system', 'vu', 'flow', 'terminal', 'life']) {
+      const thumb = page.locator(`.display-thumb-${key}`);
+      await expect(thumb).toBeVisible();
+      const image = await thumb.evaluate(el => getComputedStyle(el).backgroundImage);
+      expect(image, key).toContain('data:image/png;base64,');
+    }
+    await toggle(page, 'display-page-vu');
+    await toggle(page, 'display-page-life');
+    await toggle(page, 'display-page-terminal');
+    await page.locator('#btn-save-display').click();
+
+    await expect(page.locator('#display-result')).toContainText('Saved');
+    expect(mock.posts[0]).toMatchObject({
+      page_vu: false, page_flow: true, page_terminal: false, page_life: true,
     });
   });
 
@@ -251,7 +279,7 @@ test.describe('Status display section', () => {
     mock.display = { ...s3Display(), has_button: false, button: false };
     await openDisplayTab(page);
     await expect(page.locator('#row-display-button')).toBeHidden();
-    await expect(page.locator('.display-page-row')).toHaveCount(3);
+    await expect(page.locator('.display-page-row')).toHaveCount(7);
     for (const row of await page.locator('.display-page-row').all()) await expect(row).toBeHidden();
     await toggle(page, 'display-enabled');
     await page.locator('#btn-save-display').click();

@@ -34,6 +34,10 @@ struct DisplaySettings {
     bool page_network;    // secondary screens of the BOOT button
     bool page_nut;
     bool page_system;
+    bool page_vu;         // geek screens
+    bool page_flow;
+    bool page_terminal;
+    bool page_life;
 };
 
 static const uint8_t DISPLAY_LEVELS = 5;
@@ -101,6 +105,10 @@ inline DisplaySettings displayDefaultsFor(const BoardConfig& b) {
     s.page_network = true;
     s.page_nut = true;
     s.page_system = true;
+    s.page_vu = true;
+    s.page_flow = true;
+    s.page_terminal = true;
+    s.page_life = true;
     return s;
 }
 
@@ -111,7 +119,8 @@ inline bool operator==(const DisplaySettings& a, const DisplaySettings& b) {
            a.night_dim == b.night_dim && a.night_schedule == b.night_schedule &&
            a.night_start_min == b.night_start_min && a.night_end_min == b.night_end_min &&
            a.page_return == b.page_return && a.page_network == b.page_network && a.page_nut == b.page_nut &&
-           a.page_system == b.page_system;
+           a.page_system == b.page_system && a.page_vu == b.page_vu && a.page_flow == b.page_flow &&
+           a.page_terminal == b.page_terminal && a.page_life == b.page_life;
 }
 
 inline bool operator!=(const DisplaySettings& a, const DisplaySettings& b) {

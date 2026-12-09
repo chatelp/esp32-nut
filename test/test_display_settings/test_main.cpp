@@ -48,6 +48,10 @@ void test_defaults_are_off_and_follow_the_spec(void) {
     TEST_ASSERT_TRUE(d.page_network);
     TEST_ASSERT_TRUE(d.page_nut);
     TEST_ASSERT_TRUE(d.page_system);
+    TEST_ASSERT_TRUE(d.page_vu);
+    TEST_ASSERT_TRUE(d.page_flow);
+    TEST_ASSERT_TRUE(d.page_terminal);
+    TEST_ASSERT_TRUE(d.page_life);
 }
 
 void test_page_return_is_checked_and_sanitized(void) {

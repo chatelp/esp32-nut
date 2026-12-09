@@ -819,6 +819,10 @@ String WebApiJson::displaySettingsJson(const BoardConfig& board, const DisplaySe
     doc["page_network"] = settings.page_network;
     doc["page_nut"] = settings.page_nut;
     doc["page_system"] = settings.page_system;
+    doc["page_vu"] = settings.page_vu;
+    doc["page_flow"] = settings.page_flow;
+    doc["page_terminal"] = settings.page_terminal;
+    doc["page_life"] = settings.page_life;
     std::string out;
     serializeJson(doc, out);
     return String(out.c_str());
@@ -900,7 +904,11 @@ int WebApiJson::checkDisplayBody(JsonVariantConst body, const BoardConfig& board
                           readDisplayByte(obj, "page_return", candidate.page_return) &&
                           readDisplayBool(obj, "page_network", candidate.page_network) &&
                           readDisplayBool(obj, "page_nut", candidate.page_nut) &&
-                          readDisplayBool(obj, "page_system", candidate.page_system);
+                          readDisplayBool(obj, "page_system", candidate.page_system) &&
+                          readDisplayBool(obj, "page_vu", candidate.page_vu) &&
+                          readDisplayBool(obj, "page_flow", candidate.page_flow) &&
+                          readDisplayBool(obj, "page_terminal", candidate.page_terminal) &&
+                          readDisplayBool(obj, "page_life", candidate.page_life);
     if (!types_ok) return sendError(response, 400, "Invalid request");
     if (int status = readDisplayPin(obj, "sda", candidate.sda, response)) return status;
     if (int status = readDisplayPin(obj, "scl", candidate.scl, response)) return status;

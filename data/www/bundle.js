@@ -4964,7 +4964,11 @@ document.addEventListener('DOMContentLoaded', () => {
             ['night_schedule', 'display-night-schedule'],
             ['page_network', 'display-page-network'],
             ['page_nut', 'display-page-nut'],
-            ['page_system', 'display-page-system']
+            ['page_system', 'display-page-system'],
+            ['page_vu', 'display-page-vu'],
+            ['page_flow', 'display-page-flow'],
+            ['page_terminal', 'display-page-terminal'],
+            ['page_life', 'display-page-life']
         ];
         // The fields an error can frame in red
         const DISPLAY_PIN_FIELDS = {

@@ -22,6 +22,10 @@ static const char* kKeyPageReturn = "pagereturn";
 static const char* kKeyPageNetwork = "pagenet";
 static const char* kKeyPageNut = "pagenut";
 static const char* kKeyPageSystem = "pagesys";
+static const char* kKeyPageVu = "pagevu";
+static const char* kKeyPageFlow = "pageflow";
+static const char* kKeyPageTerminal = "pageterm";
+static const char* kKeyPageLife = "pagelife";
 
 DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
     DisplaySettings s = displayDefaultsFor(board);
@@ -46,6 +50,10 @@ DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
     s.page_network = prefs.getBool(kKeyPageNetwork, s.page_network);
     s.page_nut = prefs.getBool(kKeyPageNut, s.page_nut);
     s.page_system = prefs.getBool(kKeyPageSystem, s.page_system);
+    s.page_vu = prefs.getBool(kKeyPageVu, s.page_vu);
+    s.page_flow = prefs.getBool(kKeyPageFlow, s.page_flow);
+    s.page_terminal = prefs.getBool(kKeyPageTerminal, s.page_terminal);
+    s.page_life = prefs.getBool(kKeyPageLife, s.page_life);
     prefs.end();
     const DisplaySettings clean = sanitizeDisplay(board, s);
     if (s.enabled && !clean.enabled) {
@@ -76,7 +84,11 @@ bool DisplaySettingsStore::save(const DisplaySettings& settings) {
               prefs.putUChar(kKeyPageReturn, settings.page_return) > 0 &&
               prefs.putBool(kKeyPageNetwork, settings.page_network) > 0 &&
               prefs.putBool(kKeyPageNut, settings.page_nut) > 0 &&
-              prefs.putBool(kKeyPageSystem, settings.page_system) > 0;
+              prefs.putBool(kKeyPageSystem, settings.page_system) > 0 &&
+              prefs.putBool(kKeyPageVu, settings.page_vu) > 0 &&
+              prefs.putBool(kKeyPageFlow, settings.page_flow) > 0 &&
+              prefs.putBool(kKeyPageTerminal, settings.page_terminal) > 0 &&
+              prefs.putBool(kKeyPageLife, settings.page_life) > 0;
     prefs.end();
     return ok;
 }
