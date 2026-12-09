@@ -100,8 +100,12 @@ UPS units with a USB-to-serial adapter or a proprietary protocol are not support
 
 ## Install
 
-NUTshell is built from source with [PlatformIO](https://platformio.org/); there are no prebuilt
-images yet.
+Released images are on the [releases page](https://github.com/chatelp/nutshell/releases), one zip
+per board. The quickest first install is the [web installer](https://chatelp.github.io/nutshell/)
+(Chrome or Edge): connect the board's `COM` port and click Install. Later updates go through the
+**Firmware OTA** tab of the Web UI, which also checks for new releases. Settings are kept.
+
+To build from source with [PlatformIO](https://platformio.org/) instead:
 
 1. Clone the repository and build the image for your board:
 

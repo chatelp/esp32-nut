@@ -35,6 +35,6 @@ comment and every section that stays empty.
 
 ## Install
 
-Flash it from the [web installer](https://maverick1982.github.io/esp32-nut/) or upload `firmware.bin` from the attached zip through OTA in the web UI.
+Flash it from the [web installer](https://chatelp.github.io/nutshell/) or upload `firmware.bin` from the attached zip through OTA in the web UI.
 
-**Full Changelog**: https://github.com/maverick1982/esp32-nut/compare/vPREVIOUS...vX.Y.Z
+**Full Changelog**: https://github.com/chatelp/nutshell/compare/vPREVIOUS...vX.Y.Z

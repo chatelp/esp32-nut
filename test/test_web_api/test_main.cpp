@@ -3042,7 +3042,7 @@ void test_update_info_json(void) {
     TEST_ASSERT_EQUAL_STRING("v1.18.0", doc["current"].as<const char*>());
     TEST_ASSERT_TRUE(doc["release_build"].as<bool>());
     TEST_ASSERT_EQUAL_STRING("maverick1982/esp32-nut", doc["repo"].as<const char*>());
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-{tag}-esp32-s3-standard-ota.bin",
+    TEST_ASSERT_EQUAL_STRING("nutshell-{tag}-esp32-s3-standard-ota.bin",
                              doc["ota_asset_template"].as<const char*>());
     TEST_ASSERT_TRUE(doc["auto_check"].as<bool>());
 }
@@ -3051,7 +3051,7 @@ void test_update_info_json_dev(void) {
     JsonDocument doc = updateInfo("dev", "-esp32-s3-standard", true);
     TEST_ASSERT_EQUAL_STRING("dev", doc["current"].as<const char*>());
     TEST_ASSERT_FALSE(doc["release_build"].as<bool>());
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-{tag}-esp32-s3-standard-ota.bin",
+    TEST_ASSERT_EQUAL_STRING("nutshell-{tag}-esp32-s3-standard-ota.bin",
                              doc["ota_asset_template"].as<const char*>());
 }
 
@@ -3065,7 +3065,7 @@ void test_update_info_json_auto_check_off(void) {
     JsonDocument doc = updateInfo("v1.18.0-rc1", "-esp32-p4-eth", false);
     TEST_ASSERT_FALSE(doc["auto_check"].as<bool>());
     TEST_ASSERT_TRUE(doc["release_build"].as<bool>());
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-{tag}-esp32-p4-eth-ota.bin", doc["ota_asset_template"].as<const char*>());
+    TEST_ASSERT_EQUAL_STRING("nutshell-{tag}-esp32-p4-eth-ota.bin", doc["ota_asset_template"].as<const char*>());
 }
 
 // US-152: diagnostics.task_stack_free of /api/system-status

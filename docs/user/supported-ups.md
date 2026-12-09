@@ -100,7 +100,7 @@ These models use the NUT `belkin-hid` mappings, which correct the broken voltage
 - **Generic / Other Brands**: If a UPS brand is not recognized, the system falls back to a generic driver that reads the standard USB HID values (battery charge and runtime, load, voltages, status). Brand-specific values may be missing. In that case, or to report a bug on an existing driver, use the **Export USB Diagnostics** button in the Web UI (System Logs tab) to download a diagnostic file (`usb_diagnostics.json`) and attach it when opening an issue on GitHub.
 
 > [!TIP]
-> **Is your UPS working but not in the list?** Let us know with the [UPS Compatibility Report](https://github.com/chatelp/esp32-nut/issues/new?template=ups_report.yml) form: it is added to the tested models. Attaching the `usb_diagnostics.json` file helps us check future releases against your model.
+> **Is your UPS working but not in the list?** Let us know with the [UPS Compatibility Report](https://github.com/chatelp/nutshell/issues/new?template=ups_report.yml) form: it is added to the tested models. Attaching the `usb_diagnostics.json` file helps us check future releases against your model.
 
 ## Q\* UPS units (Megatec/Q1, `nutdrv_qx`)
 

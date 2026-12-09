@@ -18,9 +18,9 @@ The upstream README remains the authoritative description of the firmware itself
 
 ## 2. Flash the firmware
 
-### Option A: upstream web installer (released image)
+### Option A: NUTshell web installer (released image, from v2.0.0)
 
-1. Open <https://maverick1982.github.io/esp32-nut/> in Chrome or Edge (Web Serial).
+1. Open <https://chatelp.github.io/nutshell/> in Chrome or Edge (Web Serial).
 2. Connect the **COM** port to the computer with a data-capable USB-C cable.
 3. Choose the generic ESP32-S3 image and click Install.
 4. If the installer stops with "Failed to initialize", hold **BOOT** while clicking Install (or while

@@ -20,6 +20,12 @@ function offsets(manifest: any): Record<string, number> {
 }
 
 test.describe('ESP Web Installer', () => {
+  test('the installer carries the NUTshell name', async ({ page }) => {
+    await page.goto(indexUrl);
+    await expect(page).toHaveTitle('NUTshell Installer');
+    await expect(page.locator('.brand-name')).toContainText('NUTshell');
+  });
+
   test('the main install button is the ESP32-S3 one', async ({ page }) => {
     await page.goto(indexUrl);
 
@@ -87,7 +93,7 @@ test.describe('ESP Web Installer', () => {
 
   test('manifest.json is ESP32-S3 only, with the offsets of the releases before the P4', () => {
     const manifest = readManifest(INSTALLER, 'manifest.json');
-    expect(manifest.name).toBe('ESP32 NUT Server');
+    expect(manifest.name).toBe('NUTshell');
     expect(manifest.builds).toHaveLength(1);
     expect(manifest.builds[0].chipFamily).toBe('ESP32-S3');
     expect(offsets(manifest)).toEqual({
@@ -131,9 +137,9 @@ test.describe('ESP Web Installer', () => {
       }
       const zips = path.join(tmp, 'dist');
       const expected: Record<string, string> = {
-        'esp32-s3-standard': 'esp32-nut-v9.9.9.zip',
-        'esp32-p4-eth': 'esp32-nut-v9.9.9-esp32-p4-eth.zip',
-        'esp32-p4-eth-v1': 'esp32-nut-v9.9.9-esp32-p4-eth-v1.zip',
+        'esp32-s3-standard': 'nutshell-v9.9.9.zip',
+        'esp32-p4-eth': 'nutshell-v9.9.9-esp32-p4-eth.zip',
+        'esp32-p4-eth-v1': 'nutshell-v9.9.9-esp32-p4-eth-v1.zip',
       };
       for (const env of Object.keys(expected)) {
         execFileSync('python', [script, 'package', '--env', env, '--version', 'v9.9.9',

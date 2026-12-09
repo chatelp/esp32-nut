@@ -4140,7 +4140,7 @@ body.auth-page {
     function pagesUrl(repo, tag, template) {
         const v = parse(tag);
         // The environment is the part of the file name between the tag and "-ota.bin"; the ESP32-S3 name has none
-        const m = /^esp32-nut-\{tag\}(?:-([A-Za-z0-9-]+))?-ota\.bin$/.exec(typeof template === 'string' ? template : '');
+        const m = /^nutshell-\{tag\}(?:-([A-Za-z0-9-]+))?-ota\.bin$/.exec(typeof template === 'string' ? template : '');
         if (!validRepo(repo) || !v || v.prerelease || !m) return null;
         const parts = repo.split('/');
         return 'https://' + parts[0].toLowerCase() + '.github.io/' + parts[1] + '/' + tag + '/' + (m[1] || DEFAULT_ENV) + '/firmware.bin';

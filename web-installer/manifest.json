@@ -1,5 +1,5 @@
 {
-  "name": "ESP32 NUT Server",
+  "name": "NUTshell",
   "version": "latest",
   "new_install_prompt_erase": true,
   "builds": [

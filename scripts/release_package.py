@@ -3,9 +3,10 @@
 BOARDS is the single list of release images: one entry per PlatformIO
 environment, whose name is also the board folder on GitHub Pages
 (vX.Y.Z/<env>/) and the suffix of the P4 zips. The ESP32-S3 keeps the zip
-name and the manifest of the releases before the P4 (esp32-nut-vX.Y.Z.zip).
+name without suffix and the manifest of the releases before the P4
+(nutshell-vX.Y.Z.zip).
 
-Next to each zip goes esp32-nut-vX.Y.Z<suffix>-ota.bin, a copy of firmware.bin:
+Next to each zip goes nutshell-vX.Y.Z<suffix>-ota.bin, a copy of firmware.bin:
 the online update of the Web UI downloads it (#146), since a board without
 PSRAM has no RAM left to inflate the zip while the TLS connection is open.
 
@@ -22,8 +23,8 @@ import shutil
 import sys
 import zipfile
 
-INSTALLER_URL = "https://maverick1982.github.io/esp32-nut/"
-MANIFEST_NAME = "ESP32 NUT Server"
+INSTALLER_URL = "https://chatelp.github.io/nutshell/"
+MANIFEST_NAME = "NUTshell"
 
 # Flash layout shared by every image: only the bootloader offset depends on the
 # chip (0x2000 on the ESP32-P4, pioarduino-build.py)
@@ -77,14 +78,14 @@ BUILD_FILES = ["firmware.bin", "bootloader.bin", "partitions.bin", "firmware.fac
 
 
 def zip_name(env, version):
-    return "esp32-nut-%s%s.zip" % (version, BOARDS[env]["zip_suffix"])
+    return "nutshell-%s%s.zip" % (version, BOARDS[env]["zip_suffix"])
 
 
 # Release asset of the online update: firmware.bin, named as the zip with -ota.bin
 # in place of .zip. The firmware looks for this name, built from the board's
 # zip_suffix: keep the two in step
 def ota_name(env, version):
-    return "esp32-nut-%s%s-ota.bin" % (version, BOARDS[env]["zip_suffix"])
+    return "nutshell-%s%s-ota.bin" % (version, BOARDS[env]["zip_suffix"])
 
 
 def manifest(env, version, prefix=""):

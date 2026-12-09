@@ -55,8 +55,8 @@ void test_release_build(void) {
 // --- Release file of this board ---
 
 void test_release_asset_names(void) {
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-v1.16.0-ota.bin", releaseAssetName("v1.16.0", "").c_str());
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-v1.16.0-esp32-p4-eth-v1-ota.bin",
+    TEST_ASSERT_EQUAL_STRING("nutshell-v1.16.0-ota.bin", releaseAssetName("v1.16.0", "").c_str());
+    TEST_ASSERT_EQUAL_STRING("nutshell-v1.16.0-esp32-p4-eth-v1-ota.bin",
                              releaseAssetName("v1.16.0", "-esp32-p4-eth-v1").c_str());
     TEST_ASSERT_EQUAL_STRING("", releaseAssetName("v1.16.0", nullptr).c_str());
     TEST_ASSERT_EQUAL_STRING("", releaseAssetName("", "-esp32-p4-eth").c_str());
@@ -64,9 +64,9 @@ void test_release_asset_names(void) {
 
 // The template the Web UI fills with the tag of the latest release
 void test_release_asset_template(void) {
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-{tag}-esp32-s3-standard-ota.bin",
+    TEST_ASSERT_EQUAL_STRING("nutshell-{tag}-esp32-s3-standard-ota.bin",
                              releaseAssetName("{tag}", "-esp32-s3-standard").c_str());
-    TEST_ASSERT_EQUAL_STRING("esp32-nut-v1.19.0-esp32-s3-standard-ota.bin",
+    TEST_ASSERT_EQUAL_STRING("nutshell-v1.19.0-esp32-s3-standard-ota.bin",
                              releaseAssetName("v1.19.0", "-esp32-s3-standard").c_str());
     TEST_ASSERT_EQUAL_STRING("", releaseAssetName("{tag}", nullptr).c_str());
 }

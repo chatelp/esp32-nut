@@ -15,7 +15,8 @@ was forked from, and the Git workflow of the repository.
 NUTshell runs on a generic ESP32-S3 board connected to an **Eaton Ellipse ECO 650** (USB ID
 `0463:ffff`), so that the UPS is served on the LAN as a NUT server (TCP 3493), with a status display
 on the front of the UPS. It started on 2026-12-08 as the fork `chatelp/esp32-nut` of
-[maverick1982/esp32-nut](https://github.com/maverick1982/esp32-nut), in order to:
+[maverick1982/esp32-nut](https://github.com/maverick1982/esp32-nut), renamed
+[chatelp/nutshell](https://github.com/chatelp/nutshell) on 2026-12-09, in order to:
 
 - add features needed locally, starting with the OLED status display (see the [roadmap](roadmap.md));
 - fix bugs found on this hardware;
@@ -48,7 +49,7 @@ projects) were less complete or less maintained.
 
 | Remote | URL | Use |
 |---|---|---|
-| `origin` | `https://github.com/chatelp/esp32-nut.git` | The NUTshell repository: push here |
+| `origin` | `https://github.com/chatelp/nutshell.git` | The NUTshell repository: push here |
 | `upstream` | `https://github.com/maverick1982/esp32-nut.git` | Read only: source of occasional fixes |
 
 - `main` holds the released NUTshell work.

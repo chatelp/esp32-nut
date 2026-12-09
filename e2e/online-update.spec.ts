@@ -7,7 +7,7 @@ import { serveIndex, serveUpdatePage } from './support/webui';
 
 const GITHUB_LATEST = 'https://api.github.com/repos/maverick1982/esp32-nut/releases/latest';
 const RELEASE_PAGE = 'https://github.com/maverick1982/esp32-nut/releases/tag/v1.19.0';
-const S3_FILE = 'esp32-nut-v1.19.0-esp32-s3-standard-ota.bin';
+const S3_FILE = 'nutshell-v1.19.0-esp32-s3-standard-ota.bin';
 const S3_URL = 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0/' + S3_FILE;
 const PAGES_URL = 'https://maverick1982.github.io/esp32-nut/v1.19.0/esp32-s3-standard/firmware.bin';
 const S3_SIZE = 4096;
@@ -19,7 +19,7 @@ function boardInfo(over: Json = {}): Json {
     current: 'v1.18.0',
     release_build: true,
     repo: 'maverick1982/esp32-nut',
-    ota_asset_template: 'esp32-nut-{tag}-esp32-s3-standard-ota.bin',
+    ota_asset_template: 'nutshell-{tag}-esp32-s3-standard-ota.bin',
     auto_check: true,
     ...over,
   };
@@ -33,9 +33,9 @@ function release(over: Json = {}): Json {
     published_at: '2026-12-02T10:15:00Z',
     html_url: RELEASE_PAGE,
     assets: [
-      { name: 'esp32-nut-v1.19.0-esp32-p4-eth-ota.bin', browser_download_url: 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0/esp32-nut-v1.19.0-esp32-p4-eth-ota.bin' },
+      { name: 'nutshell-v1.19.0-esp32-p4-eth-ota.bin', browser_download_url: 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0/nutshell-v1.19.0-esp32-p4-eth-ota.bin' },
       { name: S3_FILE, browser_download_url: S3_URL, size: S3_SIZE },
-      { name: 'esp32-nut-v1.19.0-esp32-s3-standard.zip', browser_download_url: 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0/esp32-nut-v1.19.0-esp32-s3-standard.zip' },
+      { name: 'nutshell-v1.19.0-esp32-s3-standard.zip', browser_download_url: 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0/nutshell-v1.19.0-esp32-s3-standard.zip' },
     ],
     ...over,
   };
@@ -249,8 +249,8 @@ test.describe('Firmware update check from the browser', () => {
   test('a pre-release or a file without a size has the link only', async ({ page }) => {
     githubReply = { json: release({
       tag_name: 'v1.19.0-rc1',
-      assets: [{ name: 'esp32-nut-v1.19.0-rc1-esp32-s3-standard-ota.bin', size: S3_SIZE,
-        browser_download_url: 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0-rc1/esp32-nut-v1.19.0-rc1-esp32-s3-standard-ota.bin' }],
+      assets: [{ name: 'nutshell-v1.19.0-rc1-esp32-s3-standard-ota.bin', size: S3_SIZE,
+        browser_download_url: 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0-rc1/nutshell-v1.19.0-rc1-esp32-s3-standard-ota.bin' }],
     }) };
     await page.goto('http://esp32.local/update');
     await expect(page.locator('#ouMsg')).toHaveText('Firmware v1.19.0-rc1 is available. Download the file for this board, then drop it below.');
@@ -266,9 +266,9 @@ test.describe('Firmware update check from the browser', () => {
   });
 
   test('Install: the folder of the board comes from the file name of /api/update', async ({ page }) => {
-    info = boardInfo({ ota_asset_template: 'esp32-nut-{tag}-ota.bin' });
-    githubReply = { json: release({ assets: [{ name: 'esp32-nut-v1.19.0-ota.bin', size: S3_SIZE,
-      browser_download_url: 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0/esp32-nut-v1.19.0-ota.bin' }] }) };
+    info = boardInfo({ ota_asset_template: 'nutshell-{tag}-ota.bin' });
+    githubReply = { json: release({ assets: [{ name: 'nutshell-v1.19.0-ota.bin', size: S3_SIZE,
+      browser_download_url: 'https://github.com/maverick1982/esp32-nut/releases/download/v1.19.0/nutshell-v1.19.0-ota.bin' }] }) };
     const urls: string[] = [];
     await page.route('https://maverick1982.github.io/**', route => {
       urls.push(route.request().url());
@@ -308,7 +308,7 @@ test.describe('Firmware update check from the browser', () => {
   });
 
   test('release without a file for this board points to the release page', async ({ page }) => {
-    githubReply = { json: release({ assets: [{ name: 'esp32-nut-v1.19.0-esp32-p4-eth-ota.bin', browser_download_url: 'https://github.com/x/y/releases/download/v1.19.0/p4.bin' }] }) };
+    githubReply = { json: release({ assets: [{ name: 'nutshell-v1.19.0-esp32-p4-eth-ota.bin', browser_download_url: 'https://github.com/x/y/releases/download/v1.19.0/p4.bin' }] }) };
     await page.goto('http://esp32.local/update');
     const msg = page.locator('#ouMsg');
     await expect(msg).toContainText('Firmware v1.19.0 is available, but the release has no file for this board.');

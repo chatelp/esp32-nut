@@ -30,7 +30,7 @@ static const char* kReleaseSuffix = NUT_RELEASE_SUFFIX;
 static const char* kReleaseSuffix = nullptr;
 #endif
 #ifndef NUT_UPDATE_REPO
-#define NUT_UPDATE_REPO "chatelp/esp32-nut"
+#define NUT_UPDATE_REPO "chatelp/nutshell"
 #endif
 
 WebConfigServer::WebConfigServer(ConfigManager& config_mgr) 
