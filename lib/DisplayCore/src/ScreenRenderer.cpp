@@ -19,8 +19,9 @@ const uint8_t MODEL_CHARS = 16;
 const int16_t RIGHT = 126;          // last column of the layouts; 127 is kept for the pixel shift
 const int16_t FULL = 127;
 const int16_t CLOCK_X = 49;         // header clock, shown when the status text ends before x 46
-const int16_t HISTORY_X = 26;       // first column of the power history
-const uint8_t HISTORY_TICK = 17;    // columns between two ticks: 10 minutes of 36 s samples
+const uint8_t HISTORY_TICK = 20;    // columns between two ticks: 10 minutes of 30 s samples
+const int16_t TARGET_X = 122;       // the history line stops at the 5x5 target of the newest sample
+const int16_t TARGET_CENTRE = 124;
 const uint16_t RSSI_SPAN = 10;      // minimum window of the page graphs: dB, requests/min, C
 const uint16_t RATE_SPAN = 10;
 const uint16_t TEMP_SPAN = 4;
@@ -180,16 +181,36 @@ void drawTrend(FrameBuffer& fb, int16_t x0, uint8_t top, uint8_t bottom, const T
     }
 }
 
-// Power history in x 26-126, rows 40..51, points joined by vertical lines, over a dotted
-// baseline on row 53 with a tick on row 52 every 10 minutes; a plain line without data
+// Power history across the screen, rows 40..51 (docs/fork/oled-display.md, "Power history"):
+// the line of the older samples stops at x 122, where it joins the 5x5 target of the newest
+// sample; a line at x 124 drops from the target to row 54, above PWR. Dotted baseline on row 53
+// with a tick on row 52 every 10 minutes; a plain line without data
 void drawHistory(FrameBuffer& fb, const PowerHistory* h) {
     if (h == nullptr || h->count() == 0) {
-        fb.hline(HISTORY_X, 53, PowerHistory::SIZE);
+        fb.hline(0, 53, PowerHistory::SIZE);
         return;
     }
-    drawTrend(fb, HISTORY_X, PowerHistory::ROW_TOP, PowerHistory::ROW_BOTTOM, h->trend(), PowerHistory::MIN_SPAN);
-    for (uint8_t i = 0; i < PowerHistory::SIZE; i += 2) fb.setPixel(HISTORY_X + i, 53);
-    for (int16_t i = PowerHistory::SIZE - 1; i >= 0; i -= HISTORY_TICK) fb.setPixel(HISTORY_X + i, 52);
+    const uint8_t newest = PowerHistory::SIZE - 1;
+    uint8_t last = 0;
+    h->rowAt(newest, last);
+    bool has_prev = false;
+    uint8_t prev = 0;
+    for (uint8_t i = 0; i < TARGET_X; i++) {
+        uint8_t row = 0;
+        if (!h->rowAt(i, row)) continue;
+        if (has_prev) fb.vline(i, prev < row ? prev : row, (prev < row ? row - prev : prev - row) + 1);
+        else fb.setPixel(i, row);
+        prev = row;
+        has_prev = true;
+    }
+    if (has_prev) fb.vline(TARGET_X, prev < last ? prev : last, (prev < last ? last - prev : prev - last) + 1);
+    fb.frameRect(TARGET_X, last - 2, 5, 5);
+    fb.fillRect(TARGET_X + 1, last - 1, 3, 3, Ink::OFF);
+    fb.setPixel(TARGET_CENTRE, last);
+    fb.vline(TARGET_CENTRE, last + 3, 54 - (last + 3) + 1);
+    for (uint8_t i = 0; i <= TARGET_X; i += 2) fb.setPixel(i, 53);
+    for (int16_t i = newest; i >= 0; i -= HISTORY_TICK)
+        if (i <= TARGET_X) fb.setPixel(i, 52);
 }
 
 // Triangle wave 0..max..0 of n, for the bouncing night clock
@@ -199,15 +220,17 @@ int16_t bounce(uint32_t n, uint32_t max) {
 }
 
 // IP and RSSI at row 55, or the Wi-Fi reconnection state when the STA link is down
+// "Wi-Fi lost", with the retry count once one is known
+void formatWifiLost(Line out, uint16_t retry) {
+    if (retry > 0) snprintf(out, sizeof(Line), "Wi-Fi lost, retry %u", static_cast<unsigned>(retry));
+    else snprintf(out, sizeof(Line), "Wi-Fi lost");
+}
+
 void drawNetworkLine(FrameBuffer& fb, const DisplayState& s) {
     Line line;
     if (!s.net.sta_up) {
-        if (s.net.sta_retry > 0) {
-            snprintf(line, sizeof(line), "Wi-Fi lost, retry %u", static_cast<unsigned>(s.net.sta_retry));
-            fb.text(0, 55, line);
-        } else {
-            fb.text(0, 55, "Wi-Fi lost");
-        }
+        formatWifiLost(line, s.net.sta_retry);
+        fb.text(0, 55, line);
         return;
     }
     fb.text(0, 55, s.net.ip);
@@ -284,15 +307,13 @@ void drawMain(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c, bo
     fb.text(82, 13, "RT");
     formatDuration(line, s.ups.runtime_s);
     fb.textRight(RIGHT, 13, line);
-    formatValue(line, "", s.ups.realpower_w, " W");
-    fb.textRight(RIGHT, 22, line);
     formatValue(line, "", s.ups.output_v, " V");
-    fb.textRight(RIGHT, 31, line);
-    fb.text(0, 40, "LD");
-    formatValue(line, "", s.ups.load_pct, "%");
-    fb.text(0, 48, line);
+    fb.textRight(RIGHT, 22, line);
     drawHistory(fb, c.history);
-    drawNetworkLine(fb, s);
+    formatValue(line, "LD ", s.ups.load_pct, "%");
+    fb.text(0, 56, line);
+    formatValue(line, "PWR ", s.ups.realpower_w, " W");
+    fb.textRight(RIGHT, 56, line);
 }
 
 void drawOnBattery(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c, bool low_battery) {
@@ -430,7 +451,9 @@ void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen, cons
     snprintf(line, sizeof(line), "SSID %s", s.net.ssid);
     if (chars < LINE_CHARS) line[chars] = '\0';
     drawBodyLine(fb, 0, line);
-    snprintf(line, sizeof(line), "IP   %s", s.net.ip);
+    // Wi-Fi lost takes the place of the IP line
+    if (s.net.sta_up) snprintf(line, sizeof(line), "IP   %s", s.net.ip);
+    else formatWifiLost(line, s.net.sta_retry);
     drawBodyLine(fb, 1, line);
     snprintf(line, sizeof(line), "GW   %s", s.net.gateway);
     drawBodyLine(fb, 2, line);

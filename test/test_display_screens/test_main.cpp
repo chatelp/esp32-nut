@@ -218,7 +218,7 @@ void test_history_empty_has_no_samples(void) {
     PowerHistory h;
     uint8_t row = 0;
     TEST_ASSERT_EQUAL_UINT8(0, h.count());
-    TEST_ASSERT_FALSE(h.rowAt(100, row));
+    TEST_ASSERT_FALSE(h.rowAt(126, row));
 }
 
 void test_history_flat_window_draws_the_middle_row_from_the_right(void) {
@@ -226,11 +226,11 @@ void test_history_flat_window_draws_the_middle_row_from_the_right(void) {
     h.add(112, 17);
     h.add(112, 17);
     uint8_t row = 0;
-    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
     TEST_ASSERT_EQUAL_UINT8(45, row);  // 51 - round(11 * 3 / 6)
-    TEST_ASSERT_TRUE(h.rowAt(99, row));
+    TEST_ASSERT_TRUE(h.rowAt(125, row));
     TEST_ASSERT_EQUAL_UINT8(45, row);
-    TEST_ASSERT_FALSE(h.rowAt(98, row));
+    TEST_ASSERT_FALSE(h.rowAt(124, row));
 }
 
 void test_history_autoscales_min_and_max(void) {
@@ -240,13 +240,13 @@ void test_history_autoscales_min_and_max(void) {
     h.add(125, 0);
     h.add(110, 0);
     uint8_t row = 0;
-    TEST_ASSERT_TRUE(h.rowAt(97, row));
+    TEST_ASSERT_TRUE(h.rowAt(123, row));
     TEST_ASSERT_EQUAL_UINT8(51, row);  // min
-    TEST_ASSERT_TRUE(h.rowAt(98, row));
+    TEST_ASSERT_TRUE(h.rowAt(124, row));
     TEST_ASSERT_EQUAL_UINT8(40, row);  // max
-    TEST_ASSERT_TRUE(h.rowAt(99, row));
+    TEST_ASSERT_TRUE(h.rowAt(125, row));
     TEST_ASSERT_EQUAL_UINT8(45, row);  // 51 - round(5.5)
-    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
     TEST_ASSERT_EQUAL_UINT8(49, row);  // 51 - round(11 * 10 / 50)
 }
 
@@ -255,23 +255,23 @@ void test_history_small_changes_use_a_span_of_6(void) {
     h.add(100, 0);
     h.add(102, 0);
     uint8_t row = 0;
-    TEST_ASSERT_TRUE(h.rowAt(99, row));
+    TEST_ASSERT_TRUE(h.rowAt(125, row));
     TEST_ASSERT_EQUAL_UINT8(47, row);  // window 98..104: 51 - round(11 * 2 / 6)
-    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
     TEST_ASSERT_EQUAL_UINT8(44, row);  // 51 - round(11 * 4 / 6)
 }
 
-void test_history_keeps_the_last_101_samples(void) {
+void test_history_keeps_the_last_127_samples(void) {
     PowerHistory h;
     h.add(500, 0);  // dropped once the window is full
-    for (int i = 0; i < 101; i++) h.add(static_cast<int16_t>(100 + (i % 2)), 0);
-    TEST_ASSERT_EQUAL_UINT8(101, h.count());
+    for (int i = 0; i < 127; i++) h.add(static_cast<int16_t>(100 + (i % 2)), 0);
+    TEST_ASSERT_EQUAL_UINT8(127, h.count());
     uint8_t row = 0;
     TEST_ASSERT_TRUE(h.rowAt(0, row));
     TEST_ASSERT_EQUAL_UINT8(46, row);  // 100 in the window 97.5..103.5, 500 is gone
-    TEST_ASSERT_TRUE(h.rowAt(100, row));
-    TEST_ASSERT_EQUAL_UINT8(46, row);  // i = 100 -> 100
-    TEST_ASSERT_TRUE(h.rowAt(99, row));
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
+    TEST_ASSERT_EQUAL_UINT8(46, row);  // i = 126 -> 100
+    TEST_ASSERT_TRUE(h.rowAt(125, row));
     TEST_ASSERT_EQUAL_UINT8(45, row);  // 101
 }
 
@@ -281,7 +281,7 @@ void test_history_falls_back_to_load_and_restarts_on_source_change(void) {
     h.add(DISPLAY_UNKNOWN, 30);
     TEST_ASSERT_EQUAL_UINT8(2, h.count());
     uint8_t row = 0;
-    TEST_ASSERT_TRUE(h.rowAt(100, row));
+    TEST_ASSERT_TRUE(h.rowAt(126, row));
     TEST_ASSERT_EQUAL_UINT8(40, row);
     h.add(112, 30);  // watts and percent do not share a scale
     TEST_ASSERT_EQUAL_UINT8(1, h.count());
@@ -382,9 +382,9 @@ void test_zero_retry_counts_are_left_out(void) {
     s.net.sta_up = false;
     s.net.sta_retry = 0;
     fb.clear();
-    render(Screen::ONLINE, s, context());
-    assertTextAt(fb, 0, 55, "Wi-Fi lost");
-    TEST_ASSERT_TRUE(regionDark(fb, 60, 55, 126, 62));
+    render(Screen::ONLINE, s, context(), DisplayPage::NETWORK);
+    assertTextAt(fb, 0, 22, "Wi-Fi lost");
+    TEST_ASSERT_TRUE(regionDark(fb, 60, 22, 126, 29));
     s = sample();
     s.ups.connected = false;
     s.ups.stale = true;
@@ -413,7 +413,11 @@ void test_header_wifi_lost_draws_cross(void) {
     };
     assertRegion(fb, 116, 1, CROSS, 8);
     assertTextAt(fb, 109, 2, "0");
-    assertTextAt(fb, 0, 55, "Wi-Fi lost, retry 4");
+    // The main screen has no network line: the Network page says it in place of the IP
+    assertTextAt(fb, 0, 56, "LD 17%");
+    fb.clear();
+    render(Screen::ONLINE, s, context(), DisplayPage::NETWORK);
+    assertTextAt(fb, 0, 22, "Wi-Fi lost, retry 4");
 }
 
 void test_header_beeper_disabled_is_struck_and_unknown_hidden(void) {
@@ -452,17 +456,15 @@ void test_main_on_mains_layout(void) {
     assertTextAt(fb, 71, 24, "%");
     assertTextAt(fb, 82, 13, "RT");
     assertTextRightAt(fb, 126, 13, "20:50");
-    assertTextRightAt(fb, 126, 22, "112 W");
-    assertTextRightAt(fb, 126, 31, "230 V");
-    // Load as text left of the history, no load bar
-    assertTextAt(fb, 0, 40, "LD");
-    assertTextAt(fb, 0, 48, "17%");
-    TEST_ASSERT_TRUE(regionDark(fb, 26, 39, 126, 52));
-    // No history: plain line on row 53 under the history columns
-    TEST_ASSERT_TRUE(rowLit(fb, 53, 26, 126));
-    TEST_ASSERT_FALSE(fb.pixel(25, 53));
-    assertTextAt(fb, 0, 55, "192.168.1.39");
-    assertTextRightAt(fb, 126, 55, "-58dBm");
+    assertTextRightAt(fb, 126, 22, "230 V");
+    TEST_ASSERT_TRUE(regionDark(fb, 82, 30, 126, 39));  // no third value in the right column
+    // No history: plain line on row 53 across the screen
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 39, 126, 52));
+    TEST_ASSERT_TRUE(rowLit(fb, 53, 0, 126));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 54, 126, 55));
+    // Bottom line: load and live power, no network line
+    assertTextAt(fb, 0, 56, "LD 17%");
+    assertTextRightAt(fb, 126, 56, "PWR 112 W");
     // Column 127 and row 63 stay free for the pixel shift
     for (int16_t y = 0; y < 64; y++) TEST_ASSERT_FALSE(fb.pixel(127, y));
     for (int16_t x = 0; x < 128; x++) TEST_ASSERT_FALSE(fb.pixel(x, 63));
@@ -479,7 +481,7 @@ void test_main_runtime_over_one_hour_and_unknown_values(void) {
     s.ups.charge = DISPLAY_UNKNOWN;
     render(Screen::ONLINE, s, context());
     assertTextRightAt(fb, 126, 13, "--:--");
-    assertTextRightAt(fb, 126, 22, "-- W");
+    assertTextRightAt(fb, 126, 56, "PWR -- W");
     TEST_ASSERT_TRUE(regionDark(fb, 2, 17, 21, 26));  // empty battery
     TEST_ASSERT_TRUE(rowLit(fb, 22, 46, 51));         // '-' middle bars of " --"
 }
@@ -525,28 +527,55 @@ void test_main_charging_fill_grows_one_step_per_second(void) {
     TEST_ASSERT_FALSE(fb.pixel(15, 17));
 }
 
+// An hour at 100 W, then 200 W: the line on row 51 ends at x 122, where it climbs to the
+// target of the newest point; the target drops to PWR with a line at x 124
 void test_main_draws_power_history_band(void) {
     PowerHistory h;
-    h.add(100, 0);
+    for (int i = 0; i < 126; i++) h.add(100, 0);
     h.add(200, 0);
-    h.add(100, 0);
     ScreenContext c = context();
     c.history = &h;
     render(Screen::ONLINE, sample(), c);
-    TEST_ASSERT_TRUE(fb.pixel(124, 51));
-    // Consecutive points are joined by a vertical line
-    for (int16_t y = 40; y <= 51; y++) TEST_ASSERT_TRUE(fb.pixel(125, y));
-    for (int16_t y = 40; y <= 51; y++) TEST_ASSERT_TRUE(fb.pixel(126, y));
-    TEST_ASSERT_TRUE(regionDark(fb, 26, 40, 123, 51));
-    // Dotted baseline on row 53, a tick on row 52 every 17 columns from the newest
-    TEST_ASSERT_TRUE(fb.pixel(26, 53));
-    TEST_ASSERT_FALSE(fb.pixel(27, 53));
-    TEST_ASSERT_TRUE(fb.pixel(126, 53));
-    TEST_ASSERT_FALSE(fb.pixel(25, 53));
-    const int16_t ticks[] = {126, 109, 92, 75, 58, 41};
+    TEST_ASSERT_TRUE(rowLit(fb, 51, 0, 121));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 40, 121, 50));
+    for (int16_t y = 40; y <= 51; y++) TEST_ASSERT_TRUE(fb.pixel(122, y));
+    // Target 5x5 centred on row 40: lit outline, dark inside, lit centre
+    static const char* const TARGET[] = {
+        "#####",
+        "#...#",
+        "#.#.#",
+        "#...#",
+        "#####",
+    };
+    assertRegion(fb, 122, 38, TARGET, 5);
+    for (int16_t y = 43; y <= 54; y++) TEST_ASSERT_TRUE(fb.pixel(124, y));
+    TEST_ASSERT_FALSE(fb.pixel(124, 55));
+    TEST_ASSERT_FALSE(fb.pixel(123, 47));
+    TEST_ASSERT_FALSE(fb.pixel(125, 47));
+    // Dotted baseline on row 53 up to x 122, a tick on row 52 every 20 columns from the newest
+    TEST_ASSERT_TRUE(fb.pixel(0, 53));
+    TEST_ASSERT_FALSE(fb.pixel(1, 53));
+    TEST_ASSERT_TRUE(fb.pixel(122, 53));
+    TEST_ASSERT_FALSE(fb.pixel(126, 53));
+    const int16_t ticks[] = {106, 86, 66, 46, 26, 6};
     for (int16_t x : ticks) TEST_ASSERT_TRUE(fb.pixel(x, 52));
-    TEST_ASSERT_FALSE(fb.pixel(110, 52));
-    TEST_ASSERT_FALSE(fb.pixel(40, 52));
+    TEST_ASSERT_FALSE(fb.pixel(105, 52));
+    TEST_ASSERT_FALSE(fb.pixel(126, 52));
+    assertTextRightAt(fb, 126, 56, "PWR 112 W");
+}
+
+// A short history starts from the right: the target alone at first
+void test_main_history_target_alone(void) {
+    PowerHistory h;
+    h.add(112, 17);
+    ScreenContext c = context();
+    c.history = &h;
+    render(Screen::ONLINE, sample(), c);
+    TEST_ASSERT_TRUE(rowLit(fb, 43, 122, 126));  // flat window: target centred on row 45
+    TEST_ASSERT_TRUE(rowLit(fb, 47, 122, 126));
+    TEST_ASSERT_TRUE(fb.pixel(124, 45));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 40, 121, 51));
+    for (int16_t y = 48; y <= 54; y++) TEST_ASSERT_TRUE(fb.pixel(124, y));
 }
 
 void test_main_empty_history_draws_plain_line(void) {
@@ -554,8 +583,9 @@ void test_main_empty_history_draws_plain_line(void) {
     ScreenContext c = context();
     c.history = &h;
     render(Screen::ONLINE, sample(), c);
-    TEST_ASSERT_TRUE(rowLit(fb, 53, 26, 126));
-    TEST_ASSERT_TRUE(regionDark(fb, 26, 40, 126, 52));
+    TEST_ASSERT_TRUE(rowLit(fb, 53, 0, 126));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 38, 126, 52));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 54, 126, 55));
 }
 
 // ---- night clock ----
@@ -948,7 +978,7 @@ int main(int, char**) {
     RUN_TEST(test_history_flat_window_draws_the_middle_row_from_the_right);
     RUN_TEST(test_history_autoscales_min_and_max);
     RUN_TEST(test_history_small_changes_use_a_span_of_6);
-    RUN_TEST(test_history_keeps_the_last_101_samples);
+    RUN_TEST(test_history_keeps_the_last_127_samples);
     RUN_TEST(test_history_falls_back_to_load_and_restarts_on_source_change);
     RUN_TEST(test_header_on_mains);
     RUN_TEST(test_header_weak_signal_shows_dots_for_unlit_bars);
@@ -962,6 +992,7 @@ int main(int, char**) {
     RUN_TEST(test_main_charging_golden_battery_with_bolt);
     RUN_TEST(test_main_charging_fill_grows_one_step_per_second);
     RUN_TEST(test_main_draws_power_history_band);
+    RUN_TEST(test_main_history_target_alone);
     RUN_TEST(test_main_empty_history_draws_plain_line);
     RUN_TEST(test_night_clock_replaces_the_main_screen);
     RUN_TEST(test_night_clock_bounces_one_pixel_a_minute);

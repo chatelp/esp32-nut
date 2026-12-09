@@ -12,7 +12,7 @@
  */
 class Trend {
 public:
-    static const uint8_t MAX_SIZE = 101;
+    static const uint8_t MAX_SIZE = 127;
 
     // Keeps the last `size` samples (1 to MAX_SIZE)
     explicit Trend(uint8_t size);

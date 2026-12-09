@@ -18,7 +18,7 @@
  * It owns the time-based rules: current page and what follows a page change (return to main
  * after 30 s or 5 min, stay, carousel), return to main on a ups.status change, night mode
  * (long press, schedule) and auto-off with wake-up on alert, pixel shift every 60 s, the local
- * runtime countdown and the on-battery timer, the sampling of the trends (power every 36 s,
+ * runtime countdown and the on-battery timer, the sampling of the trends (power every 30 s,
  * RSSI and NUT requests every 10 s, chip temperature every minute) and the animation clock.
  */
 class DisplayController {
@@ -28,7 +28,7 @@ public:
     static const uint32_t CAROUSEL_MS = 10000;
     static const uint32_t FAST_PERIOD_MS = 10000;  // RSSI and NUT requests
     static const uint32_t TEMP_PERIOD_MS = 60000;
-    static const uint32_t HISTORY_PERIOD_MS = 36000;
+    static const uint32_t HISTORY_PERIOD_MS = 30000;
     static const uint32_t SHIFT_PERIOD_MS = 60000;
 
     void configure(const DisplayOptions& options);

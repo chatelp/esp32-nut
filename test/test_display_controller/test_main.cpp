@@ -596,22 +596,22 @@ void test_pixel_shift_cycles_every_60_s(void) {
     ctl.configure(options(true));
     const DisplayState s = online();
     runFor(s, 50);
-    // The battery frame starts at 0,15; the history baseline ends with a dot at 126,53
+    // The battery frame starts at 0,15; the target of the history ends at x 126 (row 45 lit)
     TEST_ASSERT_TRUE(ctl.frame().pixel(0, 15));
-    TEST_ASSERT_TRUE(ctl.frame().pixel(126, 53));
-    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 53));
+    TEST_ASSERT_TRUE(ctl.frame().pixel(126, 45));
+    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 45));
     runFor(s, 60000);  // (1,0)
     TEST_ASSERT_FALSE(ctl.frame().pixel(0, 15));
     TEST_ASSERT_TRUE(ctl.frame().pixel(1, 15));
-    TEST_ASSERT_TRUE(ctl.frame().pixel(127, 53));
+    TEST_ASSERT_TRUE(ctl.frame().pixel(127, 45));
     runFor(s, 60000);  // (1,1)
     TEST_ASSERT_FALSE(ctl.frame().pixel(1, 15));
     TEST_ASSERT_TRUE(ctl.frame().pixel(1, 16));
-    TEST_ASSERT_TRUE(ctl.frame().pixel(127, 54));
+    TEST_ASSERT_TRUE(ctl.frame().pixel(127, 46));
     runFor(s, 60000);  // (0,1)
     TEST_ASSERT_FALSE(ctl.frame().pixel(0, 15));
     TEST_ASSERT_TRUE(ctl.frame().pixel(0, 16));
-    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 54));
+    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 46));
     runFor(s, 60000);  // (0,0)
     TEST_ASSERT_TRUE(ctl.frame().pixel(0, 15));
 }
@@ -620,8 +620,8 @@ void test_pixel_shift_off_keeps_frame_in_place(void) {
     const DisplayState s = online();
     runFor(s, 61000);
     TEST_ASSERT_TRUE(ctl.frame().pixel(0, 15));
-    TEST_ASSERT_TRUE(ctl.frame().pixel(126, 53));
-    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 53));
+    TEST_ASSERT_TRUE(ctl.frame().pixel(126, 45));
+    TEST_ASSERT_FALSE(ctl.frame().pixel(127, 45));
 }
 
 // ---- countdown, outage timer and history ----
@@ -657,15 +657,15 @@ void test_on_battery_timer_restarts_at_each_outage(void) {
     TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ON_BATTERY, ob, ScreenContext{now, 1110, 2, &h}));
 }
 
-void test_history_samples_every_36_s(void) {
+void test_history_samples_every_30_s(void) {
     DisplayState s = online();
     PowerHistory h;
     runFor(s, 50);      // first sample at once
     h.add(112, 17);
     s.ups.realpower_w = 150;
-    runFor(s, 35900);   // 35.9 s after the first sample: none yet
+    runFor(s, 29900);   // 29.9 s after the first sample: none yet
     TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, &h}));
-    runFor(s, 100);     // 36 s
+    runFor(s, 100);     // 30 s
     h.add(150, 17);
     TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, &h}));
 }
@@ -731,7 +731,7 @@ int main(int, char**) {
     RUN_TEST(test_countdown_decreases_locally_and_resets_on_new_runtime);
     RUN_TEST(test_countdown_stops_at_zero);
     RUN_TEST(test_on_battery_timer_restarts_at_each_outage);
-    RUN_TEST(test_history_samples_every_36_s);
+    RUN_TEST(test_history_samples_every_30_s);
     RUN_TEST(test_history_setting_off_draws_plain_line);
     RUN_TEST(test_history_skips_stale_data);
     return UNITY_END();
