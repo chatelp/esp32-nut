@@ -25,7 +25,7 @@ public:
     void end();
     bool ready() const { return _ready; }
 
-    void setContrast(uint8_t value);
+    void setBrightness(uint8_t contrast, uint8_t precharge, uint8_t vcomh);
     void setRotated180(bool rotated);
     void setOn(bool on);
     // Sends a whole frame; false on an I2C error (the panel stays as it was)

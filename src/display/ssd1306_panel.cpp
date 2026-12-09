@@ -60,8 +60,11 @@ void Ssd1306Panel::end() {
     _wire_started = false;
 }
 
-void Ssd1306Panel::setContrast(uint8_t value) {
-    if (_ready) command2(0x81, value);
+void Ssd1306Panel::setBrightness(uint8_t contrast, uint8_t precharge, uint8_t vcomh) {
+    if (!_ready) return;
+    command2(0x81, contrast);
+    command2(0xD9, precharge);
+    command2(0xDB, vcomh);
 }
 
 void Ssd1306Panel::setRotated180(bool rotated) {

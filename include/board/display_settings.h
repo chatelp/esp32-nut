@@ -33,9 +33,24 @@ static const uint8_t DISPLAY_DEFAULT_LEVEL = 2;
 static const uint8_t DISPLAY_ADDRESS_DEFAULT = 0x3C;
 static const uint8_t DISPLAY_ADDRESS_ALT = 0x3D;
 
-// SSD1306 contrast for each brightness level (1-5); a wrong level gives the default
-inline uint8_t displayContrast(uint8_t level) {
-    static const uint8_t TABLE[DISPLAY_LEVELS] = { 1, 16, 48, 128, 255 };
+// Panel registers for one brightness level: contrast (0x81), pre-charge period (0xD9,
+// phase 2 in the high nibble) and VCOMH deselect level (0xDB)
+struct DisplayBrightness {
+    uint8_t contrast;
+    uint8_t precharge;
+    uint8_t vcomh;
+};
+
+// Contrast 1 at full pre-charge and VCOMH is already very bright on a 2.42" SSD1309, so
+// the lower levels shorten the pre-charge and lower VCOMH; a wrong level gives the default
+inline DisplayBrightness displayBrightness(uint8_t level) {
+    static const DisplayBrightness TABLE[DISPLAY_LEVELS] = {
+        { 1, 0x11, 0x00 },
+        { 1, 0x22, 0x00 },
+        { 1, 0x44, 0x20 },
+        { 1, 0xF1, 0x20 },
+        { 16, 0xF1, 0x40 },
+    };
     if (level < 1 || level > DISPLAY_LEVELS) level = DISPLAY_DEFAULT_LEVEL;
     return TABLE[level - 1];
 }

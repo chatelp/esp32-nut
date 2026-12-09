@@ -190,7 +190,7 @@ A new "Display" card behind the login, with these settings stored in the configu
 |---|---|---|
 | Enabled | on / off | off |
 | I²C SDA / SCL pins, address | GPIO numbers, `0x3C` / `0x3D` | 8 / 9, `0x3C` |
-| Brightness | 1–5 (mapped to the SSD1306 contrast) | 2 |
+| Brightness | 1–5 (mapped to the contrast, pre-charge and VCOMH registers) | 2 |
 | Rotation | 0° / 180° | 0° |
 | Pixel shift | on / off | on |
 | Auto-off | never, 10 min, 1 h | never |

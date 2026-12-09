@@ -57,6 +57,7 @@ private:
 
     bool running() const { return _settings.enabled && _panel.ready(); }
     void startPanel();
+    void applyBrightness();
     void configureController();
     void sample(uint32_t now_ms);
     void sampleUps(uint32_t now_ms);

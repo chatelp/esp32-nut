@@ -61,7 +61,7 @@ void DisplayService::apply(const DisplaySettings& settings) {
     configureController();
     if (!restart) {
         if (running()) {
-            _panel.setContrast(displayContrast(_settings.brightness));
+            applyBrightness();
             _panel.setRotated180(_settings.rotate_180);
         }
         return;
@@ -75,13 +75,18 @@ void DisplayService::apply(const DisplaySettings& settings) {
     }
 }
 
+void DisplayService::applyBrightness() {
+    const DisplayBrightness b = displayBrightness(_settings.brightness);
+    _panel.setBrightness(b.contrast, b.precharge, b.vcomh);
+}
+
 void DisplayService::startPanel() {
     if (!_panel.begin(_settings.sda, _settings.scl, _settings.address)) {
         AppLogger::log("WARN", "[DISPLAY] No SSD1306 at 0x%02X on SDA %d / SCL %d: display left dark",
                        (unsigned)_settings.address, (int)_settings.sda, (int)_settings.scl);
         return;
     }
-    _panel.setContrast(displayContrast(_settings.brightness));
+    applyBrightness();
     _panel.setRotated180(_settings.rotate_180);
     // begin() leaves the panel off: tick() turns it on after the first frame
     _panel_lit = false;

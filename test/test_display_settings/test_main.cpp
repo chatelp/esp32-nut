@@ -137,11 +137,39 @@ void test_sanitize_keeps_valid_settings(void) {
     TEST_ASSERT_TRUE(sanitizeDisplay(board(), s) == s);
 }
 
-void test_contrast_levels(void) {
-    TEST_ASSERT_EQUAL_UINT8(1, displayContrast(1));
-    TEST_ASSERT_EQUAL_UINT8(16, displayContrast(2));
-    TEST_ASSERT_EQUAL_UINT8(255, displayContrast(5));
-    TEST_ASSERT_EQUAL_UINT8(16, displayContrast(0));
+void test_lowest_level_also_cuts_precharge_and_vcomh(void) {
+    // Contrast 1 alone is still very bright on a 2.42" SSD1309: the dim levels need a
+    // short pre-charge and the lowest VCOMH as well
+    const DisplayBrightness b = displayBrightness(1);
+    TEST_ASSERT_EQUAL_UINT8(1, b.contrast);
+    TEST_ASSERT_EQUAL_HEX8(0x11, b.precharge);
+    TEST_ASSERT_EQUAL_HEX8(0x00, b.vcomh);
+}
+
+void test_highest_level_is_just_above_contrast_one_at_full_drive(void) {
+    const DisplayBrightness b = displayBrightness(5);
+    TEST_ASSERT_EQUAL_UINT8(16, b.contrast);
+    TEST_ASSERT_EQUAL_HEX8(0xF1, b.precharge);
+    TEST_ASSERT_EQUAL_HEX8(0x40, b.vcomh);
+}
+
+void test_brightness_never_decreases_with_the_level(void) {
+    for (uint8_t level = 2; level <= DISPLAY_LEVELS; level++) {
+        const DisplayBrightness lo = displayBrightness(level - 1);
+        const DisplayBrightness hi = displayBrightness(level);
+        TEST_ASSERT_TRUE(hi.contrast >= lo.contrast);
+        TEST_ASSERT_TRUE((hi.precharge >> 4) >= (lo.precharge >> 4));
+        TEST_ASSERT_TRUE(hi.vcomh >= lo.vcomh);
+        TEST_ASSERT_TRUE(hi.contrast != lo.contrast || hi.precharge != lo.precharge || hi.vcomh != lo.vcomh);
+    }
+}
+
+void test_wrong_level_gives_the_default_brightness(void) {
+    const DisplayBrightness d = displayBrightness(DISPLAY_DEFAULT_LEVEL);
+    const DisplayBrightness w = displayBrightness(0);
+    TEST_ASSERT_EQUAL_UINT8(d.contrast, w.contrast);
+    TEST_ASSERT_EQUAL_HEX8(d.precharge, w.precharge);
+    TEST_ASSERT_EQUAL_HEX8(d.vcomh, w.vcomh);
 }
 
 int main(int, char**) {
@@ -159,6 +187,9 @@ int main(int, char**) {
     RUN_TEST(test_board_without_display_refuses_and_sanitizes_to_off);
     RUN_TEST(test_sanitize_turns_off_a_display_on_forbidden_pins);
     RUN_TEST(test_sanitize_keeps_valid_settings);
-    RUN_TEST(test_contrast_levels);
+    RUN_TEST(test_lowest_level_also_cuts_precharge_and_vcomh);
+    RUN_TEST(test_highest_level_is_just_above_contrast_one_at_full_drive);
+    RUN_TEST(test_brightness_never_decreases_with_the_level);
+    RUN_TEST(test_wrong_level_gives_the_default_brightness);
     return UNITY_END();
 }
