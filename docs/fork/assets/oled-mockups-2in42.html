@@ -78,6 +78,12 @@ td:first-child{font-weight:700;white-space:nowrap}
 .webui h3{margin:0 0 10px;font-size:17px}
 .row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .row span:last-child{color:var(--mute)}
+.webui select{font:inherit;font-size:14px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:36px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding-top:6px}
+.thumbs label{display:flex;flex-direction:column;gap:6px;font-size:14px;cursor:pointer}
+.thumbs label span{display:flex;gap:6px;align-items:center}
+.thumbs .tg{background:#040506;border-radius:4px;padding:6px}
+.thumbs canvas{width:100%}
 .note{font-size:13px;color:var(--mute);margin-top:12px}
 </style>
 </head>
@@ -109,7 +115,7 @@ td:first-child{font-weight:700;white-space:nowrap}
 
 <section class="band"><div class="wrap">
 <h2>Pistes geek</h2>
-<p>Sept pistes pour l'espace libre, chacune sur l'écran concerné. Sous chaque maquette : les données nécessaires et l'impact sur le marquage. Les pages 2 à 4 reviennent à l'écran principal après 30 s, donc elles ne marquent pas la dalle : seuls l'écran principal et l'écran de nuit comptent pour le burn-in.</p>
+<p><strong>Retenues le 9 décembre : les sept, A à G.</strong> Chacune est montrée sur l'écran concerné. Sous chaque maquette : les données nécessaires et l'impact sur le marquage. Une page pouvant rester affichée (réglage « Stay on the page » ou carrousel), le décalage d'1 px s'applique à tous les écrans.</p>
 <div class="grid" id="geek"></div>
 <div class="tbl"><table>
 <thead><tr><th>Piste</th><th>Écran</th><th>Données</th><th>Marquage</th><th>Coût firmware</th></tr></thead>
@@ -117,15 +123,21 @@ td:first-child{font-weight:700;white-space:nowrap}
 <tr><td>A · Horloge</td><td>Principal, en-tête</td><td><span class="ok">existe</span> : <code>sys.clock_min</code> (NTP)</td><td>Faible : 5 caractères qui changent chaque minute, couverts par le décalage</td><td>Très faible</td></tr>
 <tr><td>B · Historique en grand</td><td>Principal, bas</td><td><span class="ok">existe</span> : <code>PowerHistory</code> ; 101 points au lieu de 127, un toutes les 36 s</td><td>Faible : la courbe bouge ; ligne de base en pointillés</td><td>Faible</td></tr>
 <tr><td>C · Horloge de nuit</td><td>Nuit (niveau 1)</td><td><span class="ok">existe</span> : heure, <code>ups.status</code>, charge, puissance</td><td>Le meilleur : le bloc dérive d'1 px par minute sur tout l'écran</td><td>Faible, un écran de plus</td></tr>
-<tr><td>D · Graphe RSSI</td><td>Réseau 2/4</td><td><span class="new">à échantillonner</span> : RSSI toutes les 10 s, 87 octets</td><td>Aucun (page temporaire)</td><td>Faible</td></tr>
-<tr><td>E · Page NUT</td><td>Nouvelle page 3/4</td><td><span class="ok">existe dans NUTServer</span> : IP des clients ; <span class="new">nouveau</span> : heure de connexion par session, compteur de requêtes, requêtes par minute (87 octets)</td><td>Aucun (page temporaire)</td><td>Moyen : exposer les sessions au <code>DisplayState</code></td></tr>
-<tr><td>F · Uptime et température</td><td>Système 4/4</td><td><span class="ok">existe</span> : uptime, <code>chip_temp_c</code>, heap ; <span class="new">à échantillonner</span> : température chaque minute, 69 octets</td><td>Aucun (page temporaire)</td><td>Faible</td></tr>
+<tr><td>D · Graphe RSSI</td><td>Réseau 2/4</td><td><span class="new">à échantillonner</span> : RSSI toutes les 10 s, 87 octets</td><td>Faible : courbes mobiles, texte couvert par le décalage</td><td>Faible</td></tr>
+<tr><td>E · Page NUT</td><td>Nouvelle page 3/4</td><td><span class="ok">existe dans NUTServer</span> : IP des clients ; <span class="new">nouveau</span> : heure de connexion par session, compteur de requêtes, requêtes par minute (87 octets)</td><td>Faible : courbes mobiles, texte couvert par le décalage</td><td>Moyen : exposer les sessions au <code>DisplayState</code></td></tr>
+<tr><td>F · Uptime et température</td><td>Système 4/4</td><td><span class="ok">existe</span> : uptime, <code>chip_temp_c</code>, heap ; <span class="new">à échantillonner</span> : température chaque minute, 69 octets</td><td>Faible : courbes mobiles, texte couvert par le décalage</td><td>Faible</td></tr>
 <tr><td>G · Séparateur vivant</td><td>Toutes, ligne 11</td><td>Aucune nouvelle : le tic de lecture d'1 s</td><td>Réduit le marquage : la seule ligne pleine permanente disparaît</td><td>Très faible, une trame I²C par seconde</td></tr>
 </tbody></table></div>
 <p class="note">Écartées : graphe de <code>output.voltage</code> (fixe à 230,0 sur l'Ellipse ECO, donc plat) ; graphe de <code>ups.load</code> (même forme que la puissance, déjà tracée) ; icônes d'état à la place des codes (les codes NUT bruts ont été choisis, et l'en-tête porte déjà cloche, clients et Wi-Fi) ; jauge de batterie graphique (déjà là : 24×14 px, soit 10 × 6 mm sur le 2,42″).</p>
 </div></section>
 
 <section class="band alt"><div class="wrap">
+<h2>Écrans geek</h2>
+<p>Quatre écrans de plus dans le cycle du bouton BOOT, chacun activable dans le Web UI. Ordre proposé : Principal › Réseau › NUT › Système › Vu-mètre › Flux › Terminal › Jeu de la vie. Ils gardent l'en-tête d'état, donc une coupure reste visible ; les alertes prennent la main comme partout.</p>
+<div class="grid" id="fun"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
 <h2>Règles d'affichage</h2>
 <div class="rules">
 <div><h3>Priorité des écrans</h3><ul>
@@ -133,8 +145,9 @@ td:first-child{font-weight:700;white-space:nowrap}
 <li>« Wi-Fi perdu » ne change pas d'écran : il remplace la ligne IP du bas et barre l'icône Wi-Fi.</li>
 <li>Changement d'écran instantané dès que <code>ups.status</code> change.</li></ul></div>
 <div><h3>Bouton BOOT (GPIO 0)</h3><ul>
-<li>Appui court : page suivante. Avec la piste E : Principal › Réseau › NUT › Système.</li>
-<li>Retour à l'écran principal après 30 s ; tout changement de <code>ups.status</code> y ramène aussitôt.</li>
+<li>Appui court : écran suivant parmi ceux activés : Principal › Réseau › NUT › Système › Vu-mètre › Flux › Terminal › Jeu de la vie.</li>
+<li>Ensuite, au choix dans le Web UI : retour au principal après 30 s (défaut) ou 5 min, rester sur la page, ou carrousel automatique de 10 s par écran.</li>
+<li>Une alerte prend la main dans tous les cas.</li>
 <li>Appui long (2 s) : force ou annule le mode nuit jusqu'au prochain changement de plage.</li></ul></div>
 <div><h3>Mode nuit</h3><ul>
 <li>Écran éteint, ou niveau 1 (avec la piste C : horloge de nuit au lieu de l'écran principal).</li>
@@ -143,7 +156,7 @@ td:first-child{font-weight:700;white-space:nowrap}
 <div><h3>Anti-marquage</h3><ul>
 <li>Décalage d'1 pixel toutes les 60 s, cycle de 4 positions (colonne 127 et ligne 63 libres).</li>
 <li>Bandeaux inversés seulement en alerte.</li>
-<li>Pages 2 à 4 : retour automatique après 30 s.</li></ul></div>
+<li>Le décalage vaut pour tous les écrans, y compris une page laissée affichée.</li></ul></div>
 </div>
 </div></section>
 
@@ -157,7 +170,9 @@ td:first-child{font-weight:700;white-space:nowrap}
 <div class="row"><span>Rotation · Pixel shift</span><span>0° / 180° · on (default)</span></div>
 <div class="row"><span>Night mode</span><span>display off (default) / level 1</span></div>
 <div class="row"><span>Night schedule</span><span>off (default), 22:00 → 07:00</span></div>
-<div class="row"><span>Geek extras (proposed)</span><span>one switch per retained idea</span></div>
+<div class="row"><span>After a BOOT page change</span><span><select aria-label="After a BOOT page change"><option>Back to main after 30 s (default)</option><option>Back to main after 5 min</option><option>Stay on the page</option><option>Carousel, 10 s per screen</option></select></span></div>
+<div class="row" style="border-bottom:0"><span>Screens in the BOOT cycle</span><span>the main screen is always on</span></div>
+<div class="thumbs" id="thumbs"></div>
 </div>
 <p class="note">Les valeurs affichées sont des exemples. La taille réelle dépend de l'écran qui affiche cette page : utilisez l'étalonnage.</p>
 </div></section>
@@ -184,6 +199,8 @@ if(m&1)this.rect(x+t,y,w-2*t,t,c);if(m&2)this.rect(x+w-t,y+t,t,mid-t,c);if(m&4)t
 if(m&8)this.rect(x+t,y+h-t,w-2*t,t,c);if(m&16)this.rect(x,y+mid+t,t,h-2*t-mid,c);if(m&32)this.rect(x,y+t,t,mid-t,c);if(m&64)this.rect(x+t,y+mid,w-2*t,t,c)}
 big(x,y,s,w,h,t,c=1){for(const ch of s){if(ch===':'){this.rect(x+2,y+Math.floor(h*.28),t,t,c);this.rect(x+2,y+Math.floor(h*.66),t,t,c);x+=t+5}else{if(ch!==' ')this.digit(x,y,w,h,t,+ch,c);x+=w+4}}}
 bigW(s,w,t){let n=0;for(const ch of s)n+=ch===':'?t+5:w+4;return n-4}
+line(x0,y0,x1,y1,c=1){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;
+for(;;){this.px(x0,y0,c);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
 // polyline of values v[] in columns x0.., autoscaled into rows y0..y1 (min span `span`)
 plot(x0,y0,y1,v,span=1){const lo0=Math.min(...v),hi0=Math.max(...v);const mid=(lo0+hi0)/2,sp=Math.max(span,hi0-lo0),lo=mid-sp/2;let py=null;
 v.forEach((a,i)=>{const yy=y1-Math.round((y1-y0)*(a-lo)/sp);if(py!==null)for(let k=Math.min(py,yy);k<=Math.max(py,yy);k++)this.px(x0+i,k);else this.px(x0+i,yy);py=yy})}
@@ -271,19 +288,61 @@ const GEEK=[
 {t:'Historique en grand',c:'principal',tag:'B',d:'La barre de charge laisse place à une courbe de puissance de 12 lignes au lieu de 5 : 101 points d\'environ 36 s, soit 1 h, avec un repère toutes les 10 min. La charge reste en chiffres à gauche.',data:'PowerHistory existant, même échantillonnage, une autre largeur.',burn:'Faible : ligne de base en pointillés.',r:(fb,f)=>ol(fb,f,{...MAIN,bigHist:true})},
 {t:'Séparateur vivant',c:'toutes les pages',tag:'G',d:'La ligne pleine sous l\'en-tête devient un pointillé qui avance d\'1 pixel à chaque lecture de l\'onduleur. S\'il se fige, le firmware est bloqué : un battement de cœur visible.',data:'Aucune nouvelle : le tic de lecture d\'1 s.',burn:'Améliore : supprime la seule ligne allumée en permanence.',r:(fb,f)=>ol(fb,f,{...MAIN,march:true})},
 {t:'A + B + G ensemble',c:'principal',tag:'A B G',d:'Les trois pistes de l\'écran principal combinées, pour juger de la densité.',data:'Voir A, B et G.',burn:'Faible.',r:(fb,f)=>ol(fb,f,{...MAIN,clock:'14:27',bigHist:true,march:true})},
-{t:'Réseau avec graphe RSSI',c:'BOOT, 2/4',tag:'D',d:'La ligne RSSI devient un graphe des 15 dernières minutes, valeur à droite. Le canal passe à droite du SSID. On voit les creux quand le micro-ondes tourne.',data:'net.rssi_dbm existe ; nouveau tampon de 87 valeurs, une toutes les 10 s.',burn:'Aucun (page temporaire).',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});
+{t:'Réseau avec graphe RSSI',c:'BOOT, 2/4',tag:'D',d:'La ligne RSSI devient un graphe des 15 dernières minutes, valeur à droite. Le canal passe à droite du SSID. On voit les creux quand le micro-ondes tourne.',data:'net.rssi_dbm existe ; nouveau tampon de 87 valeurs, une toutes les 10 s.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});
 fb.text(0,14,'SSID Maison');fb.textR(126,14,'ch 6');fb.text(0,22,'IP   192.168.1.39');fb.text(0,30,'GW   192.168.1.1');
 const off=Math.floor(f/4)%300;fb.plot(0,39,45,RSSI.slice(off,off+87),10);fb.textR(126,38,Math.round(RSSI[off+86])+'dBm');
 fb.text(0,47,'MAC 34:85:18:9C:4E:21');fb.text(0,55,'NUT 3 clients');fb.textR(126,55,'2/4')}},
-{t:'Page NUT',c:'BOOT, 3/4',tag:'E',d:'Nouvelle page : les clients connectés (IP et durée de session, « +N » au-delà de trois), le débit de requêtes sur 15 min et le total depuis le démarrage.',data:'IP des sessions : déjà dans NUTServer, à exposer. Nouveau : heure de connexion par session, compteur de requêtes, tampon de 87 valeurs par minute.',burn:'Aucun (page temporaire).',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:3,beep:true});const s0=sec(f);
+{t:'Page NUT',c:'BOOT, 3/4',tag:'E',d:'Nouvelle page : les clients connectés (IP et durée de session, « +N » au-delà de trois), le débit de requêtes sur 15 min et le total depuis le démarrage.',data:'IP des sessions : déjà dans NUTServer, à exposer. Nouveau : heure de connexion par session, compteur de requêtes, tampon de 87 valeurs par minute.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:3,beep:true});const s0=sec(f);
 [['192.168.1.20','2h14'],['192.168.1.31','17:'+String(42+s0%18).padStart(2,'0')],['192.168.1.45','00:'+String(8+s0%50).padStart(2,'0')]].forEach(([ip,a],i)=>{fb.text(0,14+i*8,ip);fb.textR(126,14+i*8,a)});
 const off=Math.floor(f/4)%300,w=REQ.slice(off,off+87);fb.plot(0,39,45,w,10);fb.textR(126,38,Math.round(w[86])+'/min');
 fb.text(0,47,'req total '+(48213+s0));fb.text(0,55,'NUT :3493');fb.textR(126,55,'3/4')}},
-{t:'Système : uptime et température',c:'BOOT, 4/4',tag:'F',d:'L\'uptime en jours en 7 segments, la température de la puce sur 70 min à droite. Le modèle d\'onduleur passe en pied de page ; le bip est déjà dans l\'en-tête, et VID:PID reste dans le Web UI.',data:'uptime_s, chip_temp_c, free_heap_kb existent ; nouveau tampon de 69 valeurs, une par minute.',burn:'Aucun (page temporaire).',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});const s0=sec(f);
+{t:'Système : uptime et température',c:'BOOT, 4/4',tag:'F',d:'L\'uptime en jours en 7 segments, la température de la puce sur 70 min à droite. Le modèle d\'onduleur passe en pied de page ; le bip est déjà dans l\'en-tête, et VID:PID reste dans le Web UI.',data:'uptime_s, chip_temp_c, free_heap_kb existent ; nouveau tampon de 69 valeurs, une par minute.',burn:'Faible : les courbes bougent, le texte fixe est couvert par le décalage.',r:(fb,f)=>{hdr(fb,'OL',{wifi:3,cl:2,beep:true});const s0=sec(f);
 fb.big(0,14,'12',10,18,2);fb.text(27,25,'d');fb.text(0,35,'04:17:'+String(s0%60).padStart(2,'0'));
 const off=Math.floor(f/4)%300,w=TEMP.slice(off,off+69);fb.textR(126,14,'CPU '+Math.round(w[68])+'C');fb.plot(58,24,39,w,4);
 fb.text(0,45,'FW 1.22.0');fb.textR(126,45,'heap 182k');fb.text(0,55,'Ellipse ECO 650');fb.textR(126,55,'4/4')}},
 {t:'Horloge de nuit',c:'nuit, niveau 1',tag:'C',d:'Remplace l\'écran principal pendant la nuit au niveau 1 : heure en 7 segments 16×28 (7 × 12 mm), lune, état, charge et puissance. Le bloc rebondit d\'1 pixel par minute sur tout l\'écran (accéléré ici).',data:'Tout existe : clock_min, ups.status, battery.charge, ups.realpower.',burn:'Le meilleur des écrans : déplacement sur 43 × 25 positions et niveau 1.',lv:1,r:(fb,f)=>nightClock(fb,f,{fast:true})}];
+// 4th screen candidates
+const RAD=Math.PI/180,PIV=[63,74],WMAX=400;
+const pol=(r,deg)=>[PIV[0]+r*Math.sin(deg*RAD),PIV[1]-r*Math.cos(deg*RAD)];
+const wAng=w=>-50+100*Math.max(0,Math.min(WMAX,w))/WMAX;
+function vu(fb,f){hdr(fb,'OL',{wifi:3,cl:2,beep:true,march:true},f);
+for(let a=-50;a<=50;a+=.5){const[x,y]=pol(56,a);fb.px(Math.round(x),Math.round(y))}
+for(let w=0;w<=WMAX;w+=50){const a=wAng(w),[x0,y0]=pol(56,a),[x1,y1]=pol(w%100?53:51,a);fb.line(x0,y0,x1,y1)}
+fb.text(12,47,'0');fb.textC(26,'200');fb.text(105,47,'400');
+const i=Math.floor(f/2)%400,w=HIST[i]+(HIST[i+1]-HIST[i])*.5,pk=Math.max(...HIST.slice(Math.max(0,i-60),i+1));
+const ap=wAng(pk),[px,py]=pol(58,ap);fb.px(Math.round(px),Math.round(py));fb.px(Math.round(px)-1,Math.round(py)-1);fb.px(Math.round(px)+1,Math.round(py)-1);fb.px(Math.round(px),Math.round(py)-1);
+const a=wAng(w),[nx,ny]=pol(52,a),[bx,by]=pol(12,a);fb.line(bx,by,nx,ny);fb.rect(PIV[0]-6,59,13,5);
+fb.text(0,56,Math.round(w)+'W');fb.textR(126,56,'pk '+pk)}
+const PLUG=['#######','#.....#','#.#.#.#','#.#.#.#','#.....#','#..#..#','#.....#','#######'];
+function flow(fb,f){const s0=sec(f),ob=s0%12>=6;hdr(fb,ob?'OB DISCHRG':'OL',{inv:ob,wifi:3,cl:2,beep:true},f);
+// mains socket, UPS box with battery, PC
+fb.frame(3,24,19,19);fb.rect(8,30,2,5);fb.rect(15,30,2,5);fb.rect(11,37,3,2);
+if(ob){fb.line(1,22,23,44);fb.line(23,22,1,44)}
+fb.frame(50,22,27,23);fb.text(55,25,'UPS');fb.frame(54,35,17,7);fb.rect(71,37,2,3);fb.rect(56,37,Math.round(13*(ob?.87:1)),3);
+fb.frame(103,23,23,16);fb.rect(113,39,4,3);fb.hl(108,42,14);fb.rect(106,26,17,10,0);
+// conduits, packets move at a speed set by ups.realpower
+const sp=(ob?124:112)/40;const ph=Math.floor(f*sp)%6;
+const lane=(x0,x1,on)=>{for(let x=x0;x<=x1;x++){if(on){if((x-x0-ph+60)%6<2)fb.rect(x,32,1,3)}else if(x%3===0)fb.px(x,33)}};
+lane(24,48,!ob);lane(79,101,true);
+fb.textC(48,'');fb.text(ob?6:1,48,ob?'off':'230V');fb.text(ob?54:52,48,ob?'87%':'100%');fb.text(103,48,ob?'124W':'112W');
+fb.text(0,56,ob?'from battery':'mains');fb.textR(126,56,ob?'RT 18:32':'RT 20:50')}
+const TERM=[['20','GET ups.status','OL'],['31','GET battery.charge','100'],['45','GET ups.realpower','112'],['20','GET ups.load','17'],['31','GET battery.runtime','1250'],['45','LIST VAR','110 vars'],['20','GET ups.mfr','EATON']];
+function term(fb,f){hdr(fb,'OL',{wifi:3,cl:3,beep:true,march:true},f);const s0=sec(f),lines=[];
+for(let n=s0-6;n<=s0;n++){const t=TERM[((Math.floor(n/2))%TERM.length+TERM.length)%TERM.length];lines.push(n%2===0?(t[0]+'>'+t[1]).slice(0,21):'  < '+t[2])}
+const vis=lines.slice(-6);vis.forEach((l,i)=>{const last=i===vis.length-1;const shown=last?l.slice(0,Math.min(l.length,(f%8)*3+3)):l;fb.text(0,14+i*8,shown);
+if(last&&f%8<4){const cx=Math.min(126,shown.length*6);fb.rect(cx,14+i*8,5,7)}})}
+let life=null,lifeF=-1;
+function lifeScreen(fb,f){hdr(fb,'OL',{wifi:3,cl:2,beep:true},f);const w=63,h=25,load=17;
+const step=Math.floor(f/4);if(!life||step<lifeF){const r=rng(1250);life=new Uint8Array(w*h);for(let i=0;i<w*h;i++)life[i]=r()<.22?1:0;lifeF=0}
+while(lifeF<step){const r=rng(lifeF*7+3),n=new Uint8Array(w*h);let alive=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let c=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(i||j)c+=life[((y+j+h)%h)*w+(x+i+w)%w];const v=life[y*w+x];n[y*w+x]=(c===3||(v&&c===2))?1:0;alive+=n[y*w+x]}
+for(let k=0;k<Math.round(load/6);k++){const x=Math.floor(r()*(w-3)),y=Math.floor(r()*(h-3));[[1,0],[2,1],[0,2],[1,2],[2,2]].forEach(([a,b])=>n[(y+b)*w+x+a]=1)}
+life=n;lifeF++;if(alive<60){life=null;lifeF=step;return lifeScreen(fb,f)}}
+for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(life[y*w+x])fb.rect(x*2,13+y*2,1+(x*2<126?1:0),y*2+14<63?2:1)}
+const FUN=[
+{t:'Vu-mètre à aiguille',c:'écran geek',d:'Cadran analogique de ups.realpower, 0 à 400 W (puissance nominale de l\'onduleur), graduations tous les 50 W, aiguille qui suit chaque lecture et repère du pic sur la dernière minute. Valeur et pic en bas.',data:'ups.realpower existe ; pleine échelle = ups.realpower.nominal si l\'onduleur la donne, sinon 400 W. Pic : un maximum glissant, quelques octets.',burn:'Moyen : arc et graduations fixes, couverts par le décalage ; l\'aiguille bouge.',r:vu},
+{t:'Flux d\'énergie animé',c:'écran geek',d:'Secteur, onduleur et PC en pixel art ; des paquets circulent dans les câbles, d\'autant plus vite que la puissance est haute. Sur batterie (alterné ici toutes les 6 s), la prise est barrée et le flux part de la batterie.',data:'Tout existe : ups.status, battery.charge, ups.realpower, battery.runtime, output.voltage.',burn:'Moyen : les trois icônes sont fixes ; le décalage les couvre, les paquets bougent.',r:flow},
+{t:'Terminal NUT',c:'écran geek',d:'Le vrai trafic du serveur NUT qui défile comme une console : dernier octet de l\'IP du client, commande (sans le nom d\'UPS, pour tenir en 21 colonnes) et réponse, tapée caractère par caractère, curseur clignotant.',data:'Nouveau : NUTServer garde les 6 dernières commandes et réponses (environ 6 × 44 octets).',burn:'Faible : le texte change sans cesse.',r:term},
+{t:'Jeu de la vie',c:'écran geek',d:'Automate de Conway en cellules de 2×2 pixels. Des planeurs sont injectés à chaque pas, en nombre proportionnel à ups.load : plus le PC travaille, plus la colonie s\'agite. Réensemencé quand elle s\'éteint ou quand ups.status change.',data:'ups.load et ups.status existent ; grille de 63 × 25 cellules, 200 octets.',burn:'Excellent : aucun pixel fixe hors en-tête.',r:lifeScreen}];
 const LV=[0,.2,.38,.58,.8,1];
 let lvl=2,shift=true,frame=0,cal=1;
 try{cal=(+localStorage.getItem('oledCal')||100)/100}catch(e){}
@@ -292,7 +351,10 @@ document.documentElement.style.setProperty('--cal',cal);
 const cards=[];
 function mk(root,list){root.innerHTML=list.map(s=>`<article class="card"><div class="mod"><i class="hole h1"></i><i class="hole h2"></i><i class="hole h3"></i><i class="hole h4"></i><div class="pins"><span></span><span></span><span></span><span></span></div><div class="lbl"><i>GND</i><i>VCC</i><i>SCL</i><i>SDA</i></div><div class="glass"><canvas width="1" height="1" role="img" aria-label="Écran ${s.t}"></canvas></div></div><h3>${s.tag?`<span class="tag">${s.tag}</span>`:''}${s.t}${s.c?`<code>${s.c}</code>`:''}</h3><p>${s.d}</p>${s.data?`<dl><dt>Données</dt><dd>${s.data}</dd><dt>Marquage</dt><dd>${s.burn}</dd></dl>`:''}</article>`).join('');
 root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:list[i]}))}
-mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);
+mk(document.getElementById('screens'),SCR);mk(document.getElementById('night'),NIGHT);mk(document.getElementById('geek'),GEEK);mk(document.getElementById('fun'),FUN);
+{const TH=[['Network',GEEK[4]],['NUT',GEEK[5]],['System',GEEK[6]],['VU meter',FUN[0]],['Energy flow',FUN[1]],['NUT terminal',FUN[2]],['Game of Life',FUN[3]]];const root=document.getElementById('thumbs');
+root.innerHTML=TH.map(([n])=>`<label><span><input type="checkbox" checked> ${n}</span><div class="tg"><canvas width="1" height="1" role="img" aria-label="Aperçu ${n}"></canvas></div></label>`).join('');
+root.querySelectorAll('canvas').forEach((cv,i)=>cards.push({cv,s:TH[i][1]}))}
 function paint(c){const s=c.s,fb=new FB();s.r(fb,frame);const cv=c.cv,dpr=window.devicePixelRatio||1;
 const cw=Math.max(128,Math.round(cv.getBoundingClientRect().width*dpr));const k=cw/W;const pw=cw,ph=Math.round(H*k);
 if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}const x=cv.getContext('2d');x.globalAlpha=1;x.fillStyle='#040506';x.fillRect(0,0,pw,ph);
