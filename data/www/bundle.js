@@ -4961,7 +4961,10 @@ document.addEventListener('DOMContentLoaded', () => {
             ['pixel_shift', 'display-pixel-shift'],
             ['history', 'display-history'],
             ['button', 'display-button'],
-            ['night_schedule', 'display-night-schedule']
+            ['night_schedule', 'display-night-schedule'],
+            ['page_network', 'display-page-network'],
+            ['page_nut', 'display-page-nut'],
+            ['page_system', 'display-page-system']
         ];
         // The fields an error can frame in red
         const DISPLAY_PIN_FIELDS = {
@@ -5009,6 +5012,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 address: Number(D('display-address').value),
                 brightness: displayLevel,
                 auto_off_min: Number(D('display-auto-off').value),
+                page_return: Number(D('display-page-return').value),
                 night_dim: D('display-night-mode').value === 'dim',
                 night_start_min: parseTime(D('display-night-start').value),
                 night_end_min: parseTime(D('display-night-end').value)
@@ -5020,7 +5024,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         function savedValues() {
             const v = {};
-            ['sda', 'scl', 'address', 'brightness', 'auto_off_min', 'night_start_min', 'night_end_min'].forEach(k => {
+            ['sda', 'scl', 'address', 'brightness', 'auto_off_min', 'page_return', 'night_start_min',
+                'night_end_min'].forEach(k => {
                 v[k] = Number.isInteger(display[k]) ? display[k] : null;
             });
             v.night_dim = display.night_dim === true;
@@ -5118,11 +5123,15 @@ document.addEventListener('DOMContentLoaded', () => {
             D('display-address').value = display.address === 61 ? '61' : '60';
             D('display-auto-off').value = [10, 60].includes(display.auto_off_min) ? String(display.auto_off_min) : '0';
             D('display-night-mode').value = display.night_dim === true ? 'dim' : 'off';
+            D('display-page-return').value = [1, 2, 3].includes(display.page_return) ? String(display.page_return) : '0';
             D('display-night-start').value = timeText(display.night_start_min);
             D('display-night-end').value = timeText(display.night_end_min);
             const level = Number(display.brightness);
             displayLevel = Number.isInteger(level) && level >= 1 && level <= displayLevelBtns.length ? level : 2;
-            D('row-display-button').hidden = display.has_button !== true;
+            // The screens are reached with the BOOT button only
+            displaySection.querySelectorAll('#row-display-button, .display-page-row').forEach(row => {
+                row.hidden = display.has_button !== true;
+            });
             const def = display.default_pins || {};
             D('display-default-pins').textContent = Number.isInteger(def.sda) && Number.isInteger(def.scl)
                 ? `SDA ${def.sda}, SCL ${def.scl}` : '--';
@@ -5240,7 +5249,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         DISPLAY_SWITCHES.forEach(([, id]) => D(id).addEventListener('change', edited));
         ['display-sda', 'display-scl'].forEach(id => D(id).addEventListener('input', edited));
-        ['display-address', 'display-auto-off', 'display-night-mode'].forEach(id => D(id).addEventListener('change', edited));
+        ['display-address', 'display-auto-off', 'display-night-mode', 'display-page-return']
+            .forEach(id => D(id).addEventListener('change', edited));
         ['display-night-start', 'display-night-end'].forEach(id => D(id).addEventListener('input', edited));
         D('display-level-picker').addEventListener('click', (e) => {
             const btn = e.target.closest('.level');

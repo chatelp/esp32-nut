@@ -23,6 +23,10 @@ interface DisplayJson {
   night_schedule: boolean;
   night_start_min: number;
   night_end_min: number;
+  page_return: number;
+  page_network: boolean;
+  page_nut: boolean;
+  page_system: boolean;
 }
 
 interface Mock {
@@ -39,6 +43,7 @@ function s3Display(): DisplayJson {
     enabled: false, sda: 8, scl: 9, address: 60, brightness: 2, rotate_180: false,
     pixel_shift: true, auto_off_min: 0, history: true, button: true,
     night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
+    page_return: 0, page_network: true, page_nut: true, page_system: true,
   };
 }
 
@@ -151,6 +156,7 @@ test.describe('Status display section', () => {
       enabled: true, sda: 4, scl: 5, address: 61, brightness: 5, rotate_180: true,
       pixel_shift: false, auto_off_min: 60, history: false, button: false,
       night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
+      page_return: 0, page_network: true, page_nut: true, page_system: true,
     }]);
     await expect(page.locator('#btn-save-display')).toBeDisabled();
     await expect(page.locator('#display-level-readout')).toHaveText('Level 5');
@@ -171,6 +177,24 @@ test.describe('Status display section', () => {
       night_dim: true, night_schedule: true, night_start_min: 1380, night_end_min: 390,
     });
     await expect(page.locator('#btn-save-display')).toBeDisabled();
+  });
+
+  test('screens: what follows a page change and one switch per screen', async ({ page }) => {
+    mock.display = { ...s3Display(), page_return: 2, page_nut: false };
+    await openDisplayTab(page);
+    await expect(page.locator('#display-page-return')).toHaveValue('2');
+    await expect(page.locator('#display-page-network')).toBeChecked();
+    await expect(page.locator('#display-page-nut')).not.toBeChecked();
+    await expect(page.locator('#display-page-nut-state')).toHaveText('Off');
+    await page.locator('#display-page-return').selectOption('3');
+    await toggle(page, 'display-page-nut');
+    await toggle(page, 'display-page-system');
+    await page.locator('#btn-save-display').click();
+
+    await expect(page.locator('#display-result')).toContainText('Saved');
+    expect(mock.posts[0]).toMatchObject({
+      page_return: 3, page_network: true, page_nut: true, page_system: false,
+    });
   });
 
   test('a schedule that starts and ends at the same time is refused before the POST', async ({ page }) => {
@@ -227,6 +251,8 @@ test.describe('Status display section', () => {
     mock.display = { ...s3Display(), has_button: false, button: false };
     await openDisplayTab(page);
     await expect(page.locator('#row-display-button')).toBeHidden();
+    await expect(page.locator('.display-page-row')).toHaveCount(3);
+    for (const row of await page.locator('.display-page-row').all()) await expect(row).toBeHidden();
     await toggle(page, 'display-enabled');
     await page.locator('#btn-save-display').click();
     await expect(page.locator('#display-result')).toContainText('Saved');

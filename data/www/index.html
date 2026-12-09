@@ -1446,6 +1446,62 @@
                                         </label>
                                         <span class="led-state" id="display-button-state">Off</span>
                                     </div>
+                                    <div class="rlog-fields board-row-fields">
+                                        <div class="form-group">
+                                            <label for="display-page-return">After a page change</label>
+                                            <div class="set-field" id="f-display-page-return">
+                                                <select id="display-page-return">
+                                                    <option value="0">Back to main after 30 s</option>
+                                                    <option value="1">Back to main after 5 min</option>
+                                                    <option value="2">Stay on the page</option>
+                                                    <option value="3">Carousel, 10 s per screen</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Screens of the BOOT button, shown with the button row -->
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">Network screen</span>
+                                        <span class="board-hint">SSID, channel, addresses and the Wi-Fi signal of the last 15 minutes.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-network" aria-label="Network screen">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-network-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">NUT screen</span>
+                                        <span class="board-hint">The NUT clients with their session time and the requests per minute.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-nut" aria-label="NUT screen">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-nut-state">Off</span>
+                                    </div>
+                                </div>
+
+                                <div class="board-row display-page-row" hidden>
+                                    <div class="board-label">
+                                        <span class="board-name">System screen</span>
+                                        <span class="board-hint">Uptime, chip temperature of the last hour, firmware and UPS model.</span>
+                                    </div>
+                                    <div class="board-control led-toggle">
+                                        <label class="switch">
+                                            <input type="checkbox" id="display-page-system" aria-label="System screen">
+                                            <span class="slider"></span>
+                                        </label>
+                                        <span class="led-state" id="display-page-system-state">Off</span>
+                                    </div>
                                 </div>
 
                                 <div class="board-row" id="row-display-night">
