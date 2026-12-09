@@ -2061,7 +2061,8 @@ void test_display_json_defaults(void) {
         "{\"available\":true,\"has_button\":true,\"default_pins\":{\"sda\":8,\"scl\":9},\"enabled\":false,"
         "\"sda\":8,\"scl\":9,\"address\":60,\"brightness\":2,\"rotate_180\":false,\"pixel_shift\":true,"
         "\"auto_off_min\":0,\"history\":true,\"button\":true,\"night_dim\":false,\"night_schedule\":false,"
-        "\"night_start_min\":1320,\"night_end_min\":420}",
+        "\"night_start_min\":1320,\"night_end_min\":420,\"page_return\":0,\"page_network\":true,"
+        "\"page_nut\":true,\"page_system\":true}",
         json.c_str());
 }
 
@@ -2083,10 +2084,12 @@ void test_display_body_valid_full(void) {
     TEST_ASSERT_EQUAL(0, displayStatus("{\"enabled\":true,\"sda\":4,\"scl\":5,\"address\":61,\"brightness\":5,"
                                        "\"rotate_180\":true,\"pixel_shift\":false,\"auto_off_min\":60,"
                                        "\"history\":false,\"button\":false,\"night_dim\":true,\"night_schedule\":true,"
-                                       "\"night_start_min\":1380,\"night_end_min\":390}",
+                                       "\"night_start_min\":1380,\"night_end_min\":390,\"page_return\":3,"
+                                       "\"page_network\":false,\"page_nut\":true,\"page_system\":false}",
                                        board(), displayDefaultsFor(board()), next, out));
     TEST_ASSERT_EQUAL_STRING("{\"success\":true}", out.c_str());
-    DisplaySettings expected = { true, 4, 5, 0x3D, 5, true, false, 60, false, false, true, true, 1380, 390 };
+    DisplaySettings expected = { true, 4, 5, 0x3D, 5, true, false, 60, false, false, true, true, 1380, 390,
+                                 3, false, true, false };
     TEST_ASSERT_TRUE(next == expected);
 }
 
@@ -2107,7 +2110,8 @@ void test_display_body_invalid_requests(void) {
                              "{\"rotate_180\":\"yes\"}", "{\"pixel_shift\":0}", "{\"auto_off_min\":null}",
                              "{\"history\":1}", "{\"button\":\"on\"}", "{\"night_dim\":1}",
                              "{\"night_schedule\":\"on\"}", "{\"night_start_min\":\"22:00\"}",
-                             "{\"night_end_min\":7.5}" };
+                             "{\"night_end_min\":7.5}", "{\"page_return\":\"stay\"}",
+                             "{\"page_network\":1}", "{\"page_nut\":null}", "{\"page_system\":\"on\"}" };
     const DisplaySettings current = displayDefaultsFor(board());
     for (const char* json : bodies) {
         DisplaySettings next = current;
@@ -2143,6 +2147,9 @@ void test_display_body_check_messages(void) {
         { "{\"night_end_min\":65956}", "{\"error\":\"Night times must be between 00:00 and 23:59\"}" },
         { "{\"night_end_min\":-1}", "{\"error\":\"Night times must be between 00:00 and 23:59\"}" },
         { "{\"night_schedule\":true,\"night_start_min\":420}", "{\"error\":\"Night start and end must differ\"}" },
+        { "{\"page_return\":4}", "{\"error\":\"After a page change must be 0 to 3\"}" },
+        // 259 must not wrap to a valid 3
+        { "{\"page_return\":259}", "{\"error\":\"After a page change must be 0 to 3\"}" },
     };
     for (const Case& c : cases) {
         DisplaySettings next = {};

@@ -133,11 +133,189 @@ void test_short_press_cycles_pages(void) {
     shortPress(s);
     TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
     shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::NUT, ctl.page());
+    shortPress(s);
     TEST_ASSERT_EQUAL(DisplayPage::SYSTEM, ctl.page());
-    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, ScreenContext{now, 1250, 0, nullptr},
-                                             DisplayPage::SYSTEM));
     shortPress(s);
     TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+// The page number n/N counts the main screen and the enabled pages only
+static bool footerShows(const char* number) {
+    FrameBuffer f;
+    f.textRight(126, 55, number);
+    for (int16_t y = 55; y < 63; y++)
+        for (int16_t x = 96; x < 127; x++)
+            if (f.pixel(x, y) != ctl.frame().pixel(x, y)) return false;
+    return true;
+}
+
+void test_disabled_pages_are_skipped(void) {
+    DisplayOptions o = options();
+    o.page_nut = false;
+    ctl.configure(o);
+    const DisplayState s = online();
+    runFor(s, 100);
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    TEST_ASSERT_TRUE(footerShows("2/3"));
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::SYSTEM, ctl.page());
+    TEST_ASSERT_TRUE(footerShows("3/3"));
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+void test_no_enabled_page_keeps_the_main_screen(void) {
+    DisplayOptions o = options();
+    o.page_network = false;
+    o.page_nut = false;
+    o.page_system = false;
+    ctl.configure(o);
+    const DisplayState s = online();
+    runFor(s, 100);
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+void test_page_returns_to_main_after_5_min(void) {
+    DisplayOptions o = options();
+    o.page_return = PageReturn::AFTER_5_MIN;
+    ctl.configure(o);
+    const DisplayState s = online();
+    runFor(s, 100);
+    shortPress(s);
+    runFor(s, 299000);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    runFor(s, 1000);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+void test_page_stays_until_the_next_press(void) {
+    DisplayOptions o = options();
+    o.page_return = PageReturn::STAY;
+    ctl.configure(o);
+    const DisplayState s = online();
+    runFor(s, 100);
+    shortPress(s);
+    runFor(s, 3600000);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::NUT, ctl.page());
+}
+
+// After a press the carousel shows each enabled screen, main included, for 10 s in turn
+void test_carousel_cycles_every_10_s(void) {
+    DisplayOptions o = options();
+    o.page_return = PageReturn::CAROUSEL;
+    o.page_system = false;
+    ctl.configure(o);
+    DisplayState s = online();
+    runFor(s, 100);
+    runFor(s, 30000);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());  // no carousel before a press
+    shortPress(s);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    runFor(s, 9900);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    runFor(s, 100);
+    TEST_ASSERT_EQUAL(DisplayPage::NUT, ctl.page());
+    runFor(s, 10000);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+    runFor(s, 10000);
+    TEST_ASSERT_EQUAL(DisplayPage::NETWORK, ctl.page());
+    // A new ups.status returns to main and stops the carousel
+    strcpy(s.ups.status, "OL CHRG");
+    runFor(s, 50);
+    runFor(s, 30000);
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+// ---- trends of the pages ----
+
+static DisplayOptions staying() {
+    DisplayOptions o = options();
+    o.page_return = PageReturn::STAY;
+    return o;
+}
+
+static ScreenContext pageContext(uint8_t number) {
+    ScreenContext c = {};
+    c.now_ms = now;
+    c.countdown_s = 1250;
+    c.page_number = number;
+    c.page_count = 4;
+    return c;
+}
+
+void test_rssi_sampled_every_10_s(void) {
+    ctl.configure(staying());
+    DisplayState s = online();
+    runFor(s, 50);  // first sample at once
+    shortPress(s);
+    s.net.rssi_dbm = -70;
+    runFor(s, 9600);  // 9.9 s after the first sample
+    Trend rssi(87);
+    rssi.add(-58);
+    ScreenContext c = pageContext(2);
+    c.rssi = &rssi;
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, c, DisplayPage::NETWORK));
+    runFor(s, 100);
+    rssi.add(-70);
+    c.now_ms = now;
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, c, DisplayPage::NETWORK));
+}
+
+// Requests of the last minute, sampled every 10 s; the first minute is scaled up
+void test_nut_rate_counts_requests_per_minute(void) {
+    ctl.configure(staying());
+    DisplayState s = online();
+    s.sys.nut_requests = 100;
+    runFor(s, 50);  // reference total
+    shortPress(s);
+    shortPress(s);
+    s.sys.nut_requests = 110;
+    runFor(s, 9400);  // 10 s
+    Trend rate(87);
+    rate.add(60);
+    ScreenContext c = pageContext(3);
+    c.nut_rate = &rate;
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, c, DisplayPage::NUT));
+    s.sys.nut_requests = 130;
+    runFor(s, 10000);  // 20 s
+    rate.add(90);
+    c.now_ms = now;
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, c, DisplayPage::NUT));
+    for (int i = 0; i < 5; i++) {
+        s.sys.nut_requests += 10;
+        runFor(s, 10000);
+    }
+    // From 60 s the window holds the last minute only: at 70 s, from 110 to 180
+    c.now_ms = now;
+    const int16_t later[] = {80, 75, 72, 70, 70};
+    for (int16_t v : later) rate.add(v);
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, c, DisplayPage::NUT));
+}
+
+void test_chip_temperature_sampled_every_minute(void) {
+    ctl.configure(staying());
+    DisplayState s = online();
+    s.sys.chip_temp_c = 45;
+    runFor(s, 50);
+    shortPress(s);
+    shortPress(s);
+    shortPress(s);
+    s.sys.chip_temp_c = 47;
+    runFor(s, 59000);
+    Trend temp(69);
+    temp.add(45);
+    ScreenContext c = pageContext(4);
+    c.temp = &temp;
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, c, DisplayPage::SYSTEM));
+    runFor(s, 100);
+    temp.add(47);
+    c.now_ms = now;
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::ONLINE, s, c, DisplayPage::SYSTEM));
 }
 
 void test_page_returns_to_main_after_30_s(void) {
@@ -519,6 +697,14 @@ int main(int, char**) {
     RUN_TEST(test_button_long_press_fires_once_while_held);
     RUN_TEST(test_button_survives_millis_wrap);
     RUN_TEST(test_short_press_cycles_pages);
+    RUN_TEST(test_disabled_pages_are_skipped);
+    RUN_TEST(test_no_enabled_page_keeps_the_main_screen);
+    RUN_TEST(test_page_returns_to_main_after_5_min);
+    RUN_TEST(test_page_stays_until_the_next_press);
+    RUN_TEST(test_carousel_cycles_every_10_s);
+    RUN_TEST(test_rssi_sampled_every_10_s);
+    RUN_TEST(test_nut_rate_counts_requests_per_minute);
+    RUN_TEST(test_chip_temperature_sampled_every_minute);
     RUN_TEST(test_page_returns_to_main_after_30_s);
     RUN_TEST(test_status_change_returns_to_main);
     RUN_TEST(test_no_pages_on_setup_ap);

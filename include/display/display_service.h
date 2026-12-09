@@ -66,6 +66,7 @@ private:
     void sampleNetwork();
     void sampleSystem();
     int16_t localMinutes() const;
+    void sampleNut(DisplaySystem& s) const;
     void updateBoot(uint32_t now_ms);
     bool buttonPressed() const;
     void tick(uint32_t now_ms);

@@ -15,14 +15,19 @@
  * sampled state and the BOOT button level, and gives the frame to send and whether the panel
  * is lit. Hardware-free (ADR 0010); the adapter only drives I2C and reads GPIO 0.
  *
- * It owns the time-based rules: current page and its 30 s return to main, return to main on a
- * ups.status change, night mode (long press) and auto-off with wake-up on alert, pixel shift
- * every 60 s, the local runtime countdown and the on-battery timer, the history sampling every
- * 36 s and the animation clock.
+ * It owns the time-based rules: current page and what follows a page change (return to main
+ * after 30 s or 5 min, stay, carousel), return to main on a ups.status change, night mode
+ * (long press, schedule) and auto-off with wake-up on alert, pixel shift every 60 s, the local
+ * runtime countdown and the on-battery timer, the sampling of the trends (power every 36 s,
+ * RSSI and NUT requests every 10 s, chip temperature every minute) and the animation clock.
  */
 class DisplayController {
 public:
     static const uint32_t PAGE_TIMEOUT_MS = 30000;
+    static const uint32_t PAGE_TIMEOUT_LONG_MS = 300000;
+    static const uint32_t CAROUSEL_MS = 10000;
+    static const uint32_t FAST_PERIOD_MS = 10000;  // RSSI and NUT requests
+    static const uint32_t TEMP_PERIOD_MS = 60000;
     static const uint32_t HISTORY_PERIOD_MS = 36000;
     static const uint32_t SHIFT_PERIOD_MS = 60000;
 
@@ -49,6 +54,13 @@ private:
     void trackScreen(const DisplayState& s, Screen screen);
     void trackBattery(const DisplayState& s, uint32_t now_ms);
     void sampleHistory(const DisplayState& s, uint32_t now_ms);
+    void sampleNetwork(const DisplayState& s, uint32_t now_ms);
+    void sampleTemperature(const DisplayState& s, uint32_t now_ms);
+    void followPageReturn(uint32_t now_ms);
+    bool pageEnabled(DisplayPage page) const;
+    DisplayPage nextPage(DisplayPage page) const;
+    uint8_t pageNumber(DisplayPage page) const;
+    uint8_t pageCount() const;
     void handleButton(ButtonEvent event, uint32_t now_ms);
     void followSchedule(const DisplayState& s);
     bool idleExpired(uint32_t now_ms) const;
@@ -58,6 +70,9 @@ private:
     DisplayOptions options_;
     ButtonLogic button_;
     PowerHistory history_;
+    Trend rssi_{87};      // 15 minutes
+    Trend nut_rate_{87};
+    Trend temp_{69};      // 69 minutes
     FrameBuffer canvas_;  // the frame as drawn
     FrameBuffer frame_;   // the frame as sent, shifted
 
@@ -66,7 +81,8 @@ private:
     Screen screen_ = Screen::BOOT;
     DisplayPage page_ = DisplayPage::MAIN;
     char status_[DISPLAY_TEXT_MAX] = {};
-    uint32_t page_press_ms_ = 0;
+    uint32_t page_press_ms_ = 0;  // last page change, by the button or the carousel
+    bool carousel_ = false;
     uint32_t activity_ms_ = 0;  // last button event, for auto-off
     bool night_ = false;
     // Last schedule state seen: night starts or ends only when it changes, so a long press
@@ -83,6 +99,13 @@ private:
 
     bool history_sampled_ = false;
     uint32_t history_at_ms_ = 0;
+    bool network_sampled_ = false;
+    uint32_t network_at_ms_ = 0;
+    // NUT request totals of the last minute, one every 10 s, oldest first
+    uint32_t request_totals_[7] = {};
+    uint8_t request_count_ = 0;
+    bool temp_sampled_ = false;
+    uint32_t temp_at_ms_ = 0;
 };
 
 #endif  // DISPLAY_CONTROLLER_H

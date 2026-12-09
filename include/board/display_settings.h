@@ -30,6 +30,10 @@ struct DisplaySettings {
     bool night_schedule;  // night mode between night_start_min and night_end_min
     uint16_t night_start_min;  // local time, minutes after midnight
     uint16_t night_end_min;
+    uint8_t page_return;  // after a page change: DISPLAY_PAGE_RETURN_*
+    bool page_network;    // secondary screens of the BOOT button
+    bool page_nut;
+    bool page_system;
 };
 
 static const uint8_t DISPLAY_LEVELS = 5;
@@ -39,6 +43,11 @@ static const uint8_t DISPLAY_ADDRESS_ALT = 0x3D;
 static const uint16_t DISPLAY_NIGHT_START_DEFAULT = 22 * 60;
 static const uint16_t DISPLAY_NIGHT_END_DEFAULT = 7 * 60;
 static const uint16_t DISPLAY_MINUTES_PER_DAY = 24 * 60;
+// After a page change: back to main after 30 s or 5 min, stay, or carousel of 10 s per screen
+static const uint8_t DISPLAY_PAGE_RETURN_30_S = 0;
+static const uint8_t DISPLAY_PAGE_RETURN_5_MIN = 1;
+static const uint8_t DISPLAY_PAGE_RETURN_STAY = 2;
+static const uint8_t DISPLAY_PAGE_RETURN_CAROUSEL = 3;
 
 // Panel registers for one brightness level: contrast (0x81), pre-charge period (0xD9,
 // phase 2 in the high nibble) and VCOMH deselect level (0xDB)
@@ -88,6 +97,10 @@ inline DisplaySettings displayDefaultsFor(const BoardConfig& b) {
     s.night_schedule = false;
     s.night_start_min = DISPLAY_NIGHT_START_DEFAULT;
     s.night_end_min = DISPLAY_NIGHT_END_DEFAULT;
+    s.page_return = DISPLAY_PAGE_RETURN_30_S;
+    s.page_network = true;
+    s.page_nut = true;
+    s.page_system = true;
     return s;
 }
 
@@ -96,7 +109,9 @@ inline bool operator==(const DisplaySettings& a, const DisplaySettings& b) {
            a.brightness == b.brightness && a.rotate_180 == b.rotate_180 && a.pixel_shift == b.pixel_shift &&
            a.auto_off_min == b.auto_off_min && a.history == b.history && a.button == b.button &&
            a.night_dim == b.night_dim && a.night_schedule == b.night_schedule &&
-           a.night_start_min == b.night_start_min && a.night_end_min == b.night_end_min;
+           a.night_start_min == b.night_start_min && a.night_end_min == b.night_end_min &&
+           a.page_return == b.page_return && a.page_network == b.page_network && a.page_nut == b.page_nut &&
+           a.page_system == b.page_system;
 }
 
 inline bool operator!=(const DisplaySettings& a, const DisplaySettings& b) {
@@ -173,6 +188,10 @@ inline bool checkDisplaySettings(const BoardConfig& b, const DisplaySettings& s,
         snprintf(out.message, sizeof(out.message), "Night start and end must differ");
         return false;
     }
+    if (s.page_return > DISPLAY_PAGE_RETURN_CAROUSEL) {
+        snprintf(out.message, sizeof(out.message), "After a page change must be 0 to 3");
+        return false;
+    }
     out.ok = true;
     return true;
 }
@@ -195,6 +214,7 @@ inline DisplaySettings sanitizeDisplay(const BoardConfig& b, DisplaySettings s) 
     if (s.night_start_min >= DISPLAY_MINUTES_PER_DAY) s.night_start_min = d.night_start_min;
     if (s.night_end_min >= DISPLAY_MINUTES_PER_DAY) s.night_end_min = d.night_end_min;
     if (s.night_start_min == s.night_end_min) s.night_schedule = false;
+    if (s.page_return > DISPLAY_PAGE_RETURN_CAROUSEL) s.page_return = d.page_return;
     return s;
 }
 

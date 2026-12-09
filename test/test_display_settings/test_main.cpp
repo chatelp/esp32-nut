@@ -44,6 +44,20 @@ void test_defaults_are_off_and_follow_the_spec(void) {
     TEST_ASSERT_FALSE(d.night_schedule);
     TEST_ASSERT_EQUAL_UINT16(22 * 60, d.night_start_min);
     TEST_ASSERT_EQUAL_UINT16(7 * 60, d.night_end_min);
+    TEST_ASSERT_EQUAL_UINT8(DISPLAY_PAGE_RETURN_30_S, d.page_return);
+    TEST_ASSERT_TRUE(d.page_network);
+    TEST_ASSERT_TRUE(d.page_nut);
+    TEST_ASSERT_TRUE(d.page_system);
+}
+
+void test_page_return_is_checked_and_sanitized(void) {
+    DisplaySettings s = valid();
+    s.page_return = DISPLAY_PAGE_RETURN_CAROUSEL;
+    DisplayCheck c = {};
+    TEST_ASSERT_TRUE(checkDisplaySettings(board(), s, c));
+    s.page_return = 4;
+    assertRefused(s, "After a page change must be 0 to 3");
+    TEST_ASSERT_EQUAL_UINT8(DISPLAY_PAGE_RETURN_30_S, sanitizeDisplay(board(), s).page_return);
 }
 
 void test_night_times_are_checked(void) {
@@ -229,6 +243,7 @@ int main(int, char**) {
     RUN_TEST(test_pins_are_checked_even_when_off);
     RUN_TEST(test_address_brightness_and_auto_off_ranges);
     RUN_TEST(test_night_times_are_checked);
+    RUN_TEST(test_page_return_is_checked_and_sanitized);
     RUN_TEST(test_sanitize_resets_wrong_night_times);
     RUN_TEST(test_board_without_display_refuses_and_sanitizes_to_off);
     RUN_TEST(test_sanitize_turns_off_a_display_on_forbidden_pins);

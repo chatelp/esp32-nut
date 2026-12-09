@@ -56,6 +56,13 @@ struct DisplayNet {
     uint8_t ap_stations;
 };
 
+// One NUT session on the NUT page
+static const uint8_t DISPLAY_NUT_SESSIONS = 3;
+struct DisplayNutSession {
+    char peer[16];           // client IP
+    uint32_t age_s;          // time since the session opened
+};
+
 struct DisplaySystem {
     char version[16];        // firmware version without the leading "v"
     uint32_t uptime_s;
@@ -63,6 +70,9 @@ struct DisplaySystem {
     int16_t chip_temp_c;     // DISPLAY_UNKNOWN when not sampled
     uint32_t free_heap_kb;
     uint8_t nut_clients;
+    DisplayNutSession nut_sessions[DISPLAY_NUT_SESSIONS];  // the first open sessions, in slot order
+    uint32_t nut_requests;   // NUT command lines since boot
+    uint16_t nut_port;
     bool booting;            // the boot screen is shown until the three steps are done
     BootStep boot_usb;
     BootStep boot_wifi;

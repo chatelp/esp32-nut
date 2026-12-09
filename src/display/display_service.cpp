@@ -111,6 +111,10 @@ void DisplayService::configureController() {
     options.night_schedule = _settings.night_schedule;
     options.night_start_min = _settings.night_start_min;
     options.night_end_min = _settings.night_end_min;
+    options.page_return = static_cast<PageReturn>(_settings.page_return);
+    options.page_network = _settings.page_network;
+    options.page_nut = _settings.page_nut;
+    options.page_system = _settings.page_system;
     _controller.configure(options);
 }
 
@@ -206,8 +210,29 @@ void DisplayService::sampleSystem() {
     s.free_heap_kb = ESP.getFreeHeap() / 1024;
     const ChipTemperatureReading* t = _sources.chip_temperature;
     s.chip_temp_c = (t && t->valid) ? (int16_t)lroundf(t->celsius) : DISPLAY_UNKNOWN;
-    s.nut_clients = _sources.nut ? _sources.nut->activeClientCount() : 0;
+    sampleNut(s);
     s.clock_min = localMinutes();
+}
+
+void DisplayService::sampleNut(DisplaySystem& s) const {
+    s.nut_clients = 0;
+    s.nut_requests = 0;
+    s.nut_port = 0;
+    if (!_sources.nut) return;
+    s.nut_clients = _sources.nut->activeClientCount();
+    s.nut_requests = _sources.nut->requestCount();
+    s.nut_port = _sources.nut->port();
+    // The NUT server clock is millis() on the board
+    const uint32_t now = millis();
+    uint8_t listed = 0;
+    for (int slot = 0; slot < NUT_MAX_CLIENTS && listed < DISPLAY_NUT_SESSIONS; slot++) {
+        String peer;
+        uint32_t since = 0;
+        if (!_sources.nut->sessionInfo(slot, peer, since)) continue;
+        DisplayNutSession& out = s.nut_sessions[listed++];
+        copyString(out.peer, sizeof(out.peer), peer);
+        out.age_s = (now - since) / 1000;
+    }
 }
 
 int16_t DisplayService::localMinutes() const {

@@ -6,6 +6,7 @@
 #include "PowerHistory.h"
 #include "ScreenSelector.h"
 #include "ScreenRenderer.h"
+#include "Trend.h"
 
 // Screen choice, power history and layouts of the status display (docs/fork/oled-display.md).
 // Positions are the spec coordinates; text is compared with the same string drawn alone.
@@ -790,27 +791,140 @@ void test_boot_layout_and_animated_dots(void) {
     TEST_ASSERT_TRUE(regionDark(fb, 70, 44, 126, 51));
 }
 
+static ScreenContext pageContext(uint8_t number, uint8_t count) {
+    ScreenContext c = context();
+    c.page_number = number;
+    c.page_count = count;
+    return c;
+}
+
+// Plot column x from row a to row b, both included
+static bool columnLit(int16_t x, int16_t a, int16_t b) {
+    for (int16_t y = a; y <= b; y++)
+        if (!fb.pixel(x, y)) return false;
+    return true;
+}
+
 void test_network_page(void) {
-    render(Screen::ONLINE, sample(), context(), DisplayPage::NETWORK);
+    Trend rssi(87);
+    rssi.add(-70);
+    rssi.add(-60);
+    rssi.add(-58);
+    ScreenContext c = pageContext(2, 4);
+    c.rssi = &rssi;
+    render(Screen::ONLINE, sample(), c, DisplayPage::NETWORK);
     assertTextAt(fb, 1, 2, "OL");
+    assertTextAt(fb, 49, 2, "14:27");
     assertTextAt(fb, 0, 14, "SSID Maison");
+    assertTextRightAt(fb, 126, 14, "ch 6");
     assertTextAt(fb, 0, 22, "IP   192.168.1.39");
     assertTextAt(fb, 0, 30, "GW   192.168.1.1");
-    assertTextAt(fb, 0, 38, "RSSI -58dBm  ch 6");
-    assertTextAt(fb, 0, 46, "MAC 34:85:18:9C:4E:21");
+    // RSSI of the last 15 minutes in columns 0-86, rows 39-45, newest at 86
+    assertTextRightAt(fb, 126, 38, "-58dBm");
+    TEST_ASSERT_TRUE(fb.pixel(84, 45));
+    TEST_ASSERT_TRUE(columnLit(85, 40, 45));
+    TEST_ASSERT_TRUE(columnLit(86, 39, 40));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 39, 83, 45));
+    assertTextAt(fb, 0, 47, "MAC 34:85:18:9C:4E:21");
     assertTextAt(fb, 0, 55, "NUT 2 clients");
-    assertTextRightAt(fb, 126, 55, "2/3");
+    assertTextRightAt(fb, 126, 55, "2/4");
+}
+
+// A long SSID stops one column before the channel
+void test_network_page_cuts_a_long_ssid(void) {
+    DisplayState s = sample();
+    strcpy(s.net.ssid, "MaisonDuVoisinAuBout");
+    s.net.channel = 11;
+    render(Screen::ONLINE, s, pageContext(2, 4), DisplayPage::NETWORK);
+    assertTextAt(fb, 0, 14, "SSID MaisonDuVoi");
+    assertTextRightAt(fb, 126, 14, "ch 11");
+    TEST_ASSERT_TRUE(regionDark(fb, 95, 14, 97, 21));
+}
+
+static void addSession(DisplayState& s, uint8_t i, const char* peer, uint32_t age_s) {
+    strcpy(s.sys.nut_sessions[i].peer, peer);
+    s.sys.nut_sessions[i].age_s = age_s;
+}
+
+static DisplayState nutSample() {
+    DisplayState s = sample();
+    s.sys.nut_clients = 3;
+    addSession(s, 0, "192.168.1.20", 2 * 3600 + 14 * 60 + 5);
+    addSession(s, 1, "192.168.1.31", 17 * 60 + 42);
+    addSession(s, 2, "192.168.1.45", 8);
+    s.sys.nut_requests = 48213;
+    s.sys.nut_port = 3493;
+    return s;
+}
+
+void test_nut_page(void) {
+    Trend rate(87);
+    rate.add(12);
+    rate.add(24);
+    ScreenContext c = pageContext(3, 4);
+    c.nut_rate = &rate;
+    render(Screen::ONLINE, nutSample(), c, DisplayPage::NUT);
+    assertTextAt(fb, 1, 2, "OL");
+    // One line per session: peer and session time, mm:ss under one hour
+    assertTextAt(fb, 0, 14, "192.168.1.20");
+    assertTextRightAt(fb, 126, 14, "2h14");
+    assertTextAt(fb, 0, 22, "192.168.1.31");
+    assertTextRightAt(fb, 126, 22, "17:42");
+    assertTextAt(fb, 0, 30, "192.168.1.45");
+    assertTextRightAt(fb, 126, 30, "00:08");
+    // Requests per minute of the last 15 minutes
+    assertTextRightAt(fb, 126, 38, "24/min");
+    TEST_ASSERT_TRUE(fb.pixel(85, 45));
+    TEST_ASSERT_TRUE(columnLit(86, 39, 45));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 39, 84, 45));
+    assertTextAt(fb, 0, 47, "req total 48213");
+    assertTextAt(fb, 0, 55, "NUT :3493");
+    assertTextRightAt(fb, 126, 55, "3/4");
+}
+
+void test_nut_page_folds_extra_sessions(void) {
+    DisplayState s = nutSample();
+    s.sys.nut_clients = 5;
+    render(Screen::ONLINE, s, pageContext(3, 4), DisplayPage::NUT);
+    assertTextAt(fb, 0, 14, "192.168.1.20");
+    assertTextAt(fb, 0, 22, "192.168.1.31");
+    assertTextAt(fb, 0, 30, "+3 more");
+    TEST_ASSERT_TRUE(regionDark(fb, 90, 30, 126, 37));
+}
+
+void test_nut_page_without_clients_or_requests(void) {
+    DisplayState s = nutSample();
+    s.sys.nut_clients = 0;
+    render(Screen::ONLINE, s, pageContext(3, 4), DisplayPage::NUT);
+    assertTextAt(fb, 0, 14, "no clients");
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 22, 126, 37));
+    assertTextRightAt(fb, 126, 38, "--/min");
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 39, 86, 45));
 }
 
 void test_system_page(void) {
-    render(Screen::ONLINE, sample(), context(), DisplayPage::SYSTEM);
-    assertTextAt(fb, 0, 14, "FW   v1.22.0");
-    assertTextAt(fb, 0, 22, "UP   12d 04:17:05");
-    assertTextAt(fb, 0, 30, "CPU  47C  heap 182k");
-    assertTextAt(fb, 0, 38, "UPS  Ellipse PRO 1600");  // model truncated to 16 characters
-    assertTextAt(fb, 0, 46, "USB  0463:ffff Eaton");
-    assertTextAt(fb, 0, 55, "beeper enabled");
-    assertTextRightAt(fb, 126, 55, "3/3");
+    Trend temp(69);
+    temp.add(45);
+    temp.add(47);
+    ScreenContext c = pageContext(4, 4);
+    c.temp = &temp;
+    render(Screen::ONLINE, sample(), c, DisplayPage::SYSTEM);
+    // Uptime: days in small seven segments, then the time of the day
+    FrameBuffer days;
+    days.segmentText(0, 14, "12", FrameBuffer::SEG_SMALL);
+    for (int16_t y = 14; y < 32; y++)
+        for (int16_t x = 0; x < 24; x++) TEST_ASSERT_EQUAL(days.pixel(x, y), fb.pixel(x, y));
+    assertTextAt(fb, 27, 25, "d");
+    assertTextAt(fb, 0, 35, "04:17:05");
+    // Chip temperature of the last 70 minutes in columns 58-126, rows 24-39, span 4 C or more
+    assertTextRightAt(fb, 126, 14, "CPU 47C");
+    TEST_ASSERT_TRUE(fb.pixel(125, 35));
+    TEST_ASSERT_TRUE(columnLit(126, 28, 35));
+    TEST_ASSERT_TRUE(regionDark(fb, 58, 24, 124, 39));
+    assertTextAt(fb, 0, 45, "FW 1.22.0");
+    assertTextRightAt(fb, 126, 45, "heap 182k");
+    assertTextAt(fb, 0, 55, "Ellipse PRO 1600");  // model truncated to 16 characters
+    assertTextRightAt(fb, 126, 55, "4/4");
 }
 
 void test_page_on_battery_keeps_inverted_header(void) {
@@ -862,6 +976,10 @@ int main(int, char**) {
     RUN_TEST(test_ota_without_new_version);
     RUN_TEST(test_boot_layout_and_animated_dots);
     RUN_TEST(test_network_page);
+    RUN_TEST(test_network_page_cuts_a_long_ssid);
+    RUN_TEST(test_nut_page);
+    RUN_TEST(test_nut_page_folds_extra_sessions);
+    RUN_TEST(test_nut_page_without_clients_or_requests);
     RUN_TEST(test_system_page);
     RUN_TEST(test_page_on_battery_keeps_inverted_header);
     return UNITY_END();

@@ -6,9 +6,10 @@
 #include "FrameBuffer.h"
 #include "PowerHistory.h"
 #include "ScreenSelector.h"
+#include "Trend.h"
 
-// Pages of the BOOT button: Main > Network (2/3) > System (3/3) > Main
-enum class DisplayPage : uint8_t { MAIN, NETWORK, SYSTEM };
+// Pages of the BOOT button, in this order; each secondary one can be turned off
+enum class DisplayPage : uint8_t { MAIN, NETWORK, NUT, SYSTEM };
 
 // What the layouts need beyond the sampled state; computed by the DisplayController
 struct ScreenContext {
@@ -17,6 +18,11 @@ struct ScreenContext {
     uint32_t on_battery_s;        // time since the switch to battery
     const PowerHistory* history;  // nullptr when the power history setting is off
     bool night_clock;             // the night mode at level 1 shows the night clock, not the main screen
+    const Trend* rssi;            // RSSI every 10 s (Network page)
+    const Trend* nut_rate;        // NUT requests per minute every 10 s (NUT page)
+    const Trend* temp;            // chip temperature every minute (System page)
+    uint8_t page_number;          // n/N of the secondary pages; N = 0 draws no number
+    uint8_t page_count;
 };
 
 /**
@@ -37,8 +43,9 @@ void drawOta(FrameBuffer& fb, const DisplayState& s);
 void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c);
 void drawNightClock(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c);
 // The pages keep the header of the current screen, so the UPS status stays visible
-void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen);
-void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen);
+void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
+void drawNutPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
+void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
 
 }  // namespace ScreenRenderer
 

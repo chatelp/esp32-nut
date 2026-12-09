@@ -21,6 +21,9 @@ const int16_t FULL = 127;
 const int16_t CLOCK_X = 49;         // header clock, shown when the status text ends before x 46
 const int16_t HISTORY_X = 26;       // first column of the power history
 const uint8_t HISTORY_TICK = 17;    // columns between two ticks: 10 minutes of 36 s samples
+const uint16_t RSSI_SPAN = 10;      // minimum window of the page graphs: dB, requests/min, C
+const uint16_t RATE_SPAN = 10;
+const uint16_t TEMP_SPAN = 4;
 
 typedef char Line[LINE_CHARS + 1];
 
@@ -212,20 +215,25 @@ void drawNetworkLine(FrameBuffer& fb, const DisplayState& s) {
     fb.textRight(RIGHT, 55, line);
 }
 
-void drawPageFooter(FrameBuffer& fb, const char* text, const char* number) {
+void drawPageFooter(FrameBuffer& fb, const char* text, const ScreenContext& c) {
     fb.text(0, 55, text);
+    if (c.page_count == 0) return;
+    Line number;
+    snprintf(number, sizeof(number), "%u/%u", static_cast<unsigned>(c.page_number), static_cast<unsigned>(c.page_count));
     fb.textRight(RIGHT, 55, number);
 }
 
-void drawBodyLine(FrameBuffer& fb, uint8_t index, const char* text) { fb.text(0, 14 + index * 8, text); }
-
-const char* beeperText(DisplayBeeper b) {
-    switch (b) {
-        case DisplayBeeper::ON: return "enabled";
-        case DisplayBeeper::OFF: return "disabled";
-        default: return "--";
+// Session time: mm:ss under one hour, then NhMM
+void formatSessionAge(Line out, uint32_t age_s) {
+    if (age_s < 3600) {
+        snprintf(out, sizeof(Line), "%02lu:%02lu", static_cast<unsigned long>(age_s / 60), static_cast<unsigned long>(age_s % 60));
+    } else {
+        snprintf(out, sizeof(Line), "%luh%02lu", static_cast<unsigned long>(age_s / 3600),
+                 static_cast<unsigned long>(age_s % 3600 / 60));
     }
 }
+
+void drawBodyLine(FrameBuffer& fb, uint8_t index, const char* text) { fb.text(0, 14 + index * 8, text); }
 
 const char* bootStepText(BootStep step, uint32_t now_ms) {
     static const char* const DOTS[] = {"", ".", "..", "..."};
@@ -240,12 +248,12 @@ const char* bootStepText(BootStep step, uint32_t now_ms) {
 
 void render(FrameBuffer& fb, Screen screen, DisplayPage page, const DisplayState& s, const ScreenContext& c) {
     fb.clear();
-    if (page == DisplayPage::NETWORK && ScreenSelector::hasPages(screen)) {
-        drawNetworkPage(fb, s, screen);
-        return;
-    }
-    if (page == DisplayPage::SYSTEM && ScreenSelector::hasPages(screen)) {
-        drawSystemPage(fb, s, screen);
+    if (page != DisplayPage::MAIN && ScreenSelector::hasPages(screen)) {
+        switch (page) {
+            case DisplayPage::NETWORK: drawNetworkPage(fb, s, screen, c); break;
+            case DisplayPage::NUT: drawNutPage(fb, s, screen, c); break;
+            default: drawSystemPage(fb, s, screen, c); break;
+        }
         return;
     }
     const bool main_screen = screen == Screen::ONLINE || screen == Screen::CHARGING;
@@ -411,45 +419,78 @@ void drawNightClock(FrameBuffer& fb, const DisplayState& s, const ScreenContext&
     fb.text(x + 12, y + 32, line);
 }
 
-void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen) {
+void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c) {
     drawHeader(fb, s, headerFor(screen, s));
     Line line;
+    Line channel;
+    snprintf(channel, sizeof(channel), "ch %u", static_cast<unsigned>(s.net.channel));
+    fb.textRight(RIGHT, 14, channel);
+    // The SSID stops one dark column before the channel
+    const int chars = (FULL - FrameBuffer::textWidth(channel)) / 6;
     snprintf(line, sizeof(line), "SSID %s", s.net.ssid);
+    if (chars < LINE_CHARS) line[chars] = '\0';
     drawBodyLine(fb, 0, line);
     snprintf(line, sizeof(line), "IP   %s", s.net.ip);
     drawBodyLine(fb, 1, line);
     snprintf(line, sizeof(line), "GW   %s", s.net.gateway);
     drawBodyLine(fb, 2, line);
-    Line rssi;
-    formatRssi(rssi, s.net.rssi_dbm);
-    snprintf(line, sizeof(line), "RSSI %s  ch %u", rssi, static_cast<unsigned>(s.net.channel));
-    drawBodyLine(fb, 3, line);
+    if (c.rssi != nullptr) drawTrend(fb, 0, 39, 45, *c.rssi, RSSI_SPAN);
+    formatRssi(line, s.net.rssi_dbm);
+    fb.textRight(RIGHT, 38, line);
     snprintf(line, sizeof(line), "MAC %s", s.net.mac);
-    drawBodyLine(fb, 4, line);
+    fb.text(0, 47, line);
     snprintf(line, sizeof(line), "NUT %u clients", static_cast<unsigned>(s.sys.nut_clients));
-    drawPageFooter(fb, line, "2/3");
+    drawPageFooter(fb, line, c);
 }
 
-void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen) {
+void drawNutPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c) {
     drawHeader(fb, s, headerFor(screen, s));
     Line line;
-    snprintf(line, sizeof(line), "FW   v%s", s.sys.version);
-    drawBodyLine(fb, 0, line);
+    const uint8_t clients = s.sys.nut_clients;
+    if (clients == 0) drawBodyLine(fb, 0, "no clients");
+    // A fourth session or more turns the third line into "+N more"
+    const uint8_t listed = clients > DISPLAY_NUT_SESSIONS ? DISPLAY_NUT_SESSIONS - 1 : clients;
+    for (uint8_t i = 0; i < listed; i++) {
+        drawBodyLine(fb, i, s.sys.nut_sessions[i].peer);
+        formatSessionAge(line, s.sys.nut_sessions[i].age_s);
+        fb.textRight(RIGHT, 14 + i * 8, line);
+    }
+    if (clients > DISPLAY_NUT_SESSIONS) {
+        snprintf(line, sizeof(line), "+%u more", static_cast<unsigned>(clients - listed));
+        drawBodyLine(fb, listed, line);
+    }
+    int16_t rate = DISPLAY_UNKNOWN;
+    if (c.nut_rate != nullptr) {
+        drawTrend(fb, 0, 39, 45, *c.nut_rate, RATE_SPAN);
+        c.nut_rate->latest(rate);
+    }
+    formatValue(line, "", rate, "/min");
+    fb.textRight(RIGHT, 38, line);
+    snprintf(line, sizeof(line), "req total %lu", static_cast<unsigned long>(s.sys.nut_requests));
+    fb.text(0, 47, line);
+    snprintf(line, sizeof(line), "NUT :%u", static_cast<unsigned>(s.sys.nut_port));
+    drawPageFooter(fb, line, c);
+}
+
+void drawSystemPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c) {
+    drawHeader(fb, s, headerFor(screen, s));
+    Line line;
     const uint32_t up = s.sys.uptime_s;
-    snprintf(line, sizeof(line), "UP   %lud %02lu:%02lu:%02lu", static_cast<unsigned long>(up / 86400),
-             static_cast<unsigned long>(up % 86400 / 3600), static_cast<unsigned long>(up % 3600 / 60),
-             static_cast<unsigned long>(up % 60));
-    drawBodyLine(fb, 1, line);
-    Line temp;
-    formatValue(temp, "CPU  ", s.sys.chip_temp_c, "C");
-    snprintf(line, sizeof(line), "%s  heap %luk", temp, static_cast<unsigned long>(s.sys.free_heap_kb));
-    drawBodyLine(fb, 2, line);
-    snprintf(line, sizeof(line), "UPS  %.*s", MODEL_CHARS, s.ups.model);
-    drawBodyLine(fb, 3, line);
-    snprintf(line, sizeof(line), "USB  %04x:%04x %s", s.ups.usb_vid, s.ups.usb_pid, s.ups.mfr);
-    drawBodyLine(fb, 4, line);
-    snprintf(line, sizeof(line), "beeper %s", beeperText(s.ups.beeper));
-    drawPageFooter(fb, line, "3/3");
+    snprintf(line, sizeof(line), "%lu", static_cast<unsigned long>(up / 86400));
+    fb.segmentText(0, 14, line, FrameBuffer::SEG_SMALL);
+    fb.text(FrameBuffer::segmentWidth(line, FrameBuffer::SEG_SMALL) + 3, 25, "d");
+    snprintf(line, sizeof(line), "%02lu:%02lu:%02lu", static_cast<unsigned long>(up % 86400 / 3600),
+             static_cast<unsigned long>(up % 3600 / 60), static_cast<unsigned long>(up % 60));
+    fb.text(0, 35, line);
+    formatValue(line, "CPU ", s.sys.chip_temp_c, "C");
+    fb.textRight(RIGHT, 14, line);
+    if (c.temp != nullptr) drawTrend(fb, 58, 24, 39, *c.temp, TEMP_SPAN);
+    snprintf(line, sizeof(line), "FW %s", s.sys.version);
+    fb.text(0, 45, line);
+    snprintf(line, sizeof(line), "heap %luk", static_cast<unsigned long>(s.sys.free_heap_kb));
+    fb.textRight(RIGHT, 45, line);
+    snprintf(line, sizeof(line), "%.*s", MODEL_CHARS, s.ups.model);
+    drawPageFooter(fb, line, c);
 }
 
 }  // namespace ScreenRenderer

@@ -8,6 +8,9 @@
  * settings"). The adapter copies them from the stored DisplaySettings; panel settings
  * (pins, address, brightness, rotation) stay in the adapter. Defaults follow the spec.
  */
+// What follows a page change with the BOOT button
+enum class PageReturn : uint8_t { AFTER_30_S, AFTER_5_MIN, STAY, CAROUSEL };
+
 struct DisplayOptions {
     bool pixel_shift = true;
     uint8_t auto_off_min = 0;  // 0 = never, 10 or 60
@@ -17,6 +20,10 @@ struct DisplayOptions {
     bool night_schedule = false;
     uint16_t night_start_min = 22 * 60;  // local time, minutes after midnight
     uint16_t night_end_min = 7 * 60;
+    PageReturn page_return = PageReturn::AFTER_30_S;
+    bool page_network = true;  // secondary screens reached with the BOOT button
+    bool page_nut = true;
+    bool page_system = true;
 };
 
 // True when the minute of the day falls in [start, end), a window that may cross midnight

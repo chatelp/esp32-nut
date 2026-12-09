@@ -18,6 +18,10 @@ static const char* kKeyNightDim = "nightdim";
 static const char* kKeyNightSchedule = "nightsched";
 static const char* kKeyNightStart = "nightstart";
 static const char* kKeyNightEnd = "nightend";
+static const char* kKeyPageReturn = "pagereturn";
+static const char* kKeyPageNetwork = "pagenet";
+static const char* kKeyPageNut = "pagenut";
+static const char* kKeyPageSystem = "pagesys";
 
 DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
     DisplaySettings s = displayDefaultsFor(board);
@@ -38,6 +42,10 @@ DisplaySettings DisplaySettingsStore::load(const BoardConfig& board) {
     s.night_schedule = prefs.getBool(kKeyNightSchedule, s.night_schedule);
     s.night_start_min = prefs.getUShort(kKeyNightStart, s.night_start_min);
     s.night_end_min = prefs.getUShort(kKeyNightEnd, s.night_end_min);
+    s.page_return = prefs.getUChar(kKeyPageReturn, s.page_return);
+    s.page_network = prefs.getBool(kKeyPageNetwork, s.page_network);
+    s.page_nut = prefs.getBool(kKeyPageNut, s.page_nut);
+    s.page_system = prefs.getBool(kKeyPageSystem, s.page_system);
     prefs.end();
     const DisplaySettings clean = sanitizeDisplay(board, s);
     if (s.enabled && !clean.enabled) {
@@ -64,7 +72,11 @@ bool DisplaySettingsStore::save(const DisplaySettings& settings) {
               prefs.putBool(kKeyNightDim, settings.night_dim) > 0 &&
               prefs.putBool(kKeyNightSchedule, settings.night_schedule) > 0 &&
               prefs.putUShort(kKeyNightStart, settings.night_start_min) > 0 &&
-              prefs.putUShort(kKeyNightEnd, settings.night_end_min) > 0;
+              prefs.putUShort(kKeyNightEnd, settings.night_end_min) > 0 &&
+              prefs.putUChar(kKeyPageReturn, settings.page_return) > 0 &&
+              prefs.putBool(kKeyPageNetwork, settings.page_network) > 0 &&
+              prefs.putBool(kKeyPageNut, settings.page_nut) > 0 &&
+              prefs.putBool(kKeyPageSystem, settings.page_system) > 0;
     prefs.end();
     return ok;
 }
