@@ -49,8 +49,16 @@ Before starting: open or comment an upstream issue to agree on the design with t
 ## 3. OLED status display
 
 Optional SSD1306 128×64 display (SDA GPIO 8, SCL GPIO 9) with the BOOT button for pages, off by
-default. Design approved on 2026-12-08: [OLED status display](oled-display.md). Implementation
-pending; the driver library choice is to be agreed with the maintainer first.
+default. Design approved on 2026-12-08 and extended on 2026-12-09:
+[OLED status display](oled-display.md). Hardware, wiring and use:
+[OLED status display: hardware, wiring and use](oled-display-assembly.md).
+
+- Implemented on `feature/oled-display` with a driver of its own (no new dependency): main,
+  on-battery, alert, boot console and night clock screens; Network, NUT and System pages; VU
+  meter, energy flow, NUT terminal and Game of Life; Display tab of the web UI with a thumbnail
+  per screen. Running on the reference unit with the 2.42" SSD1309 module.
+- Pending: the admin access QR code, which needs a QR encoder and the maintainer's agreement on
+  its security.
 
 ## Backlog
 

@@ -236,12 +236,12 @@ Un ESP32-S3 può usare l'Ethernet via cavo con un modulo SPI W5500: un modulo es
 
 ### Display di stato (ESP32-S3)
 
-La DevKit ESP32-S3 può pilotare un pannello OLED SSD1306 da 0,96" (128×64, I²C) facoltativo, che mostra lo stato dell'UPS, la carica, il carico e l'indirizzo di rete della scheda.
+La DevKit ESP32-S3 può pilotare un pannello OLED SSD1306 o SSD1309 facoltativo (128×64, I²C, per esempio da 0,96" o 2,42"), che mostra lo stato dell'UPS, la carica, l'autonomia, il carico, la potenza dell'ultima ora e l'indirizzo di rete della scheda. Componenti, preparazione del modulo, schema di collegamento e risoluzione dei problemi: [docs/fork/oled-display-assembly.md](docs/fork/oled-display-assembly.md) (in inglese).
 
 - **Collegamento**: SDA al GPIO 8, SCL al GPIO 9, VCC a 3V3, GND a GND. La maggior parte dei pannelli risponde all'indirizzo I²C `0x3C`; alcuni usano `0x3D`.
-- **Spento per impostazione predefinita**: si attiva nella scheda **Board Settings**, sezione **Status display**. Le impostazioni si applicano subito, senza riavvio: GPIO di SDA e SCL, indirizzo I²C, luminosità (1-5), rotazione di 180°, spostamento dei pixel contro il burn-in, spegnimento automatico (mai, 10 min o 1 h), storico della potenza e pulsante BOOT.
+- **Spento per impostazione predefinita**: si attiva nella scheda **Display**. Le impostazioni si applicano subito, senza riavvio: GPIO di SDA e SCL, indirizzo I²C, luminosità (1-5), rotazione di 180°, spostamento dei pixel contro il burn-in, spegnimento automatico (mai, 10 min o 1 h), storico della potenza, pulsante BOOT, modalità notte e relativo orario, comportamento dopo un cambio di pagina e un interruttore per ogni schermata secondaria.
 - **Pin non ammessi**: la pagina rifiuta i GPIO riservati dalla scheda (porta USB dell'UPS, flash e PSRAM, console seriale, LED di stato, pulsante BOOT) e lo stesso GPIO per SDA e SCL. Un pannello che non risponde resta soltanto spento: il server NUT e la Web UI continuano a funzionare.
-- **Pulsante BOOT**: se abilitato, una pressione breve mostra la pagina successiva (Main, Network, System), oppure riaccende il display; una pressione di 2 s spegne o accende il display (modalità notte). Mentre il display è spento, un allarme (a batteria, batteria scarica, dati non aggiornati) lo riaccende.
+- **Pulsante BOOT**: se abilitato, una pressione breve mostra la schermata successiva (Main, Network, NUT, System, VU meter, Energy flow, NUT terminal, Game of Life), oppure riaccende il display; una pressione di 2 s avvia o termina la modalità notte. Mentre il display è spento, un allarme (a batteria, batteria scarica, dati non aggiornati) lo riaccende.
 
 ### Case in Stampa 3D (Opzionale)
 

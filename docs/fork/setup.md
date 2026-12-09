@@ -56,6 +56,9 @@ Recovery: a double reset (power off and on within 3 seconds) reopens the access 
 
 Do not swap the ports: only the native port can act as USB host.
 
+The optional OLED status display is wired to the header row next to the native port; see
+[OLED status display: hardware, wiring and use](oled-display-assembly.md).
+
 ## 5. NUT clients
 
 All clients use host `<board IP>`, port `3493`, UPS name `ups` (default, configurable in the NUT

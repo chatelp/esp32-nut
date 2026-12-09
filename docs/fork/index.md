@@ -18,3 +18,4 @@ upstream merges stay conflict-free.
 * [Development environment](development.md) - Building, testing and flashing from source on macOS.
 * [Roadmap](roadmap.md) - Planned fork features, starting with MQTT and Home Assistant discovery.
 * [OLED status display](oled-display.md) - Screens, data, refresh, burn-in rules, button and pixel layouts of the optional 128x64 SSD1306 display.
+* [OLED status display: hardware, wiring and use](oled-display-assembly.md) - Parts, preparation of the 2.42-inch module, wiring diagram, mounting, settings and troubleshooting of the display.

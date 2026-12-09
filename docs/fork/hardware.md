@@ -18,6 +18,7 @@ This document lists the hardware used by the fork and the facts checked before b
 | Board | Heemol "ESP32-S3 development board kit with grey case", ESP32-S3 DevKitC-1 N16R8 | Case, IPEX antenna and screws included |
 | UPS cable | deleyCON 0.5 m USB-C to USB-B, USB 2.0 | Goes from the board's native port to the UPS |
 | Power | Lemsen 18 W USB-A charger + 2 m USB-A to USB-C cable | Powers the board through the COM port |
+| Display (optional) | 2.42" OLED module "2.42OLED-IIC VER 1.1", SSD1309, I²C, white | See [OLED status display: hardware, wiring and use](oled-display-assembly.md) |
 
 A USB 3.0 Type-B plug does not fit the USB 2.0 Type-B socket of the UPS: only USB 2.0 cables
 are suitable.
