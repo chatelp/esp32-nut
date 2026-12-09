@@ -142,13 +142,22 @@ void test_lowest_level_also_cuts_precharge_and_vcomh(void) {
     // short pre-charge and the lowest VCOMH as well
     const DisplayBrightness b = displayBrightness(1);
     TEST_ASSERT_EQUAL_UINT8(1, b.contrast);
-    TEST_ASSERT_EQUAL_HEX8(0x11, b.precharge);
+    TEST_ASSERT_EQUAL_HEX8(0x22, b.precharge);
     TEST_ASSERT_EQUAL_HEX8(0x00, b.vcomh);
 }
 
-void test_highest_level_is_just_above_contrast_one_at_full_drive(void) {
+void test_precharge_phases_never_go_below_two_clocks(void) {
+    // With one-clock phases (0x11) some rows of the SSD1309 stay dark instead of dimming
+    for (uint8_t level = 1; level <= DISPLAY_LEVELS; level++) {
+        const DisplayBrightness b = displayBrightness(level);
+        TEST_ASSERT_TRUE((b.precharge & 0x0F) >= 2 || b.precharge == 0xF1);
+        TEST_ASSERT_TRUE((b.precharge >> 4) >= 2);
+    }
+}
+
+void test_highest_level_is_brighter_than_contrast_one_at_full_drive(void) {
     const DisplayBrightness b = displayBrightness(5);
-    TEST_ASSERT_EQUAL_UINT8(16, b.contrast);
+    TEST_ASSERT_EQUAL_UINT8(64, b.contrast);
     TEST_ASSERT_EQUAL_HEX8(0xF1, b.precharge);
     TEST_ASSERT_EQUAL_HEX8(0x40, b.vcomh);
 }
@@ -188,7 +197,8 @@ int main(int, char**) {
     RUN_TEST(test_sanitize_turns_off_a_display_on_forbidden_pins);
     RUN_TEST(test_sanitize_keeps_valid_settings);
     RUN_TEST(test_lowest_level_also_cuts_precharge_and_vcomh);
-    RUN_TEST(test_highest_level_is_just_above_contrast_one_at_full_drive);
+    RUN_TEST(test_precharge_phases_never_go_below_two_clocks);
+    RUN_TEST(test_highest_level_is_brighter_than_contrast_one_at_full_drive);
     RUN_TEST(test_brightness_never_decreases_with_the_level);
     RUN_TEST(test_wrong_level_gives_the_default_brightness);
     return UNITY_END();

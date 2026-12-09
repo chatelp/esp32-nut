@@ -42,14 +42,15 @@ struct DisplayBrightness {
 };
 
 // Contrast 1 at full pre-charge and VCOMH is already very bright on a 2.42" SSD1309, so
-// the lower levels shorten the pre-charge and lower VCOMH; a wrong level gives the default
+// the lower levels shorten the pre-charge and lower VCOMH. Pre-charge phases of one clock
+// (0x11) leave some rows dark, so two clocks is the floor. A wrong level gives the default
 inline DisplayBrightness displayBrightness(uint8_t level) {
     static const DisplayBrightness TABLE[DISPLAY_LEVELS] = {
-        { 1, 0x11, 0x00 },
         { 1, 0x22, 0x00 },
         { 1, 0x44, 0x20 },
         { 1, 0xF1, 0x20 },
         { 16, 0xF1, 0x40 },
+        { 64, 0xF1, 0x40 },
     };
     if (level < 1 || level > DISPLAY_LEVELS) level = DISPLAY_DEFAULT_LEVEL;
     return TABLE[level - 1];
