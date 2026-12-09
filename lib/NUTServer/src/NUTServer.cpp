@@ -168,6 +168,7 @@ NUTServer::NUTServer() :
         _clientActive[i] = false;
         _clientAuthenticated[i] = false;
         _clientLastActivity[i] = 0;
+        _clientSince[i] = 0;
         _clientBuffer[i] = "";
         _clientUsername[i] = "";
         _clientUsernameSet[i] = false;
@@ -347,6 +348,7 @@ int NUTServer::openSession(const String& peerIp, uint16_t peerPort) {
     _clientPasswordSet[slot] = false;
     _clientTracking[slot] = false;
     _clientPeer[slot] = peerIp;
+    _clientSince[slot] = _now();
     Serial.printf("[NUTServer] Client connected to slot %d from %s:%u\n", slot, peerIp.c_str(),
                   (unsigned)peerPort);
     return slot;
@@ -360,6 +362,13 @@ String NUTServer::slotSummary() const {
         out += _clientPeer[i];
     }
     return out;
+}
+
+bool NUTServer::sessionInfo(int slot, String& peer, uint32_t& connected_ms) const {
+    if (slot < 0 || slot >= NUT_MAX_CLIENTS || !_clientActive[slot]) return false;
+    peer = _clientPeer[slot];
+    connected_ms = _clientSince[slot];
+    return true;
 }
 
 uint8_t NUTServer::activeClientCount() const {
@@ -556,6 +565,7 @@ void NUTServer::processCommand(Print& client, int slot, const String& cmdLine) {
     if (tokens.empty()) {
         return;
     }
+    _requestCount++;
 
     String cmd = tokens[0];
     cmd.toUpperCase();

@@ -80,6 +80,12 @@ public:
     bool hasCredentials() const { return _config.username.length() > 0 && _config.password.length() > 0; }
     // Open client sessions, shown by the status display
     uint8_t activeClientCount() const;
+    // Peer IP and connection time (clock of setClock()) of the session in a slot; false when
+    // the slot is free. For the NUT page of the status display
+    bool sessionInfo(int slot, String& peer, uint32_t& connected_ms) const;
+    // Command lines received since boot, from every session
+    uint32_t requestCount() const { return _requestCount; }
+    uint16_t port() const { return _port; }
 
     // Occupa il primo slot libero per un client appena accettato e ne azzera lo stato.
     // -1 se gli slot sono esauriti: il rifiuto va nel System Log, al più una riga ogni
@@ -176,6 +182,9 @@ private:
     bool _clientTracking[NUT_MAX_CLIENTS];
     // IP del client, per il riepilogo degli slot e il log del timeout (US-084)
     String _clientPeer[NUT_MAX_CLIENTS];
+    // When the session opened, clock of setClock()
+    uint32_t _clientSince[NUT_MAX_CLIENTS];
+    uint32_t _requestCount = 0;
     // Ultimo riepilogo registrato e quando; rifiuti non ancora registrati (US-084)
     String _lastSummary;
     uint32_t _lastSummaryMs;

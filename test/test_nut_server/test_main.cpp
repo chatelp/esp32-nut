@@ -2073,6 +2073,33 @@ void test_active_client_count_follows_sessions(void) {
     TEST_ASSERT_EQUAL_UINT8(2, server.activeClientCount());
 }
 
+// Peer and connection time of each session, for the NUT page of the status display
+void test_session_info_gives_peer_and_connection_time(void) {
+    fakeNow = 5000;
+    openClients(2);
+    String peer;
+    uint32_t since = 0;
+    TEST_ASSERT_TRUE(server.sessionInfo(1, peer, since));
+    TEST_ASSERT_EQUAL_STRING("10.0.0.2", peer.c_str());
+    TEST_ASSERT_EQUAL_UINT32(5000, since);
+    TEST_ASSERT_FALSE(server.sessionInfo(2, peer, since));
+    TEST_ASSERT_FALSE(server.sessionInfo(-1, peer, since));
+    TEST_ASSERT_FALSE(server.sessionInfo(NUT_MAX_CLIENTS, peer, since));
+    TEST_ASSERT_EQUAL_STRING("OK Goodbye\n", request(1, "LOGOUT").c_str());
+    TEST_ASSERT_FALSE(server.sessionInfo(1, peer, since));
+}
+
+// Every command line counts as one request; blank lines do not
+void test_request_count_counts_command_lines(void) {
+    openClients(1);
+    const uint32_t before = server.requestCount();
+    request(0, "VER");
+    request(0, "GET VAR testups ups.status");
+    request(0, "   ");
+    request(0, "NOSUCHCOMMAND");
+    TEST_ASSERT_EQUAL_UINT32(before + 3, server.requestCount());
+}
+
 // Un client che riprova di continuo: una riga ogni NUT_LOG_INTERVAL_MS, con il conteggio
 void test_rejections_are_throttled(void) {
     openClients(8);
@@ -2803,6 +2830,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_open_and_logout_do_not_log);
     RUN_TEST(test_logout_frees_the_slot_for_reuse);
     RUN_TEST(test_active_client_count_follows_sessions);
+    RUN_TEST(test_session_info_gives_peer_and_connection_time);
+    RUN_TEST(test_request_count_counts_command_lines);
     RUN_TEST(test_rejections_are_throttled);
     RUN_TEST(test_clients_summary_only_on_change);
     RUN_TEST(test_inactivity_close_is_logged);
@@ -2924,6 +2953,8 @@ void setup() {
     RUN_TEST(test_eight_clients_then_rejected);
     RUN_TEST(test_logout_frees_the_slot_for_reuse);
     RUN_TEST(test_active_client_count_follows_sessions);
+    RUN_TEST(test_session_info_gives_peer_and_connection_time);
+    RUN_TEST(test_request_count_counts_command_lines);
     RUN_TEST(test_rejections_are_throttled);
     RUN_TEST(test_clients_summary_only_on_change);
     UNITY_END();
