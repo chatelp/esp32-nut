@@ -2,6 +2,7 @@
 #define SCREEN_RENDERER_H
 
 #include <stdint.h>
+#include "BootConsole.h"
 #include "DisplayState.h"
 #include "FrameBuffer.h"
 #include "PowerHistory.h"
@@ -23,6 +24,7 @@ struct ScreenContext {
     const Trend* temp;            // chip temperature every minute (System page)
     uint8_t page_number;          // n/N of the secondary pages; N = 0 draws no number
     uint8_t page_count;
+    const BootConsole* boot;      // lines of the boot screen; nullptr draws the title only
 };
 
 /**

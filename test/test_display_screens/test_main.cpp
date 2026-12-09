@@ -5,6 +5,7 @@
 #include "FrameBuffer.h"
 #include "PowerHistory.h"
 #include "ScreenSelector.h"
+#include "BootConsole.h"
 #include "ScreenRenderer.h"
 #include "Trend.h"
 
@@ -794,31 +795,109 @@ void test_ota_without_new_version(void) {
     assertTextCentredAt(fb, 16, "from v1.22.0");
 }
 
-void test_boot_layout_and_animated_dots(void) {
+// ---- boot: retro console ----
+
+static DisplayState bootStart() {
     DisplayState s = sample();
     s.sys.booting = true;
+    s.sys.boot_usb = BootStep::IN_PROGRESS;
+    s.sys.boot_wifi = BootStep::PENDING;
+    s.sys.boot_nut = BootStep::PENDING;
+    s.ups.connected = false;
+    s.net.sta_up = false;
+    s.sys.nut_port = 3493;
+    strcpy(s.ups.mfr, "EATON");
+    strcpy(s.ups.model, "Ellipse ECO 650");
+    return s;
+}
+
+static void renderBoot(const DisplayState& s, const BootConsole& boot, uint32_t now_ms) {
+    ScreenContext c = context();
+    c.now_ms = now_ms;
+    c.boot = &boot;
+    fb.clear();
+    render(Screen::BOOT, s, c);
+}
+
+static bool cursorAt(int16_t x, int16_t y) {
+    for (int16_t j = 0; j < 7; j++)
+        for (int16_t i = 0; i < 5; i++)
+            if (!fb.pixel(x + i, y + j)) return false;
+    return true;
+}
+
+void test_boot_console_types_the_first_line(void) {
+    const DisplayState s = bootStart();
+    BootConsole boot;
+    boot.update(s, 0);
+    renderBoot(s, boot, 0);
+    // Inverted title band, then the first line typed one character at once
+    TEST_ASSERT_TRUE(rowLit(fb, 0, 0, 126));
+    TEST_ASSERT_TRUE(rowLit(fb, 8, 0, 126));
+    TEST_ASSERT_FALSE(fb.pixel(127, 0));
+    assertTextAt(fb, 1, 1, "ESP32 NUT v1.22.0", Ink::OFF);
+    assertTextAt(fb, 0, 10, "u");
+    TEST_ASSERT_TRUE(cursorAt(7, 10));
+    // 4 characters every 125 ms: "usb host" is typed after 250 ms, then 0 to 3 dots, one more
+    // every 125 ms; the cursor is on for 500 ms, off for 500 ms
+    renderBoot(s, boot, 500);
+    assertTextAt(fb, 0, 10, "usb host");
+    TEST_ASSERT_TRUE(regionDark(fb, 48, 10, 126, 16));
+    renderBoot(s, boot, 625);  // 5 frames: one dot; the cursor blinks off for 500 ms
+    assertTextAt(fb, 0, 10, "usb host.");
+    TEST_ASSERT_TRUE(regionDark(fb, 54, 10, 126, 16));
+    renderBoot(s, boot, 1375);  // 11 frames: three dots, cursor on
+    assertTextAt(fb, 0, 10, "usb host...");
+    TEST_ASSERT_TRUE(cursorAt(67, 10));
+}
+
+void test_boot_console_full_sequence(void) {
+    DisplayState s = bootStart();
+    BootConsole boot;
+    boot.update(s, 0);
+    s.sys.boot_usb = BootStep::DONE;
+    s.ups.connected = true;
+    boot.update(s, 1000);
+    s.sys.boot_wifi = BootStep::IN_PROGRESS;
+    boot.update(s, 2000);
+    s.net.sta_up = true;
+    s.sys.boot_wifi = BootStep::DONE;
+    boot.update(s, 3000);
+    s.sys.boot_nut = BootStep::IN_PROGRESS;
+    boot.update(s, 3500);
+    // The ready line is still typing 125 ms after it appears
+    s.sys.boot_nut = BootStep::DONE;
+    boot.update(s, 4000);
+    renderBoot(s, boot, 4125);
+    assertTextAt(fb, 0, 50, "read");
+    renderBoot(s, boot, 6000);
+    assertTextAt(fb, 0, 10, "usb host...........ok");
+    assertTextAt(fb, 0, 18, "ups EATON Ellipse ECO");  // cut at 21 characters
+    assertTextAt(fb, 0, 26, "wifi Maison........ok");
+    assertTextAt(fb, 0, 34, "ip 192.168.1.39");
+    assertTextAt(fb, 0, 42, "nut :3493..........ok");
+    assertTextAt(fb, 0, 50, "ready");
+    TEST_ASSERT_TRUE(cursorAt(31, 50));
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 58, 126, 63));
+}
+
+// A line whose data never comes is left out; the next ones move up
+void test_boot_console_skips_missing_lines(void) {
+    DisplayState s = bootStart();
     s.sys.boot_usb = BootStep::DONE;
     s.sys.boot_wifi = BootStep::IN_PROGRESS;
-    s.sys.boot_nut = BootStep::PENDING;
-    ScreenContext c = context();
-    c.now_ms = 750;  // three dots: one more every 250 ms, four phases
-    render(Screen::BOOT, s, c);
-    TEST_ASSERT_TRUE(regionDark(fb, 0, 0, 126, 3));
-    // "ESP32 NUT" x2: width 106, x = 10
-    TEST_ASSERT_TRUE(fb.pixel(10, 4));
-    TEST_ASSERT_FALSE(fb.pixel(9, 4));
-    TEST_ASSERT_TRUE(fb.pixel(11, 17));
-    assertTextCentredAt(fb, 22, "v1.22.0 chatelp");
-    assertTextAt(fb, 8, 35, "USB host");
-    assertTextRightAt(fb, 118, 35, "ok");
-    assertTextAt(fb, 8, 44, "Wi-Fi");
-    assertTextRightAt(fb, 118, 44, "...");
-    assertTextAt(fb, 8, 53, "NUT server");
-    TEST_ASSERT_TRUE(regionDark(fb, 70, 53, 126, 62));
-    fb.clear();
-    c.now_ms = 1000;  // no dot
-    render(Screen::BOOT, s, c);
-    TEST_ASSERT_TRUE(regionDark(fb, 70, 44, 126, 51));
+    BootConsole boot;
+    boot.update(s, 0);
+    renderBoot(s, boot, 2000);
+    assertTextAt(fb, 0, 10, "usb host...........ok");
+    assertTextAt(fb, 0, 18, "wifi Maison");
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 26, 126, 62));
+    // A line that has appeared stays, as on a console
+    s.sys.boot_usb = BootStep::IN_PROGRESS;
+    s.sys.boot_wifi = BootStep::PENDING;
+    boot.update(s, 2100);
+    renderBoot(s, boot, 2100);
+    assertTextAt(fb, 0, 18, "wifi Maison");
 }
 
 static ScreenContext pageContext(uint8_t number, uint8_t count) {
@@ -1005,7 +1084,9 @@ int main(int, char**) {
     RUN_TEST(test_setup_ap_layout);
     RUN_TEST(test_ota_layout);
     RUN_TEST(test_ota_without_new_version);
-    RUN_TEST(test_boot_layout_and_animated_dots);
+    RUN_TEST(test_boot_console_types_the_first_line);
+    RUN_TEST(test_boot_console_full_sequence);
+    RUN_TEST(test_boot_console_skips_missing_lines);
     RUN_TEST(test_network_page);
     RUN_TEST(test_network_page_cuts_a_long_ssid);
     RUN_TEST(test_nut_page);

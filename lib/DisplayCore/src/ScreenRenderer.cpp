@@ -1,6 +1,7 @@
 #include "ScreenRenderer.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "DisplayGlyphs.h"
 
@@ -19,6 +20,9 @@ const uint8_t MODEL_CHARS = 16;
 const int16_t RIGHT = 126;          // last column of the layouts; 127 is kept for the pixel shift
 const int16_t FULL = 127;
 const int16_t CLOCK_X = 49;         // header clock, shown when the status text ends before x 46
+const uint32_t BOOT_FRAME_MS = 125;      // boot console: 4 characters typed per frame
+const uint32_t BOOT_CHARS_PER_FRAME = 4;
+const size_t BOOT_OK_COLUMN = 19;       // "ok" of a finished step starts here; step texts are shorter
 const uint8_t HISTORY_TICK = 20;    // columns between two ticks: 10 minutes of 30 s samples
 const int16_t TARGET_X = 122;       // the history line stops at the 5x5 target of the newest sample
 const int16_t TARGET_CENTRE = 124;
@@ -258,12 +262,21 @@ void formatSessionAge(Line out, uint32_t age_s) {
 
 void drawBodyLine(FrameBuffer& fb, uint8_t index, const char* text) { fb.text(0, 14 + index * 8, text); }
 
-const char* bootStepText(BootStep step, uint32_t now_ms) {
-    static const char* const DOTS[] = {"", ".", "..", "..."};
-    switch (step) {
-        case BootStep::DONE: return "ok";
-        case BootStep::IN_PROGRESS: return DOTS[(now_ms / 250) % 4];
-        default: return "";
+// One line of the boot console as typed at now_ms: 4 characters every 125 ms from when it
+// appeared. A step line, once typed, ends with 0 to 3 dots while the step runs and is padded
+// with dots to 19 columns then "ok" when it is done
+void formatBootLine(Line out, const char* text, const BootStep* step, uint32_t frames) {
+    const uint32_t typed = frames == 0 ? 1 : frames * BOOT_CHARS_PER_FRAME;
+    const size_t len = strlen(text);
+    snprintf(out, sizeof(Line), "%.*s", static_cast<int>(typed < len ? typed : len), text);
+    if (step == nullptr || typed < len) return;
+    if (*step == BootStep::DONE) {
+        for (size_t i = len; i < BOOT_OK_COLUMN; i++) out[i] = '.';
+        snprintf(out + BOOT_OK_COLUMN, sizeof(Line) - BOOT_OK_COLUMN, "ok");
+    } else {
+        const size_t dots = frames % 4;
+        for (size_t i = 0; i < dots; i++) out[len + i] = '.';
+        out[len + dots] = '\0';
     }
 }
 
@@ -408,18 +421,38 @@ void drawOta(FrameBuffer& fb, const DisplayState& s) {
     fb.textCentre(55, "do not unplug");
 }
 
+// Retro console: inverted title band, then one line every 8 rows typed in as it appears, and a
+// block cursor blinking at 1 Hz after the last character
 void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
-    fb.textCentre(4, "ESP32 NUT", Ink::ON, 2);
+    fb.fillRect(0, 0, FULL, 9);
     Line line;
-    snprintf(line, sizeof(line), "v%s chatelp", s.sys.version);
-    fb.textCentre(22, line);
-    const char* const names[] = {"USB host", "Wi-Fi", "NUT server"};
-    const BootStep steps[] = {s.sys.boot_usb, s.sys.boot_wifi, s.sys.boot_nut};
-    for (uint8_t i = 0; i < 3; i++) {
-        const int16_t y = 35 + i * 9;
-        fb.text(8, y, names[i]);
-        fb.textRight(118, y, bootStepText(steps[i], c.now_ms));
+    snprintf(line, sizeof(line), "ESP32 NUT v%s", s.sys.version);
+    fb.text(1, 1, line, Ink::OFF);
+    if (c.boot == nullptr) return;
+    Line texts[BootConsole::LINE_COUNT];
+    snprintf(texts[BootConsole::USB], sizeof(Line), "usb host");
+    if (s.ups.mfr[0] != '\0') snprintf(texts[BootConsole::UPS], sizeof(Line), "ups %s %s", s.ups.mfr, s.ups.model);
+    else snprintf(texts[BootConsole::UPS], sizeof(Line), "ups %s", s.ups.model);
+    texts[BootConsole::UPS][LINE_CHARS] = '\0';
+    snprintf(texts[BootConsole::WIFI], sizeof(Line), "wifi %.*s", static_cast<int>(BOOT_OK_COLUMN - 5), s.net.ssid);
+    snprintf(texts[BootConsole::IP], sizeof(Line), "ip %s", s.net.ip);
+    snprintf(texts[BootConsole::NUT], sizeof(Line), "nut :%u", static_cast<unsigned>(s.sys.nut_port));
+    snprintf(texts[BootConsole::READY], sizeof(Line), "ready");
+    const BootStep* steps[BootConsole::LINE_COUNT] = {&s.sys.boot_usb, nullptr, &s.sys.boot_wifi, nullptr,
+                                                      &s.sys.boot_nut, nullptr};
+    int16_t y = 10;
+    int16_t cursor_x = -1;
+    int16_t cursor_y = 0;
+    for (uint8_t i = 0; i < BootConsole::LINE_COUNT; i++) {
+        if (!c.boot->shown(i)) continue;
+        formatBootLine(line, texts[i], steps[i], (c.now_ms - c.boot->shownAt(i)) / BOOT_FRAME_MS);
+        fb.text(0, y, line);
+        const int16_t end = static_cast<int16_t>(6 * strlen(line) + 1);
+        cursor_x = end < FULL - 6 ? end : FULL - 6;
+        cursor_y = y;
+        y += 8;
     }
+    if (cursor_x >= 0 && (c.now_ms / 500) % 2 == 0) fb.fillRect(cursor_x, cursor_y, 5, 7);
 }
 
 // No header: a block of 84x39 (clock, moon, status line) that bounces one pixel a minute

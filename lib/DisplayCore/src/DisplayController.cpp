@@ -38,6 +38,7 @@ void DisplayController::update(const DisplayState& s, bool button_pressed, uint3
     }
     const ButtonEvent event = button_.update(button_pressed, now_ms);
     trackScreen(s, ScreenSelector::select(s));
+    if (s.sys.booting) boot_.update(s, now_ms);
     trackBattery(s, now_ms);
     sampleHistory(s, now_ms);
     sampleNetwork(s, now_ms);
@@ -219,6 +220,7 @@ ScreenContext DisplayController::context(uint32_t now_ms) const {
     c.temp = &temp_;
     c.page_number = pageNumber(page_);
     c.page_count = pageCount();
+    c.boot = &boot_;
     return c;
 }
 

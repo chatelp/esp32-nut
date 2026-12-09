@@ -249,8 +249,14 @@ void DisplayService::updateBoot(uint32_t now_ms) {
     const bool linked = _state.net.sta_up || _state.net.ap_mode;
     s.boot_wifi = linked ? BootStep::DONE : BootStep::IN_PROGRESS;
     const bool done = s.boot_usb == BootStep::DONE && s.boot_wifi == BootStep::DONE && s.boot_nut == BootStep::DONE;
-    // Without Wi-Fi or a NUT configuration the main screens tell the rest
-    if (done || now_ms - _begin_ms >= BOOT_TIMEOUT_MS) s.booting = false;
+    if (done && !_boot_ready) {
+        _boot_ready = true;
+        _boot_ready_ms = now_ms;
+    }
+    // The console shows "ready" for a moment. Without Wi-Fi or a NUT configuration the main
+    // screens tell the rest
+    const bool held = _boot_ready && now_ms - _boot_ready_ms >= BOOT_HOLD_MS;
+    if (held || now_ms - _begin_ms >= BOOT_TIMEOUT_MS) s.booting = false;
 }
 
 bool DisplayService::buttonPressed() const {

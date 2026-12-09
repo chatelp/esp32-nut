@@ -56,6 +56,7 @@ private:
     static const uint32_t SAMPLE_PERIOD_MS = 1000;
     static const uint32_t TICK_PERIOD_MS = 50;
     static const uint32_t BOOT_TIMEOUT_MS = 30000;
+    static const uint32_t BOOT_HOLD_MS = 1000;  // the console shows "ready" this long
 
     bool running() const { return _settings.enabled && _panel.ready(); }
     void startPanel();
@@ -79,6 +80,8 @@ private:
     DisplayState _state = {};
 
     uint32_t _begin_ms = 0;
+    bool _boot_ready = false;
+    uint32_t _boot_ready_ms = 0;
     uint32_t _last_sample_ms = 0;
     uint32_t _last_tick_ms = 0;
     bool _sampled = false;

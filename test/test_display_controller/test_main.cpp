@@ -1,6 +1,7 @@
 #include <unity.h>
 #include <string.h>
 #include "ButtonLogic.h"
+#include "BootConsole.h"
 #include "DisplayController.h"
 #include "ScreenRenderer.h"
 
@@ -337,6 +338,29 @@ void test_status_change_returns_to_main(void) {
     runFor(s, 50);
     TEST_ASSERT_EQUAL(Screen::CHARGING, ctl.screen());
     TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
+// The boot screen types its lines from the time each one appears
+void test_boot_console_lines_start_when_they_appear(void) {
+    DisplayState s = online();
+    s.sys.booting = true;
+    s.sys.boot_usb = BootStep::IN_PROGRESS;
+    s.sys.boot_wifi = BootStep::PENDING;
+    s.sys.boot_nut = BootStep::PENDING;
+    runFor(s, 50);
+    BootConsole boot;
+    boot.update(s, now);
+    s.sys.boot_wifi = BootStep::IN_PROGRESS;
+    boot.update(s, now + TICK);  // the next update sees the Wi-Fi step
+    runFor(s, 1000);
+    ScreenContext c = {};
+    c.now_ms = now;
+    c.boot = &boot;
+    TEST_ASSERT_EQUAL(Screen::BOOT, ctl.screen());
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::BOOT, s, c));
+    runFor(s, 300);
+    c.now_ms = now;
+    TEST_ASSERT_TRUE(ctl.frame() == expected(Screen::BOOT, s, c));
 }
 
 void test_no_pages_on_setup_ap(void) {
@@ -697,6 +721,7 @@ int main(int, char**) {
     RUN_TEST(test_button_long_press_fires_once_while_held);
     RUN_TEST(test_button_survives_millis_wrap);
     RUN_TEST(test_short_press_cycles_pages);
+    RUN_TEST(test_boot_console_lines_start_when_they_appear);
     RUN_TEST(test_disabled_pages_are_skipped);
     RUN_TEST(test_no_enabled_page_keeps_the_main_screen);
     RUN_TEST(test_page_returns_to_main_after_5_min);

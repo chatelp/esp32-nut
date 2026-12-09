@@ -2,6 +2,7 @@
 #define DISPLAY_CONTROLLER_H
 
 #include <stdint.h>
+#include "BootConsole.h"
 #include "ButtonLogic.h"
 #include "DisplayOptions.h"
 #include "DisplayState.h"
@@ -70,6 +71,7 @@ private:
     DisplayOptions options_;
     ButtonLogic button_;
     PowerHistory history_;
+    BootConsole boot_;    // lines of the boot screen, recorded while the board boots
     Trend rssi_{87};      // 15 minutes
     Trend nut_rate_{87};
     Trend temp_{69};      // 69 minutes
