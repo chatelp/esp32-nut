@@ -132,6 +132,8 @@ test.describe('Status display section', () => {
     await expect(page.locator('#display-night-end')).toHaveValue('07:00');
     // Night mode and times sit in the night schedule box; the times wait for the switch
     await expect(page.locator('#row-display-night #display-night-mode')).toBeEnabled();
+    // The choice says what the night shows: nothing, or the clock
+    await expect(page.locator('#display-night-mode option')).toHaveText(['Display off', 'Night clock (brightness 1)']);
     await expect(page.locator('#row-display-night #display-night-start')).toBeDisabled();
     await expect(page.locator('#row-display-night #display-night-end')).toBeDisabled();
     await expect(page.locator('#btn-save-display')).toBeDisabled();

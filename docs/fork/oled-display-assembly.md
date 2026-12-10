@@ -98,7 +98,7 @@ on boards that can drive a display. The settings apply at once, without a restar
 | Auto-off | never | 10 min or 1 h without a button press; an alert turns the display back on |
 | Power history | on | The power curve of the last hour on the main screen |
 | BOOT button | on | Pages and night mode with the board's BOOT button |
-| Night mode | display off | Off, or brightness level 1 with the night clock |
+| Night mode | display off | Display off, or night clock at brightness level 1 (setting in the Night schedule box) |
 | Night schedule | off, 22:00–07:00 | Starts and ends the night mode at fixed times |
 | After a page change | back after 30 s | Back after 30 s or 5 min, stay, or carousel of 10 s per screen |
 | Admin access QR code | on | A double press of BOOT shows a one-use QR code that opens an admin session |
