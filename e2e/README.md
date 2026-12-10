@@ -32,7 +32,7 @@ Specs do not route asset files by name. Call the helper at the start of the
 test (or `beforeEach`), then register the test's own API mocks:
 
 - `serveIndex(page)`: `http://esp32.local/` with `bundle.css`, `bundle.js`,
-  logo and favicon from `data/www`, plus a catch-all `**/api/**` so no request
+  favicon from `data/www`, plus a catch-all `**/api/**` so no request
   ever reaches a real `esp32.local`: unmocked GETs get `{}`, any other unmocked
   method gets 501 (a save must be mocked by its test, or the test fails).
 - `serveUpdatePage(page)`: `/update` as the firmware serves it
@@ -41,7 +41,7 @@ test (or `beforeEach`), then register the test's own API mocks:
   POST `/update` is left to the tests.
 - `serveLogin(page)`: `http://esp32.local/login`, with or without a query
   (`/login?expired=1`), from `data/www/login.html` plus `login.js`,
-  `bundle.css`, logo and favicon, with the same API catch-all as `serveIndex`
+  `bundle.css` and favicon, with the same API catch-all as `serveIndex`
   (unmocked `/api/auth/status` -> `{}`, so the page shows "Sign in"). Call it
   together with `serveIndex` when a flow redirects between `/login` and `/`
   (see `auth.spec.ts`).

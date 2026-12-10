@@ -2,7 +2,7 @@ import urllib.request
 import base64
 import re
 
-url = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@400;700&family=Share+Tech+Mono&display=swap"
+url = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Share+Tech+Mono&display=swap"
 
 req = urllib.request.Request(
     url, 
