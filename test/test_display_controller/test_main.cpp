@@ -157,6 +157,39 @@ void test_button_second_press_in_the_window_is_a_double(void) {
     for (uint32_t t = 600; t < 1500; t += 50) TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, t));
 }
 
+// The frame write blocks the loop for tens of ms, so the adapter samples the button in a task
+// and passes each level change with its time: a gap between two quick presses that no regular
+// update() saw still counts
+void test_button_edges_between_updates_give_a_double_press(void) {
+    ButtonLogic b;
+    b.setDoublePress(true);
+    b.edge(true, 0);
+    b.edge(false, 90);
+    b.edge(true, 180);
+    b.edge(false, 270);
+    ButtonEvent seen = ButtonEvent::NONE;
+    for (uint32_t t = 300; t < 1500; t += 250) {
+        const ButtonEvent e = b.update(false, t);
+        if (e != ButtonEvent::NONE) {
+            TEST_ASSERT_EQUAL(ButtonEvent::NONE, seen);  // one event only
+            seen = e;
+        }
+    }
+    TEST_ASSERT_EQUAL(ButtonEvent::DOUBLE, seen);
+}
+
+void test_button_edges_keep_the_debounce(void) {
+    ButtonLogic b;
+    b.edge(true, 0);
+    b.edge(false, 5);   // bounce
+    b.edge(true, 10);
+    b.edge(false, 120);
+    TEST_ASSERT_EQUAL(ButtonEvent::SHORT, b.update(false, 400));
+    b.edge(true, 500);
+    b.edge(false, 510);  // shorter than the debounce: no press
+    TEST_ASSERT_EQUAL(ButtonEvent::NONE, b.update(false, 800));
+}
+
 void test_button_long_second_press_is_a_long_press(void) {
     ButtonLogic b;
     b.setDoublePress(true);
@@ -890,6 +923,25 @@ static void enableQr(bool on = true) {
     ctl.setAdminLink(&link);
 }
 
+// Quick double press seen only through edges, with the loop ticking every 250 ms
+void test_double_press_seen_through_edges_shows_the_qr(void) {
+    enableQr();
+    const DisplayState s = online();
+    runFor(s, 100);
+    const uint32_t t0 = now;
+    ctl.buttonEdge(true, t0 + 10);
+    ctl.buttonEdge(false, t0 + 90);
+    ctl.buttonEdge(true, t0 + 170);
+    ctl.buttonEdge(false, t0 + 250);
+    for (int i = 0; i < 4; i++) {
+        now += 250;
+        ctl.update(s, false, now);
+    }
+    TEST_ASSERT_EQUAL(1, link.opened);
+    TEST_ASSERT_EQUAL(AdminView::QR, ctl.adminView());
+    TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
+}
+
 static void doublePress(const DisplayState& s) {
     runFor(s, 100, true);
     runFor(s, 100, false);
@@ -1045,7 +1097,10 @@ int main(int, char**) {
     RUN_TEST(test_history_skips_stale_data);
     RUN_TEST(test_button_double_press_delays_the_short_press);
     RUN_TEST(test_button_second_press_in_the_window_is_a_double);
+    RUN_TEST(test_button_edges_between_updates_give_a_double_press);
+    RUN_TEST(test_button_edges_keep_the_debounce);
     RUN_TEST(test_button_long_second_press_is_a_long_press);
+    RUN_TEST(test_double_press_seen_through_edges_shows_the_qr);
     RUN_TEST(test_double_press_shows_the_admin_qr_for_60_s);
     RUN_TEST(test_single_press_still_changes_the_page_after_the_window);
     RUN_TEST(test_scan_shows_admin_opened_for_5_s);

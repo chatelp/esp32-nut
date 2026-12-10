@@ -5,6 +5,7 @@
 #include "board/board.h"
 #include "board/display_settings.h"
 #include "DisplayController.h"
+#include "display/button_sampler.h"
 #include "RetryCount.h"
 #include "display/ssd1306_panel.h"
 
@@ -72,7 +73,8 @@ private:
     int16_t localMinutes() const;
     void sampleNut(DisplaySystem& s) const;
     void updateBoot(uint32_t now_ms);
-    bool buttonPressed() const;
+    // Passes the button changes queued since the last tick, and gives the level now
+    bool readButton(uint32_t now_ms);
     void tick(uint32_t now_ms);
 
     Ssd1306Panel& _panel;
@@ -80,6 +82,7 @@ private:
     DisplaySettings _settings = {};
     DisplaySources _sources = {};
     DisplayController _controller;
+    ButtonSampler _button;
     DisplayState _state = {};
 
     uint32_t _begin_ms = 0;

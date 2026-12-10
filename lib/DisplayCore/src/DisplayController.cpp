@@ -28,6 +28,16 @@ void DisplayController::configure(const DisplayOptions& options) {
     // Without the button or the schedule nothing could end the night mode
     if (!options_.button && !options_.night_schedule) night_ = false;
     if (was_scheduled && !options_.night_schedule) night_ = false;
+    button_.setDoublePress(adminQrEnabled());
+}
+
+void DisplayController::setAdminLink(AdminLinkPort* link) {
+    link_ = link;
+    button_.setDoublePress(adminQrEnabled());
+}
+
+void DisplayController::buttonEdge(bool pressed, uint32_t at_ms) {
+    button_.edge(pressed, at_ms);
 }
 
 void DisplayController::update(const DisplayState& s, bool button_pressed, uint32_t now_ms) {
@@ -37,7 +47,6 @@ void DisplayController::update(const DisplayState& s, bool button_pressed, uint3
         activity_ms_ = now_ms;
         dirty_ = true;
     }
-    button_.setDoublePress(adminQrEnabled());
     const ButtonEvent event = button_.update(button_pressed, now_ms);
     trackScreen(s, ScreenSelector::select(s));
     if (s.sys.booting) boot_.update(s, now_ms);

@@ -14,6 +14,10 @@ enum class ButtonEvent : uint8_t { NONE, SHORT, LONG, DOUBLE };
  * With the double press on (admin access QR code), a short press waits DOUBLE_WINDOW_MS after
  * its release: a second short press in the window gives DOUBLE instead of two SHORT, and a
  * second press held 2 s gives LONG alone.
+ *
+ * A level that lasted DEBOUNCE_MS counts at its next change, so the logic also works from the
+ * level changes alone: edge() takes them, with their time, from a sampler faster than the
+ * calls to update().
  */
 class ButtonLogic {
 public:
@@ -23,10 +27,20 @@ public:
 
     void setDoublePress(bool on) { double_press_ = on; }
 
-    // pressed: true while the button is held (the adapter inverts the active-low GPIO)
+    // pressed: true while the button is held (the adapter inverts the active-low GPIO).
+    // Returns the events of the edges first, one per call.
     ButtonEvent update(bool pressed, uint32_t now_ms);
+    // A level change seen at at_ms, between two update() calls, in time order
+    void edge(bool pressed, uint32_t at_ms);
 
 private:
+    static const uint8_t QUEUE_SIZE = 4;
+
+    ButtonEvent step(bool pressed, uint32_t now_ms);
+    ButtonEvent settle(uint32_t now_ms);
+
+    ButtonEvent queue_[QUEUE_SIZE] = {};  // events of the edges, oldest first
+    uint8_t queued_ = 0;
     bool raw_ = false;
     uint32_t raw_since_ms_ = 0;
     bool stable_ = false;

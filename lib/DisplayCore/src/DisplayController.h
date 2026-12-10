@@ -46,7 +46,10 @@ public:
 
     void configure(const DisplayOptions& options);
     // Source of the admin access tokens; without one the double press is off
-    void setAdminLink(AdminLinkPort* link) { link_ = link; }
+    void setAdminLink(AdminLinkPort* link);
+    // A level change of the BOOT button seen at at_ms by the adapter's sampler, between two
+    // update() calls (the frame write blocks the loop longer than a quick press)
+    void buttonEdge(bool pressed, uint32_t at_ms);
 
     // Called about every 50 ms with the latest state (refreshed once a second) and the button
     // level (true = pressed). Renders the frame.

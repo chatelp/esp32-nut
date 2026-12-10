@@ -317,6 +317,9 @@ a variant of the main screen, not a separate screen.
 - Short press (debounced, released before 2 s): next enabled screen, Main › Network › NUT ›
   System › VU meter › Energy flow › NUT terminal › Game of Life › Main.
 - Double short press (second press within about 400 ms): shows the admin access QR code.
+- The button is read every 5 ms in a task of its own, which queues each level change with its
+  time: the display loop runs every 50 ms or more and a frame write blocks it for tens of ms, so
+  a loop that read the level itself missed the gap of a quick double press.
 - Long press (held 2 s): starts or ends the night mode. With the schedule on, the long press
   holds until the next start or end of the scheduled night.
 - When the display is off, a short press turns it on and does not change the page. During the

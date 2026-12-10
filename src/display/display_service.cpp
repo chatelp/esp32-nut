@@ -95,6 +95,9 @@ void DisplayService::startPanel() {
     _panel_lit = false;
     if (_settings.button && _board && _board->display.button >= 0) {
         pinMode(_board->display.button, INPUT_PULLUP);
+        if (!_button.begin(_board->display.button)) {
+            AppLogger::log("WARN", "[DISPLAY] Button task not started: the button is read by the loop");
+        }
     }
     // The new panel needs the whole frame, even if nothing changed on the controller side
     _needs_frame = true;
@@ -275,15 +278,18 @@ void DisplayService::updateBoot(uint32_t now_ms) {
     if (held || now_ms - _begin_ms >= BOOT_TIMEOUT_MS) s.booting = false;
 }
 
-bool DisplayService::buttonPressed() const {
+bool DisplayService::readButton(uint32_t now_ms) {
     if (!_settings.button || !_board || _board->display.button < 0) return false;
-    return digitalRead(_board->display.button) == LOW;
+    if (!_button.running()) return digitalRead(_board->display.button) == LOW;
+    ButtonSampler::Edge edge;
+    while (_button.next(now_ms, edge)) _controller.buttonEdge(edge.pressed, edge.at_ms);
+    return _button.pressed();
 }
 
 void DisplayService::tick(uint32_t now_ms) {
     if (!running()) return;
     _last_tick_ms = now_ms;
-    _controller.update(_state, buttonPressed(), now_ms);
+    _controller.update(_state, readButton(now_ms), now_ms);
     const bool lit = _controller.panelOn();
     if (_controller.dimmed() != _dimmed) {
         _dimmed = _controller.dimmed();
