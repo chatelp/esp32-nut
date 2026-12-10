@@ -243,6 +243,16 @@ void drawNetworkLine(FrameBuffer& fb, const DisplayState& s) {
     fb.textRight(RIGHT, 55, line);
 }
 
+// Inverted n/N at the bottom right, rows 54-62, over whatever the page drew there
+void drawPageBadge(FrameBuffer& fb, const ScreenContext& c) {
+    if (c.page_count == 0) return;
+    Line number;
+    snprintf(number, sizeof(number), "%u/%u", static_cast<unsigned>(c.page_number), static_cast<unsigned>(c.page_count));
+    const int16_t w = FrameBuffer::textWidth(number);
+    fb.fillRect(RIGHT - w - 3, 54, w + 4, 9);
+    fb.text(RIGHT - w, 55, number, Ink::OFF);
+}
+
 void drawPageFooter(FrameBuffer& fb, const char* text, const ScreenContext& c) {
     fb.text(0, 55, text);
     if (c.page_count == 0) return;
@@ -302,14 +312,17 @@ void render(FrameBuffer& fb, Screen screen, DisplayPage page, const DisplayState
     fb.clear();
     if (page != DisplayPage::MAIN && ScreenSelector::hasPages(screen)) {
         switch (page) {
-            case DisplayPage::NETWORK: drawNetworkPage(fb, s, screen, c); break;
-            case DisplayPage::NUT: drawNutPage(fb, s, screen, c); break;
+            case DisplayPage::NETWORK: drawNetworkPage(fb, s, screen, c); return;
+            case DisplayPage::NUT: drawNutPage(fb, s, screen, c); return;
+            case DisplayPage::SYSTEM: drawSystemPage(fb, s, screen, c); return;
             case DisplayPage::VU: drawVuMeter(fb, s, screen, c); break;
             case DisplayPage::FLOW: drawEnergyFlow(fb, s, screen, c); break;
             case DisplayPage::TERMINAL: drawNutTerminal(fb, s, screen, c); break;
             case DisplayPage::LIFE: drawGameOfLife(fb, s, screen, c); break;
-            default: drawSystemPage(fb, s, screen, c); break;
+            default: return;
         }
+        // The full pages have no room for a permanent n/N
+        if (c.page_badge) drawPageBadge(fb, c);
         return;
     }
     const bool main_screen = screen == Screen::ONLINE || screen == Screen::CHARGING;

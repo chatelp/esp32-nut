@@ -359,6 +359,7 @@ void test_vu_peak_of_the_last_minute(void) {
     s.ups.realpower_w = 120;
     runFor(s, 1000);
     pressTo(s, DisplayPage::VU);
+    runFor(s, 2000);  // the page number badge covers the peak for 2 s
     TEST_ASSERT_TRUE(textShows(0, 56, "120W"));
     TEST_ASSERT_TRUE(textShows(92, 56, "pk 300"));
     runFor(s, 59000);
@@ -942,6 +943,21 @@ void test_double_press_seen_through_edges_shows_the_qr(void) {
     TEST_ASSERT_EQUAL(DisplayPage::MAIN, ctl.page());
 }
 
+// The badge of the full pages lasts 2 s after the page change
+void test_page_badge_lasts_2_s_after_a_page_change(void) {
+    const DisplayState s = online();
+    runFor(s, 100);
+    for (int i = 0; i < 4; i++) shortPress(s);  // Network, NUT, System, VU meter
+    TEST_ASSERT_EQUAL(DisplayPage::VU, ctl.page());
+    bool box = true;
+    for (int16_t x = 126 - FrameBuffer::textWidth("5/8") - 3; x <= 126; x++) box = box && ctl.frame().pixel(x, 54);
+    TEST_ASSERT_TRUE(box);
+    runFor(s, 2000);
+    box = true;
+    for (int16_t x = 126 - FrameBuffer::textWidth("5/8") - 3; x <= 126; x++) box = box && ctl.frame().pixel(x, 54);
+    TEST_ASSERT_FALSE(box);
+}
+
 static void doublePress(const DisplayState& s) {
     runFor(s, 100, true);
     runFor(s, 100, false);
@@ -1101,6 +1117,7 @@ int main(int, char**) {
     RUN_TEST(test_button_edges_keep_the_debounce);
     RUN_TEST(test_button_long_second_press_is_a_long_press);
     RUN_TEST(test_double_press_seen_through_edges_shows_the_qr);
+    RUN_TEST(test_page_badge_lasts_2_s_after_a_page_change);
     RUN_TEST(test_double_press_shows_the_admin_qr_for_60_s);
     RUN_TEST(test_single_press_still_changes_the_page_after_the_window);
     RUN_TEST(test_scan_shows_admin_opened_for_5_s);

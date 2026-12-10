@@ -319,6 +319,7 @@ ScreenContext DisplayController::context(uint32_t now_ms) const {
     c.temp = &temp_;
     c.page_number = pageNumber(page_);
     c.page_count = pageCount();
+    c.page_badge = page_ != DisplayPage::MAIN && now_ms - page_press_ms_ < PAGE_BADGE_MS;
     c.boot = &boot_;
     int16_t peak = DISPLAY_UNKNOWN;
     c.peak_w = peak_.highest(peak) ? peak : DISPLAY_UNKNOWN;

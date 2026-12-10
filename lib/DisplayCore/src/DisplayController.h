@@ -41,6 +41,7 @@ public:
     static const uint32_t SHIFT_PERIOD_MS = 60000;
     static const uint32_t PEAK_PERIOD_MS = 1000;   // one power reading a second for the VU peak
     static const uint32_t LIFE_PERIOD_MS = 500;    // one generation every half second
+    static const uint32_t PAGE_BADGE_MS = 2000;  // n/N badge of the full pages
     static const uint32_t QR_SHOW_MS = 60000;
     static const uint32_t OPENED_SHOW_MS = 5000;
 

@@ -1288,6 +1288,46 @@ void test_page_on_battery_keeps_inverted_header(void) {
     assertTextAt(fb, 0, 14, "SSID Maison");
 }
 
+// ---- page number badge ----
+
+// The full pages have no room for n/N: an inverted badge shows it for 2 s after a page change
+void test_full_pages_show_the_page_badge(void) {
+    const DisplayPage pages[] = {DisplayPage::VU, DisplayPage::FLOW, DisplayPage::TERMINAL, DisplayPage::LIFE};
+    for (DisplayPage page : pages) {
+        ScreenContext c = context();
+        c.page_number = 5;
+        c.page_count = 8;
+        c.page_badge = true;
+        render(Screen::ONLINE, sample(), c, page);
+        // Box x 126-w-3..126, rows 54-62 (column 127 stays free for the pixel shift)
+        const int16_t w = FrameBuffer::textWidth("5/8");
+        for (int16_t x = 126 - w - 3; x <= 126; x++) {
+            TEST_ASSERT_TRUE(fb.pixel(x, 54));
+            TEST_ASSERT_TRUE(fb.pixel(x, 62));
+        }
+        for (int16_t y = 54; y <= 62; y++) TEST_ASSERT_FALSE(fb.pixel(127, y));
+        assertTextAt(fb, 126 - w, 55, "5/8", Ink::OFF);
+    }
+}
+
+void test_page_badge_only_when_asked_and_not_on_numbered_pages(void) {
+    ScreenContext c = context();
+    c.page_number = 5;
+    c.page_count = 8;
+    c.page_badge = false;
+    render(Screen::ONLINE, sample(), c, DisplayPage::LIFE);
+    const int16_t w = FrameBuffer::textWidth("5/8");
+    bool box = true;
+    for (int16_t x = 126 - w - 3; x <= 126; x++) box = box && fb.pixel(x, 54);
+    TEST_ASSERT_FALSE(box);
+    // The NUT page keeps its own number in the footer
+    c.page_number = 3;
+    c.page_badge = true;
+    render(Screen::ONLINE, sample(), c, DisplayPage::NUT);
+    assertTextAt(fb, 127 - FrameBuffer::textWidth("3/8"), 55, "3/8");
+    TEST_ASSERT_FALSE(fb.pixel(126 - FrameBuffer::textWidth("3/8") - 3, 54));
+}
+
 // ---- admin access QR code ----
 
 void test_admin_qr_draws_2x2_modules_and_the_right_column(void) {
@@ -1398,6 +1438,8 @@ int main(int, char**) {
     RUN_TEST(test_nut_page_without_clients_or_requests);
     RUN_TEST(test_system_page);
     RUN_TEST(test_page_on_battery_keeps_inverted_header);
+    RUN_TEST(test_full_pages_show_the_page_badge);
+    RUN_TEST(test_page_badge_only_when_asked_and_not_on_numbered_pages);
     RUN_TEST(test_admin_qr_draws_2x2_modules_and_the_right_column);
     RUN_TEST(test_admin_opened_names_the_client);
     return UNITY_END();

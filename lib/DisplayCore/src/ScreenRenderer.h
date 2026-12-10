@@ -26,6 +26,7 @@ struct ScreenContext {
     const Trend* temp;            // chip temperature every minute (System page)
     uint8_t page_number;          // n/N of the secondary pages; N = 0 draws no number
     uint8_t page_count;
+    bool page_badge;              // n/N in a badge on the full pages, just after a page change
     const BootConsole* boot;      // lines of the boot screen; nullptr draws the title only
     int16_t peak_w;               // highest ups.realpower of the last minute (VU meter)
     uint32_t terminal_at_ms;      // when the newest NUT exchange was seen (NUT terminal)

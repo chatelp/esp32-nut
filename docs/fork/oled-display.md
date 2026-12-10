@@ -172,7 +172,9 @@ x 0–42 and y 0–24. Without the time, `--:--` is drawn.
 Reached with the BOOT button in this order, each one enabled or disabled in the web UI:
 Network › NUT › System › VU meter › Energy flow › NUT terminal › Game of Life. All keep the common
 header (with the clock). On the first three, the page number `n/N` is right-aligned at 126,55,
-where N counts the enabled screens plus the main screen.
+where N counts the enabled screens plus the main screen. The other four fill the screen: for 2 s
+after a page change, `n/N` shows in an inverted badge at the bottom right (x up to 126, rows 54–62),
+over what the page draws there.
 
 #### Network
 
