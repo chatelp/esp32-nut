@@ -137,9 +137,16 @@ fill 6,30 up to 115×7; percentage centred at y 43; `do not unplug` centred at y
 
 ### Boot
 
-A retro console, chosen on 2026-12-09 (variant 3 of the mockups). It replaces the boot screen
-of 2026-12-08.
+A logo splash, then a retro console, chosen on 2026-12-09 (variant 3 of the mockups). It
+replaces the boot screen of 2026-12-08. The splash was added on 2026-12-10 with the NUTshell
+identity.
 
+- Splash, for 2 s from the first frame of the boot screen: the NUTshell logo (a hex nut with the
+  power symbol in its hole, 32×32, `DisplayGlyphs::NUT_LOGO`) at 48,4; `NUTshell` centred at
+  y 42; `v<version>` centred at y 53. No title band.
+- Then the console. A line that appeared during the splash is typed from the end of the splash.
+  When every step is done before the splash ends, the console shows only for the rest of the
+  one-second hold after `ready`.
 - Inverted title band 0,0 127×9 with `NUTshell v<version>` in black at 1,1.
 - Then one line every 8 rows from y 10 (six lines at most, y 10 to 50), each typed in at
   4 characters per frame of 125 ms when it appears:

@@ -114,6 +114,17 @@ const uint32_t WARNING_ROWS[] = {0x010, 0x028, 0x028, 0x054, 0x054, 0x082, 0x092
 const uint32_t WIFI_CROSS_ROWS[] = {0x11, 0x0A, 0x04, 0x0A, 0x11};
 const uint32_t UNPLUG_CROSS_ROWS[] = {0x5, 0x2, 0x5};
 const uint32_t MOON_ROWS[] = {0x1C, 0x30, 0x60, 0x60, 0x60, 0x30, 0x1C};
+// Hex nut with the power symbol in its hole (docs/images/logo.svg)
+const uint32_t NUT_LOGO_ROWS[] = {
+    0x00018000, 0x0007E000, 0x001FF800, 0x007FFE00,
+    0x01FFFF80, 0x07FFFFE0, 0x1FFFFFF8, 0x3FF81FFC,
+    0x3FE007FC, 0x3FC183FC, 0x3F8181FC, 0x3F1998FC,
+    0x3F318CFC, 0x3E61867C, 0x3E61867C, 0x3E61867C,
+    0x3E60067C, 0x3E60067C, 0x3E60067C, 0x3F300CFC,
+    0x3F1818FC, 0x3F8FF1FC, 0x3FC7E3FC, 0x3FE007FC,
+    0x3FF81FFC, 0x1FFFFFF8, 0x07FFFFE0, 0x01FFFF80,
+    0x007FFE00, 0x001FF800, 0x0007E000, 0x00018000,
+};
 
 }  // namespace
 
@@ -129,5 +140,6 @@ const Bitmap WARNING = {9, 8, WARNING_ROWS};
 const Bitmap WIFI_CROSS = {5, 5, WIFI_CROSS_ROWS};
 const Bitmap UNPLUG_CROSS = {3, 3, UNPLUG_CROSS_ROWS};
 const Bitmap MOON = {7, 7, MOON_ROWS};
+const Bitmap NUT_LOGO = {32, 32, NUT_LOGO_ROWS};
 
 }  // namespace DisplayGlyphs
