@@ -32,7 +32,7 @@ driver, or flash through the **USB** (native) port while holding BOOT, which nee
 ### Option B: fork image built from source
 
 See [development](development.md). The output `.pio/build/esp32-s3-standard/` contains the images;
-after the first install, later updates go through the Web UI (Firmware OTA tab).
+after the first install, later updates go through the Web UI (Firmware page).
 
 ## 3. First boot
 
