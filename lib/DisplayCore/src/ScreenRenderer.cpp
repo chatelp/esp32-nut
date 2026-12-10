@@ -218,11 +218,6 @@ void drawHistory(FrameBuffer& fb, const PowerHistory* h) {
         if (i <= TARGET_X) fb.setPixel(i, 52);
 }
 
-// Triangle wave 0..max..0 of n, for the bouncing night clock
-int16_t bounce(uint32_t n, uint32_t max) {
-    const uint32_t p = n % (2 * max);
-    return static_cast<int16_t>(p <= max ? p : 2 * max - p);
-}
 
 // IP and RSSI at row 55, or the Wi-Fi reconnection state when the STA link is down
 // "Wi-Fi lost", with the retry count once one is known
@@ -486,10 +481,17 @@ void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
 
 // No header: a block of 84x39 (clock, moon, status line) that bounces one pixel a minute
 // inside x 0-42 and y 0-24, so nothing stays lit on the same pixels
+void nightClockPosition(uint32_t minute, int16_t& x, int16_t& y) {
+    // Steps of 23 in 43 and 11 in 25 (prime to them): far apart, and 43 and 25 being prime to
+    // each other, every pair of the two comes once per 1075 minutes
+    x = static_cast<int16_t>((17 + 23ULL * minute) % 43);
+    y = static_cast<int16_t>((5 + 11ULL * minute) % 25);
+}
+
 void drawNightClock(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
-    const uint32_t step = c.now_ms / 60000;
-    const int16_t x = bounce(step + 17, 42);
-    const int16_t y = bounce(step + 5, 24);
+    int16_t x = 0;
+    int16_t y = 0;
+    nightClockPosition(c.now_ms / 60000, x, y);
     Line line;
     formatClock(line, s.sys.clock_min);
     fb.segmentText(x, y, line, FrameBuffer::SEG_LARGE);

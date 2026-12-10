@@ -50,6 +50,9 @@ void drawSetupAp(FrameBuffer& fb, const DisplayState& s);
 void drawOta(FrameBuffer& fb, const DisplayState& s);
 void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c);
 void drawNightClock(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c);
+// Top-left of the night clock block at minute n: a far jump every minute, every place of
+// x 0-42, y 0-24 once in 43 x 25 minutes
+void nightClockPosition(uint32_t minute, int16_t& x, int16_t& y);
 // The pages keep the header of the current screen, so the UPS status stays visible
 void drawNetworkPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);
 void drawNutPage(FrameBuffer& fb, const DisplayState& s, Screen screen, const ScreenContext& c);

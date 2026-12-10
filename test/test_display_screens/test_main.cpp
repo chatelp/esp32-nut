@@ -1,5 +1,6 @@
 #include <unity.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "DisplayState.h"
 #include "FrameBuffer.h"
@@ -621,12 +622,32 @@ void test_night_clock_replaces_the_main_screen(void) {
     TEST_ASSERT_TRUE(fb == nightClockAt(17, 5, "14:27", "OL 100% 112W"));
 }
 
-void test_night_clock_bounces_one_pixel_a_minute(void) {
+void test_night_clock_jumps_every_minute(void) {
     ScreenContext c = context();
     c.night_clock = true;
-    c.now_ms = 30UL * 60000;  // step 30: x = tri(47, 42) = 37, y = tri(35, 24) = 13
+    c.now_ms = 30UL * 60000 + 59999;  // minute 30: x = (17 + 23 * 30) % 43, y = (5 + 11 * 30) % 25
     render(Screen::ONLINE, sample(), c);
-    TEST_ASSERT_TRUE(fb == nightClockAt(37, 13, "14:27", "OL 100% 112W"));
+    TEST_ASSERT_TRUE(fb == nightClockAt(19, 10, "14:27", "OL 100% 112W"));
+}
+
+// A jump that the eye sees, and every place of x 0-42, y 0-24 in turn against burn-in
+void test_night_clock_jumps_far_and_visits_every_place(void) {
+    static bool seen[43][25];
+    memset(seen, 0, sizeof(seen));
+    int16_t px = 0, py = 0;
+    for (uint32_t n = 0; n < 43 * 25; n++) {
+        int16_t x = 0, y = 0;
+        ScreenRenderer::nightClockPosition(n, x, y);
+        TEST_ASSERT_TRUE(x >= 0 && x <= 42 && y >= 0 && y <= 24);
+        if (n > 0) {
+            TEST_ASSERT_TRUE(abs(x - px) >= 20);
+            TEST_ASSERT_TRUE(abs(y - py) >= 11);
+        }
+        TEST_ASSERT_FALSE(seen[x][y]);
+        seen[x][y] = true;
+        px = x;
+        py = y;
+    }
 }
 
 void test_night_clock_without_time_or_values(void) {
@@ -1407,7 +1428,8 @@ int main(int, char**) {
     RUN_TEST(test_main_history_target_alone);
     RUN_TEST(test_main_empty_history_draws_plain_line);
     RUN_TEST(test_night_clock_replaces_the_main_screen);
-    RUN_TEST(test_night_clock_bounces_one_pixel_a_minute);
+    RUN_TEST(test_night_clock_jumps_every_minute);
+    RUN_TEST(test_night_clock_jumps_far_and_visits_every_place);
     RUN_TEST(test_night_clock_without_time_or_values);
     RUN_TEST(test_night_clock_leaves_pages_and_alerts_alone);
     RUN_TEST(test_on_battery_layout);

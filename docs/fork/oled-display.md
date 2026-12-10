@@ -164,8 +164,10 @@ of 2026-12-08.
 Replaces the main screen while the night mode runs at brightness level 1 (not while it turns the
 display off). No header. A block of 84×39 pixels: `HH:MM` in large 7-segment at its top-left;
 below it at +32 rows, the moon bitmap (7×7) at +2 and `<ups.status> <charge>% <realpower>W` at +12
-(for example `OL 100% 112W`). The block moves by one pixel every minute, bouncing inside
-x 0–42 and y 0–24. Without the time, `--:--` is drawn.
+(for example `OL 100% 112W`). The block jumps every minute inside x 0–42 and y 0–24, to
+x = (17 + 23·n) mod 43, y = (5 + 11·n) mod 25 at minute n: at least 20 pixels across and 11 down
+or up, so that the move is seen, and every place once in 1075 minutes against burn-in (decided on
+2026-12-10; the first design moved one pixel a minute). Without the time, `--:--` is drawn.
 
 ### Secondary screens
 
@@ -345,7 +347,7 @@ a variant of the main screen, not a separate screen.
   (0,0) › (1,0) › (1,1) › (0,1). It applies to every screen, including a secondary screen left
   on.
 - The header separator is dashed and moving, so no line stays lit all the time.
-- The night clock moves across the whole screen.
+- The night clock jumps to a new place every minute.
 - Optional auto-off (default never), with wake-up on alert as for the long press.
 
 ## Web UI settings
