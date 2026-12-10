@@ -4,12 +4,12 @@
 #include <stdint.h>
 
 /**
- * @brief 1-bit bitmap up to 16 pixels wide: one row per entry, bit (w - 1 - i) is column i.
+ * @brief 1-bit bitmap up to 32 pixels wide: one row per entry, bit (w - 1 - i) is column i.
  */
 struct Bitmap {
     uint8_t w;
     uint8_t h;
-    const uint16_t* rows;
+    const uint32_t* rows;
 };
 
 /**
