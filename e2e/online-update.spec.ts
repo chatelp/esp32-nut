@@ -131,7 +131,7 @@ test.describe('Firmware update check from the browser', () => {
     await openDashboard(page);
     const banner = page.locator('#update-banner');
     await expect(banner).toBeVisible();
-    await expect(banner).toHaveText('Firmware v1.19.0 is available. Open Firmware OTA to download it.');
+    await expect(banner).toHaveText('Firmware v1.19.0 is available. Open Firmware to install it.');
     await expect(banner).toHaveAttribute('href', '/update');
     expect(githubRequests).toBe(1);
   });
@@ -379,9 +379,9 @@ test.describe('Firmware update check from the browser', () => {
     expect(githubRequests).toBe(0);
   });
 
-  test('Board Settings: the check switch is saved, and restored when saving fails', async ({ page }) => {
+  test('Firmware: the check switch is saved, and restored when saving fails', async ({ page }) => {
     await page.goto('http://esp32.local/');
-    await page.locator('button.tab[data-target="board"]').click();
+    await page.locator('button.tab[data-target="ota"]').click();
     const sw = page.locator('#fwcheck-on');
     await expect(page.locator('#fwcheck-section .board-name')).toHaveText('Check for updates when the Web UI opens');
     await expect(sw).toHaveAttribute('aria-label', 'Check for updates when the Web UI opens');
@@ -398,10 +398,10 @@ test.describe('Firmware update check from the browser', () => {
     await expect(sw).not.toBeChecked();
   });
 
-  test('Board Settings: switch disabled when the setting cannot be read', async ({ page }) => {
+  test('Firmware: switch disabled when the setting cannot be read', async ({ page }) => {
     await page.route('**/api/update', route => route.fulfill({ status: 503, json: { error: 'Update check not available' } }));
     await page.goto('http://esp32.local/');
-    await page.locator('button.tab[data-target="board"]').click();
+    await page.locator('button.tab[data-target="ota"]').click();
     await expect(page.locator('#fwcheck-error')).toBeVisible();
     await expect(page.locator('#fwcheck-on')).toBeDisabled();
   });

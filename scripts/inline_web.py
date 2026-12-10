@@ -5,7 +5,9 @@ DATA_DIR = "data/www"
 
 
 def inline_page(src_name, js_names, out_name):
-    """Inline favicon, bundle.css, logo and the page scripts into a single HTML file.
+    """Inline favicon, bundle.css and the page scripts into a single HTML file.
+
+    The logo is an inline SVG in the pages themselves.
 
     The placeholders below must match the tags used in the source page exactly.
     """
@@ -31,13 +33,6 @@ def inline_page(src_name, js_names, out_name):
         with open(css_path, "r", encoding="utf-8") as f:
             css = f.read()
             html = html.replace('<link rel="stylesheet" href="bundle.css?v=1.2.0">', f'<style>{css}</style>')
-
-    # Inline Logo
-    logo_path = os.path.join(DATA_DIR, "logo.png")
-    if os.path.exists(logo_path):
-        with open(logo_path, "rb") as f:
-            b64 = base64.b64encode(f.read()).decode("utf-8")
-            html = html.replace('<img src="logo.png" alt="Logo">', f'<img src="data:image/png;base64,{b64}" alt="Logo">')
 
     # Inline JS (US-155: index.html also loads release_check.js, shared with update.html)
     for js_name in js_names:

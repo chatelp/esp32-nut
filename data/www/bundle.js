@@ -236,9 +236,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const contents = document.querySelectorAll('.tab-content');
     const pageTitle = document.querySelector('.page-title');
 
-    // US-147: the address names the open tab (#nut, #board, ...). OTA is the
-    // separate /update page, not a tab of this one. No '#', or a name that is
-    // not a tab, means UPS Telemetry, the default tab (US-049). The name is
+    // US-147: the address names the open tab (#nut, #board, #ota, ...). The
+    // firmware upload itself is the separate /update page. No '#', or a name that
+    // is not a tab, means Overview, the default tab (US-049). The name is
     // compared with the data-target of the buttons, never put in a selector.
     const DEFAULT_TAB = 'ups';
     function findTab(target) {
@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function tabFromHash() {
         const name = window.location.hash.slice(1);
-        if (name && name !== 'ota' && findTab(name) && document.getElementById(`content-${name}`)) {
+        if (name && findTab(name) && document.getElementById(`content-${name}`)) {
             return name;
         }
         return DEFAULT_TAB;
@@ -276,11 +276,6 @@ document.addEventListener('DOMContentLoaded', () => {
     tabs.forEach(tab => {
         tab.addEventListener('click', () => {
             const target = tab.getAttribute('data-target');
-            if (target === 'ota') {
-                window.location.href = '/update';
-                return;
-            }
-
             tabs.forEach(t => t.classList.remove('active'));
             contents.forEach(c => c.classList.remove('active'));
             
@@ -1501,7 +1496,7 @@ document.addEventListener('DOMContentLoaded', () => {
             loadRemoteLog(false).finally(() => setTimeout(() => { icon.style.animation = 'none'; }, 500));
         });
 
-        // "Board Settings → Time" link in the hint (US-117): same as clicking the tab
+        // "Hardware → Time" link in the hint (US-117): same as clicking the tab
         R('syslog-section').addEventListener('click', (e) => {
             const link = e.target.closest('[data-goto]');
             if (!link) return;
@@ -2454,11 +2449,35 @@ document.addEventListener('DOMContentLoaded', () => {
     // UPS Parameters Logic
     const upsTableBody = document.getElementById('ups-table-body');
 
-    // The 4 metric cards of the telemetry page (US-086 removed the copy on the commands page)
+    // The 4 metric cards of the telemetry page (US-086 removed the copy on the commands page),
+    // and the facts line under them on the Overview
     const TELEMETRY_METRIC_IDS = {
         status: 'ups-status', charge: 'ups-charge', barCharge: 'bar-charge',
         load: 'ups-load', barLoad: 'bar-load', realPower: 'ups-realpower'
     };
+
+    // battery.runtime in seconds as 45 s, 40 min or 1 h 05 min
+    function formatRuntime(value) {
+        const s = Number(value);
+        if (value === undefined || value === '' || !Number.isFinite(s) || s < 0) return '--';
+        if (s < 60) return `${Math.round(s)} s`;
+        const min = Math.floor(s / 60);
+        if (min < 60) return `${min} min`;
+        return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+    }
+
+    function renderOverviewFacts(data) {
+        const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+        // "EATON" + "Eaton 3S 700" reads "Eaton 3S 700": no manufacturer twice
+        const mfr = data['ups.mfr'] || '';
+        const name = data['ups.model'] || '';
+        const model = mfr && !name.toLowerCase().startsWith(mfr.toLowerCase()) ? `${mfr} ${name}`.trim() : (name || mfr);
+        set('ups-model', model && !data._disconnected ? model : '');
+        set('ups-runtime', formatRuntime(data['battery.runtime']));
+        set('ups-input-v', data['input.voltage'] ?? '--');
+        set('ups-output-v', data['output.voltage'] ?? '--');
+        set('ups-beeper', data['ups.beeper.status'] ?? '--');
+    }
 
     function renderMetrics(data, ids) {
         const elStatus = document.getElementById(ids.status);
@@ -2760,11 +2779,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     let message;
                     if (text.startsWith('USB serial: ')) {
                         message = text + ' recognized: no UPS protocol runs on USB serial devices yet. ' +
-                            'The USB Diagnostics export (System Logs tab) shows its interfaces and the bytes received.';
+                            'The USB Diagnostics export (Logs tab) shows its interfaces and the bytes received.';
                     } else {
                         message = text.replace(/^(.*?) \(/, '$1 recognized (') +
                             ': not supported yet. So far only the krauler, fabula, hunnox and cypress USB transports work.' +
-                            'Please open an issue on GitHub and attach the USB Diagnostics export (System Logs tab).';
+                            'Please open an issue on GitHub and attach the USB Diagnostics export (Logs tab).';
                     }
                     document.getElementById('unsupported-ups-text').textContent = message;
                     unsupportedBanner.style.display = 'block';
@@ -2776,6 +2795,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Update primary metrics (telemetry and commands pages)
             renderMetrics(data, TELEMETRY_METRIC_IDS);
+            renderOverviewFacts(data);
             renderTestResult(data);
 
             // Reload the command catalog when the UPS connects or disconnects, or when
@@ -3477,6 +3497,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // The quick settings of the Overview drive the rows of the Commands and Variables pages:
+    // they are read when the Overview opens
+    document.addEventListener('overview-open', () => {
+        loadCommands();
+        loadSettings();
+    });
+
     // Start polling immediately if one of those tabs is active on load
     if (activeTab && UPS_POLL_TABS.includes(activeTab.getAttribute('data-target'))) {
         startUpsPolling();
@@ -3501,7 +3528,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!info || info.auto_check !== true || info.release_build !== true) return;
             const result = await ReleaseCheck.latest(info.repo);
             if (result.ok && ReleaseCheck.isNewer(info.current, result.tag)) {
-                banner.textContent = 'Firmware ' + result.tag + ' is available. Open Firmware OTA to download it.';
+                banner.textContent = 'Firmware ' + result.tag + ' is available. Open Firmware to install it.';
                 banner.hidden = false;
             } else if (!result.ok) {
                 // The detailed message is on the Firmware OTA page
@@ -3576,6 +3603,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const h = Math.floor(s / 3600) % 24;
         if (s < 86400) return h + 'h ' + m + 'm';
         return Math.floor(s / 86400) + 'd ' + h + 'h';
+    }
+
+    // Device panel of the Overview, from /api/system-status
+    function renderOverviewDevice(data) {
+        const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+        const net = (data && data.network) || {};
+        const wifi = (data && data.wifi) || {};
+        set('ov-network-label', net.type === 'ethernet' ? 'Ethernet' : 'Wi-Fi');
+        let link = net.ssid || wifi.ssid || wifi.status || '--';
+        if (typeof net.rssi === 'number') link += ` · ${net.rssi} dBm`;
+        set('ov-network', link);
+        set('ov-ip', net.ip || wifi.ip || '--');
+        set('ov-firmware', (data && data.version) || '--');
+        const s = data ? data.uptime_s : undefined;
+        set('ov-uptime', typeof s === 'number' && Number.isFinite(s) && s >= 0 ? formatUptime(Math.floor(s)) : '--');
     }
 
     // US-142: Uptime row of the sidebar; null data (board not answering) shows "--"
@@ -3723,6 +3765,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             renderDiagnostics(data);
             renderUptime(data);
+            renderOverviewDevice(data);
             renderTime(data);
             checkFirmwareRelease();
             renderNetworkStatus(data.network);
@@ -3748,6 +3791,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (data.version) {
                 const fwVersion = document.getElementById('fw-version');
                 if (fwVersion) fwVersion.textContent = data.version;
+                const fwInstalled = document.getElementById('fw-installed');
+                if (fwInstalled) fwInstalled.textContent = data.version;
             }
             
             if (data.device_id) {
@@ -4857,6 +4902,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
         if (activeTab && activeTab.getAttribute('data-target') === 'board') loadBoard();
+        // The LED and automatic shutdown switches of the Overview drive the ones of this page
+        document.addEventListener('overview-open', loadBoard);
     }
 
     // --- Firmware updates section of Board Settings (US-155: "Check for updates when the Web UI
@@ -4939,10 +4986,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         tabs.forEach(tab => {
             tab.addEventListener('click', () => {
-                if (tab.getAttribute('data-target') === 'board') loadFwcheck();
+                if (tab.getAttribute('data-target') === 'ota') loadFwcheck();
             });
         });
-        if (activeTab && activeTab.getAttribute('data-target') === 'board') loadFwcheck();
+        if (activeTab && activeTab.getAttribute('data-target') === 'ota') loadFwcheck();
     }
 
     // --- Display tab (docs/fork/oled-display.md). GET /api/display at start and when the tab
@@ -5575,6 +5622,190 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!document.getElementById('content-board').classList.contains('active')) return;
             loadTime(true);
         }, TIME_POLL_MS);
+    }
+
+    // --- Overview: quick settings and actions. Each quick control drives the control of the page
+    // that owns the setting (Commands, Variables, Hardware, Display, Firmware): the save, the
+    // checks and the messages are those of that page, and both always show the same value. Those
+    // pages are read when the Overview opens ('overview-open'); a quick setting whose control
+    // does not exist there (UPS without the command or variable, board without LED or display)
+    // is hidden.
+    if (document.getElementById('ov-quick')) {
+        const Q = id => document.getElementById(id);
+        const usable = el => !!el && !el.closest('[hidden]');
+        const cmdRow = name => document.querySelector(`#content-commands .cmd-row[data-cmd="${name}"]`);
+        const varRow = name => document.querySelector(`#content-settings .set-row[data-var="${name}"]`);
+        const varInput = row => row && row.querySelector('.set-field input, .set-field select');
+        const displayTab = document.querySelector('.tab[data-target="display"]');
+        const OV_SYNC_MS = 400;
+
+        // The message of the page: its error alert when shown, else its result line
+        function showOutcome(to, result, errorText) {
+            if (!to) return;
+            let text = '';
+            let cls = 'cmd-result ov-result';
+            if (errorText && usable(errorText) && errorText.textContent.trim()) {
+                text = errorText.textContent.trim();
+                cls += ' error';
+            } else if (result && result.textContent.trim()) {
+                text = result.textContent.trim().replace(/\s+/g, ' ');
+                cls += /\berror\b/.test(result.className) ? ' error' : ' success';
+            }
+            if (to.textContent !== text) to.textContent = text;
+            if (to.className !== cls) to.className = cls;
+        }
+
+        const SWITCHES = [
+            { row: 'ov-row-autosd', quick: 'ov-autosd', source: 'autosd-on', result: 'autosd-result', error: 'autosd-error-text' },
+            { row: 'ov-row-led', quick: 'ov-led', source: 'led-on', result: 'led-result', error: 'led-error-text' },
+        ];
+        const VARS = [
+            { row: 'ov-row-charge-low', input: 'ov-charge-low', apply: 'ov-charge-low-apply', result: 'ov-charge-low-result', name: 'battery.charge.low' },
+            { row: 'ov-row-runtime-low', input: 'ov-runtime-low', apply: 'ov-runtime-low-apply', result: 'ov-runtime-low-result', name: 'battery.runtime.low' },
+        ];
+        // Result line of the Overview -> command whose outcome it shows
+        const lastCommand = {};
+
+        function syncSwitches() {
+            SWITCHES.forEach(s => {
+                const src = Q(s.source);
+                const quick = Q(s.quick);
+                Q(s.row).hidden = !usable(src);
+                if (!src) return;
+                quick.checked = src.checked;
+                quick.disabled = src.disabled;
+                showOutcome(Q(s.quick + '-result'), Q(s.result), Q(s.error));
+            });
+        }
+
+        function syncDisplay() {
+            const src = Q('display-enabled');
+            Q('ov-row-display').hidden = !src || !displayTab || displayTab.hidden;
+            if (!src) return;
+            Q('ov-display').checked = src.checked;
+            const lit = document.querySelector('#display-level-picker .level[aria-checked="true"]');
+            const level = Q('ov-display-level');
+            if (lit && document.activeElement !== level) level.value = lit.dataset.level;
+            showOutcome(Q('ov-display-result'), Q('display-result'), Q('display-error-text'));
+        }
+
+        function syncCommands() {
+            let beeper = false;
+            document.querySelectorAll('#content-ups [data-cmd]').forEach(btn => {
+                const row = cmdRow(btn.dataset.cmd);
+                btn.hidden = !row;
+                if (row && btn.id.startsWith('ov-beeper')) beeper = true;
+                const run = row && row.querySelector('.cmd-run');
+                btn.disabled = !run || run.disabled;
+            });
+            Q('ov-row-beeper').hidden = !beeper;
+            Q('ov-row-test').hidden = !cmdRow('test.battery.start.quick');
+            Object.entries(lastCommand).forEach(([resultId, name]) => {
+                const row = cmdRow(name);
+                showOutcome(Q(resultId), row && row.querySelector('.cmd-result'), null);
+            });
+        }
+
+        function syncVariables() {
+            VARS.forEach(v => {
+                const row = varRow(v.name);
+                const src = varInput(row);
+                Q(v.row).hidden = !src;
+                if (!src) return;
+                const quick = Q(v.input);
+                if (document.activeElement !== quick && quick.dataset.edited !== '1') quick.value = src.value;
+                showOutcome(Q(v.result), row.querySelector('.cmd-result'), null);
+            });
+        }
+
+        function syncRestart() {
+            const src = Q('btn-restart-board');
+            Q('ov-row-restart').hidden = !src;
+            if (!src) return;
+            Q('ov-restart').disabled = src.disabled;
+            const success = Q('restart-success');
+            showOutcome(Q('ov-restart-result'), usable(success) ? success : null, Q('restart-error-text'));
+        }
+
+        function syncOverview() {
+            syncCommands();
+            syncVariables();
+            syncSwitches();
+            syncDisplay();
+            syncRestart();
+            const rows = Array.from(Q('ov-quick').querySelectorAll('.ov-row'));
+            Q('ov-quick-empty').hidden = rows.some(r => !r.hidden);
+        }
+
+        SWITCHES.forEach(s => Q(s.quick).addEventListener('change', () => {
+            const src = Q(s.source);
+            if (!src || src.disabled) return;
+            src.checked = Q(s.quick).checked;
+            src.dispatchEvent(new Event('change'));
+            syncOverview();
+        }));
+
+        function saveDisplay() {
+            const form = Q('display-form');
+            if (form) form.requestSubmit();
+        }
+        Q('ov-display').addEventListener('change', () => {
+            const src = Q('display-enabled');
+            if (!src) return;
+            src.checked = Q('ov-display').checked;
+            src.dispatchEvent(new Event('change'));
+            saveDisplay();
+        });
+        Q('ov-display-level').addEventListener('change', () => {
+            const btn = document.querySelector(`#display-level-picker .level[data-level="${Q('ov-display-level').value}"]`);
+            if (!btn) return;
+            btn.click();
+            saveDisplay();
+        });
+
+        document.querySelectorAll('#content-ups [data-cmd]').forEach(btn => btn.addEventListener('click', () => {
+            const row = cmdRow(btn.dataset.cmd);
+            const run = row && row.querySelector('.cmd-run');
+            if (!run || run.disabled) return;
+            const resultId = btn.id.startsWith('ov-beeper') ? 'ov-beeper-result' : 'ov-test-result';
+            lastCommand[resultId] = btn.dataset.cmd;
+            run.click();
+            syncOverview();
+        }));
+
+        VARS.forEach(v => {
+            Q(v.input).addEventListener('input', () => { Q(v.input).dataset.edited = '1'; });
+            const apply = () => {
+                const row = varRow(v.name);
+                const src = varInput(row);
+                if (!src) return;
+                src.value = Q(v.input).value;
+                src.dispatchEvent(new Event('input'));
+                Q(v.input).dataset.edited = '0';
+                row.querySelector('.set-apply').click();
+                syncOverview();
+            };
+            Q(v.apply).addEventListener('click', apply);
+            Q(v.input).addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); });
+        });
+
+        Q('ov-restart').addEventListener('click', () => {
+            const src = Q('btn-restart-board');
+            if (src && !src.disabled) src.click();
+            syncOverview();
+        });
+
+        const overviewActive = () => Q('content-ups').classList.contains('active');
+        const openOverview = () => {
+            document.dispatchEvent(new Event('overview-open'));
+            syncOverview();
+        };
+        tabs.forEach(tab => tab.addEventListener('click', () => {
+            if (tab.getAttribute('data-target') === 'ups') openOverview();
+        }));
+        if (overviewActive()) openOverview();
+        // The pages answer asynchronously and their messages fade: follow them while shown
+        setInterval(() => { if (overviewActive()) syncOverview(); }, OV_SYNC_MS);
     }
 
     // US-061 Log out (this session) and US-062 Log out of all devices: same

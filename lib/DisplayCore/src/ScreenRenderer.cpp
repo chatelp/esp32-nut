@@ -447,7 +447,20 @@ void drawOta(FrameBuffer& fb, const DisplayState& s) {
 
 // Retro console: inverted title band, then one line every 8 rows typed in as it appears, and a
 // block cursor blinking at 1 Hz after the last character
+// Logo 32x32 at 48,4, the name and the version centred under it
+static void drawSplash(FrameBuffer& fb, const DisplayState& s) {
+    fb.bitmap(48, 4, DisplayGlyphs::NUT_LOGO);
+    fb.textCentre(42, "NUTshell");
+    Line line;
+    snprintf(line, sizeof(line), "v%s", s.sys.version);
+    fb.textCentre(53, line);
+}
+
 void drawBoot(FrameBuffer& fb, const DisplayState& s, const ScreenContext& c) {
+    if (c.boot != nullptr && c.boot->splash(c.now_ms)) {
+        drawSplash(fb, s);
+        return;
+    }
     fb.fillRect(0, 0, FULL, 9);
     Line line;
     snprintf(line, sizeof(line), "NUTshell v%s", s.sys.version);

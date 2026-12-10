@@ -12,8 +12,13 @@
 <body class="auth-page">
     <div class="auth-shell">
         <div class="auth-brand">
-            <div class="brand-icon"><img src="logo.png" alt="Logo"></div>
-            <div class="brand-name">NUTshell</div>
+            <div class="brand-icon">
+                <svg viewBox="0 0 64 64" role="img" aria-label="NUTshell logo">
+                    <path fill="currentColor" fill-rule="evenodd" d="M32 2 58 17v30L32 62 6 47V17zM32 17a15 15 0 1 0 0 30a15 15 0 1 0 0-30z" />
+                    <path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M25.2 25.6a10 10 0 1 0 13.6 0M32 20v11" />
+                </svg>
+            </div>
+            <div class="brand-name"><b>NUT</b>shell</div>
         </div>
 
         <!-- Sign in: credentials exist -->
@@ -86,7 +91,7 @@
                         <li>Power-cycle the board twice within 3 seconds (double reset).</li>
                         <li>Connect to the access point <code>NUTshell_Config</code> (password <code>12345678</code>)
                             and open the Web UI.</li>
-                        <li>Go to the <strong>Web Login</strong> tab and use <strong>Reset credentials</strong>: the
+                        <li>Go to the <strong>Access</strong> tab and use <strong>Reset credentials</strong>: the
                             current password is not needed.</li>
                     </ol>
                     <p class="forgot-note">While the access point is on, NUT clients cannot reach the board. It goes

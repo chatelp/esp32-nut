@@ -56,8 +56,11 @@ const novendorSwitch = (page: Page) => page.locator('label.switch:has(#qx-novend
 const onePackSwitch = (page: Page) => page.locator('label.switch:has(#qx-onepack)');
 
 async function openBoardTab(page: Page) {
+  const before = mock.getHits;
   await page.locator('button.tab[data-target="board"]').click();
   await expect(page.locator('#content-board')).toHaveClass(/active/);
+  // The Overview already rendered the board: wait for the read of the tab itself
+  await expect.poll(() => mock.getHits).toBeGreaterThan(before);
   await expect(page.locator('#board-name')).toHaveText(mock.board.label);
 }
 
@@ -100,6 +103,9 @@ test.describe('Board page, Q* UPS driver (US-138)', () => {
     });
 
     await page.goto('http://esp32.local/');
+    // The Overview reads the board once for its quick settings; count the Board page reads only
+    await expect.poll(() => mock.getHits).toBe(1);
+    mock.getHits = 0;
   });
 
   test('no Q* section with a HID UPS or without UPS', async ({ page }) => {
@@ -115,7 +121,7 @@ test.describe('Board page, Q* UPS driver (US-138)', () => {
     mock.board.auto_shutdown = { on: false, available: false, reason: 'no_ups' };
     await page.locator('button.tab[data-target="ups"]').click();
     await openBoardTab(page);
-    expect(mock.getHits).toBe(2);
+    expect(mock.getHits).toBe(3);  // Board, Overview, Board
     await expect(page.locator('#qx-section')).toBeHidden();
     await expect(page.locator('#autosd-unavailable')).toBeVisible();
   });
@@ -174,7 +180,7 @@ test.describe('Board page, Q* UPS driver (US-138)', () => {
     mock.board.qx!.detected = 'Megatec 0.10';
     await page.locator('button.tab[data-target="ups"]').click();
     await openBoardTab(page);
-    expect(mock.getHits).toBe(2);
+    expect(mock.getHits).toBe(3);  // Board, Overview, Board
     await expect(page.locator('#qx-protocol')).toHaveValue('');
     await expect(page.locator('#qx-novendor')).not.toBeChecked();
     await expect(page.locator('#qx-detected')).toHaveText('Megatec 0.10');
@@ -207,7 +213,7 @@ test.describe('Board page, Q* UPS driver (US-138)', () => {
     await expect(page.locator('#qx-detected')).toHaveText('Not detected yet');
     await page.locator('button.tab[data-target="ups"]').click();
     await page.waitForTimeout(6000);
-    expect(mock.getHits).toBe(1);
+    expect(mock.getHits).toBe(2);  // Board, then the Overview once: no Q* refresh
   });
 
   test('the Q* UPS unplugged while waiting: the section goes away', async ({ page }) => {

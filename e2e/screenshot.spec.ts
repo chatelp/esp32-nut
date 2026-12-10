@@ -57,8 +57,33 @@ test.describe('Generate Screenshots', () => {
         ups: { status: 'Connected' },
         version: 'v1.8.0',
         device_id: 'ESP32-S3-A1B2C3',
+        uptime_s: 273600,
       },
     }));
+
+    // Hardware page and the quick settings of the Overview
+    await page.route('**/api/board', route => route.fulfill({
+      json: {
+        id: 'esp32s3_devkit', label: 'ESP32-S3 DevKitC-1',
+        led: { present: true, on: true, level: 3, levels: 5 },
+        usb: { ports: [{ id: 'otg', label: 'USB OTG' }], port: 'otg' },
+        auto_shutdown: { on: true, available: true },
+      },
+    }));
+
+    await page.route('**/api/display', route => route.fulfill({
+      json: {
+        available: true, has_button: true, default_pins: { sda: 8, scl: 9 },
+        enabled: true, sda: 8, scl: 9, address: 60, brightness: 3, rotate_180: false,
+        pixel_shift: true, auto_off_min: 0, history: true, button: true,
+        night_dim: false, night_schedule: false, night_start_min: 1320, night_end_min: 420,
+        page_return: 0, page_network: true, page_nut: true, page_system: true,
+        page_vu: true, page_flow: true, page_terminal: true, page_life: true, admin_qr: true,
+      },
+    }));
+
+    // Firmware page: automatic update check
+    await page.route('**/api/update', route => route.fulfill({ json: { auto_check: true } }));
 
     await page.route('**/api/auth/status', route => route.fulfill({
       json: { configured: true, authenticated: true, ap_mode: false, username: 'admin' },
@@ -115,17 +140,20 @@ test.describe('Generate Screenshots', () => {
     await page.goto('http://esp32.local/');
     await page.evaluate(() => document.fonts.ready);
 
-    // 1. UPS Telemetry (default tab): wait for the mocked telemetry
+    // 1. Overview (default tab): wait for the mocked telemetry and the quick settings
     await page.locator('.tab[data-target="ups"]').click();
     await expect(page.locator('#content-ups')).toHaveClass(/active/);
     await expect(page.locator('#ups-charge')).toHaveText('100');
-    await expect(page.locator('#row-ups-model')).toBeVisible();
+    await expect(page.locator('#ups-model')).toHaveText('Eaton 3S 700');
+    await expect(page.locator('#ov-row-beeper')).toBeVisible();
+    await expect(page.locator('#ov-row-display')).toBeVisible();
+    await expect(page.locator('#ov-uptime')).not.toHaveText('--');
     await page.screenshot({ path: 'docs/images/ui-ups.png', animations: 'disabled' });
 
     // 2. UPS Commands
     await page.locator('.tab[data-target="commands"]').click();
     await expect(page.locator('#content-commands')).toHaveClass(/active/);
-    await expect(page.locator('.cmd-row')).toHaveCount(EATON_3S_COMMANDS.length);
+    await expect(page.locator('#content-commands .cmd-row')).toHaveCount(EATON_3S_COMMANDS.length);
     await page.screenshot({ path: 'docs/images/ui-commands.png', animations: 'disabled' });
 
     // 3. UPS Settings
@@ -147,18 +175,30 @@ test.describe('Generate Screenshots', () => {
     await expect(page.locator('#content-nut')).toHaveClass(/active/);
     await page.screenshot({ path: 'docs/images/ui-nut.png', animations: 'disabled' });
 
-    // 6. Web Login
+    // 6. Hardware
+    await page.locator('.tab[data-target="board"]').click();
+    await expect(page.locator('#content-board')).toHaveClass(/active/);
+    await expect(page.locator('#board-name')).toHaveText('ESP32-S3 DevKitC-1');
+    await page.screenshot({ path: 'docs/images/ui-board.png', animations: 'disabled' });
+
+    // 7. Web Login
     await page.locator('.tab[data-target="weblogin"]').click();
     await expect(page.locator('#content-weblogin')).toHaveClass(/active/);
     await page.screenshot({ path: 'docs/images/ui-weblogin.png', animations: 'disabled' });
 
-    // 7. System Logs (wait for the mocked log lines)
+    // 8. System Logs (wait for the mocked log lines)
     await page.locator('.tab[data-target="logs"]').click();
     await expect(page.locator('#content-logs')).toHaveClass(/active/);
     await expect(page.locator('#terminal-output')).toContainText('Clients: 2/8 in use');
     await page.screenshot({ path: 'docs/images/ui-logs.png', animations: 'disabled' });
 
-    // 8. OTA page (separate page served at /update)
+    // 9. Firmware page
+    await page.locator('.tab[data-target="ota"]').click();
+    await expect(page.locator('#content-ota')).toHaveClass(/active/);
+    await expect(page.locator('#fwcheck-on')).toBeChecked();
+    await page.screenshot({ path: 'docs/images/ui-firmware.png', animations: 'disabled' });
+
+    // 10. Firmware upload page (separate page served at /update)
     await page.goto('http://esp32.local/update');
     await expect(page.locator('.dropzone')).toBeVisible();
     await page.screenshot({ path: 'docs/images/ui-ota.png', animations: 'disabled' });

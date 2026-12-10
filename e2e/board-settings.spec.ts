@@ -53,6 +53,13 @@ async function openBoardTab(page: Page) {
   await expect(page.locator('#board-name')).toHaveText(mock.board.label);
 }
 
+// The restart section is on the Firmware page (it was on this page before the grouped menu)
+async function openFirmwareTab(page: Page) {
+  await page.goto('http://esp32.local/');
+  await page.locator('button.tab[data-target="ota"]').click();
+  await expect(page.locator('#content-ota')).toHaveClass(/active/);
+}
+
 function levelButton(page: Page, n: number) {
   return page.locator(`#level-picker button[data-level="${n}"]`);
 }
@@ -102,19 +109,20 @@ test.describe('Board page (US-094)', () => {
   test('menu entry between NUT Server and Display, one GET per opening', async ({ page }) => {
     await page.goto('http://esp32.local/');
     const tab = page.locator('button.tab[data-target="board"]');
-    await expect(tab).toHaveText('Board Settings');
+    await expect(tab).toHaveText('Hardware');
     const targets = await page.locator('nav.tabs button.tab').evaluateAll(
       els => els.map(e => e.getAttribute('data-target')));
     expect(targets.indexOf('board')).toBe(targets.indexOf('nut') + 1);
     expect(targets.indexOf('display')).toBe(targets.indexOf('board') + 1);
     expect(targets.indexOf('weblogin')).toBe(targets.indexOf('display') + 1);
-    expect(mock.getHits).toBe(0);
+    // The Overview reads the board once for its quick settings.
+    await expect.poll(() => mock.getHits).toBe(1);
 
     await tab.click();
-    await expect(page.locator('.page-title')).toHaveText('Board Settings');
+    await expect(page.locator('.page-title')).toHaveText('Hardware');
     await expect(page.locator('#board-name')).toHaveText('ESP32-S3 DevKitC-1');
     await expect(page.locator('#board-profile')).toHaveAttribute('title', /esp32s3_devkit/);
-    expect(mock.getHits).toBe(1);
+    expect(mock.getHits).toBe(2);
   });
 
   test('S3: LED on at level 3, no USB section; level 5 and LED off are applied immediately', async ({ page }) => {
@@ -360,7 +368,7 @@ test.describe('Board page (US-094)', () => {
       // The clock never advances: no status poll overwrites the sidebar and the page
       // does not reload at the end of the countdown
       await page.clock.install();
-      await openBoardTab(page);
+      await openFirmwareTab(page);
       const section = page.locator('#restart-section');
       await expect(section).toBeVisible();
       await expect(section).toContainText('Restart board');
@@ -387,7 +395,7 @@ test.describe('Board page (US-094)', () => {
     });
 
     test('cancelled: no request, button still enabled', async ({ page }) => {
-      await openBoardTab(page);
+      await openFirmwareTab(page);
       page.once('dialog', d => d.dismiss());
       await page.locator('#btn-restart-board').click();
 
@@ -400,7 +408,7 @@ test.describe('Board page (US-094)', () => {
     test('409 during a firmware update: message shown, button enabled again', async ({ page }) => {
       restartStatus = 409;
       restartError = 'A firmware update is in progress';
-      await openBoardTab(page);
+      await openFirmwareTab(page);
       page.once('dialog', d => d.accept());
       await page.locator('#btn-restart-board').click();
 
@@ -414,9 +422,7 @@ test.describe('Board page (US-094)', () => {
 
     test('board settings not readable: the section still works', async ({ page }) => {
       await page.route('**/api/board', route => route.fulfill({ status: 500, json: { error: 'x' } }));
-      await page.goto('http://esp32.local/');
-      await page.locator('button.tab[data-target="board"]').click();
-      await expect(page.locator('#board-error')).toBeVisible();
+      await openFirmwareTab(page);
 
       await expect(page.locator('#restart-section')).toBeVisible();
       await expect(page.locator('#btn-restart-board')).toBeEnabled();
@@ -432,7 +438,7 @@ test.describe('Board page (US-094)', () => {
         json: { wifi: { status: 'HomeNetwork' }, ups: { status: 'Eaton 3S' }, uptime_s: 442800 },
       }));
       mock.board = dualBoard(true);
-      await openBoardTab(page);
+      await openFirmwareTab(page);
       await expect(page.locator('#lbl-uptime')).toHaveText('Uptime: 5d 3h');
       await page.locator('#restart-section').scrollIntoViewIfNeeded();
 

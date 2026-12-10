@@ -1,21 +1,21 @@
 :root {
-    /* Color Palette - Hi-Tech / Cyberpunk minimal */
-    --bg-base: #06090e;
-    --bg-panel: rgba(14, 20, 31, 0.7);
-    --bg-panel-border: rgba(45, 60, 90, 0.5);
-    --accent: #00f0ff;
-    --accent-hover: #00c3d0;
-    --accent-glow: rgba(0, 240, 255, 0.3);
-    --text-primary: #e0e6ed;
-    --text-secondary: #8a9bb3;
+    /* NUTshell "Hex nut" palette: graphite and amber (same tokens as data/www/bundle.css) */
+    --bg-base: #15171a;
+    --bg-panel: #1c1f23;
+    --bg-panel-border: #2b2f35;
+    --accent: #f2a33a;
+    --accent-hover: #d98c26;
+    --accent-glow: rgba(242, 163, 58, 0.18);
+    --text-primary: #ece9e3;
+    --text-secondary: #8d9198;
 
     /* Typography */
     --font-ui: 'Inter', sans-serif;
-    --font-heading: 'Orbitron', sans-serif;
+    --font-heading: 'Inter', sans-serif;
     --font-mono: 'Share Tech Mono', monospace;
-    
+
     /* Layout */
-    --border-radius: 4px;
+    --border-radius: 8px;
     --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
@@ -29,13 +29,6 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    background-image: 
-        radial-gradient(circle at 15% 50%, rgba(0, 240, 255, 0.05), transparent 25%),
-        radial-gradient(circle at 85% 30%, rgba(0, 240, 255, 0.03), transparent 25%),
-        linear-gradient(rgba(0, 240, 255, 0.02) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 240, 255, 0.02) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 30px 30px, 30px 30px;
-    background-position: 0 0, 0 0, -1px -1px, -1px -1px;
 }
 
 .installer-container {
@@ -64,21 +57,24 @@ body {
     width: 48px;
     height: 48px;
     color: var(--accent);
-    filter: drop-shadow(0 0 12px var(--accent-glow));
 }
 
 .brand-name {
     font-family: var(--font-heading);
     font-size: 2rem;
-    font-weight: 700;
-    letter-spacing: 2px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+}
+
+.brand-name b {
+    font-weight: 600;
 }
 
 .brand-name span {
     font-family: var(--font-mono);
     font-size: 0.9rem;
-    color: var(--accent);
-    vertical-align: super;
+    color: var(--text-secondary);
+    margin-left: 0.25rem;
 }
 
 .panel {
@@ -86,16 +82,7 @@ body {
     border: 1px solid var(--bg-panel-border);
     border-radius: var(--border-radius);
     padding: 2.5rem 2rem;
-    backdrop-filter: blur(10px);
     position: relative;
-    box-shadow: 0 20px 40px rgba(0,0,0,0.4);
-}
-
-.panel::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0; height: 1px;
-    background: linear-gradient(90deg, transparent, var(--accent-glow), transparent);
 }
 
 .panel-header {
@@ -104,11 +91,10 @@ body {
 }
 
 .panel-header h2 {
-    font-size: 1.2rem;
-    font-family: var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: var(--accent);
+    font-size: 1.25rem;
+    font-family: var(--font-heading);
+    font-weight: 600;
+    color: var(--text-primary);
 }
 
 .instructions {
@@ -139,14 +125,14 @@ body {
     font-family: var(--font-mono);
     color: var(--accent);
     font-size: 0.85rem;
-    border: 1px solid rgba(0, 240, 255, 0.3);
+    border: 1px solid rgba(242, 163, 58, 0.3);
     border-radius: 50%;
     width: 24px;
     height: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 240, 255, 0.05);
+    background: rgba(242, 163, 58, 0.05);
 }
 
 .install-action {
@@ -251,9 +237,9 @@ body {
     gap: 0.2rem;
     width: 100%;
     padding: 0.8rem 1rem;
-    background: rgba(0, 240, 255, 0.04);
+    background: rgba(242, 163, 58, 0.04);
     color: var(--text-primary);
-    border: 1px solid rgba(0, 240, 255, 0.35);
+    border: 1px solid rgba(242, 163, 58, 0.35);
     border-radius: var(--border-radius);
     cursor: pointer;
     transition: var(--transition);
@@ -262,7 +248,7 @@ body {
 
 .p4-button:hover,
 .p4-button:focus-visible {
-    background: rgba(0, 240, 255, 0.1);
+    background: rgba(242, 163, 58, 0.1);
     border-color: var(--accent);
     box-shadow: 0 0 16px var(--accent-glow);
     outline: none;
@@ -298,7 +284,7 @@ body {
 .p4-help {
     border: 1px solid var(--bg-panel-border);
     border-radius: var(--border-radius);
-    background: rgba(6, 9, 14, 0.5);
+    background: rgba(21, 23, 26, 0.5);
     margin-bottom: 1rem;
 }
 
@@ -338,7 +324,7 @@ body {
 .p4-help-body code {
     font-family: var(--font-mono);
     color: var(--text-primary);
-    background: rgba(0, 240, 255, 0.06);
+    background: rgba(242, 163, 58, 0.06);
     padding: 0 0.25rem;
     border-radius: 2px;
 }

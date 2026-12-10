@@ -7,6 +7,7 @@
 #include "PowerHistory.h"
 #include "ScreenSelector.h"
 #include "BootConsole.h"
+#include "DisplayGlyphs.h"
 #include "LifeGrid.h"
 #include "ScreenRenderer.h"
 #include "Trend.h"
@@ -858,11 +859,43 @@ static bool cursorAt(int16_t x, int16_t y) {
     return true;
 }
 
+// The console starts typing when the logo splash ends
+static const uint32_t SPLASH = BootConsole::SPLASH_MS;
+
+// ---- boot: logo splash ----
+
+// The hex nut logo 32x32 at 48,4, then the name and the version centred under it
+void test_boot_splash_shows_the_logo(void) {
+    const DisplayState s = bootStart();
+    BootConsole boot;
+    boot.update(s, 1000);
+    renderBoot(s, boot, 1000);
+    TEST_ASSERT_TRUE(boot.splash(1000));
+    TEST_ASSERT_FALSE(fb.pixel(0, 0));  // no title band
+    for (int16_t j = 0; j < 32; j++)
+        for (int16_t i = 0; i < 32; i++) {
+            const bool on = (DisplayGlyphs::NUT_LOGO.rows[j] >> (31 - i)) & 1;
+            TEST_ASSERT_EQUAL(on, fb.pixel(48 + i, 4 + j));
+        }
+    TEST_ASSERT_TRUE(fb.pixel(63, 4));    // top corner of the nut
+    TEST_ASSERT_FALSE(fb.pixel(63, 20));  // centre of the hole
+    TEST_ASSERT_TRUE(fb.pixel(63, 14));   // bar of the power symbol
+    TEST_ASSERT_TRUE(regionDark(fb, 0, 36, 127, 41));
+    assertTextCentredAt(fb, 42, "NUTshell");
+    assertTextCentredAt(fb, 53, "v1.22.0");
+    // The splash lasts 2 s from the first update, then the console starts
+    TEST_ASSERT_TRUE(boot.splash(1000 + SPLASH - 1));
+    TEST_ASSERT_FALSE(boot.splash(1000 + SPLASH));
+    renderBoot(s, boot, 1000 + SPLASH);
+    assertTextAt(fb, 1, 1, "NUTshell v1.22.0", Ink::OFF);
+    assertTextAt(fb, 0, 10, "u");
+}
+
 void test_boot_console_types_the_first_line(void) {
     const DisplayState s = bootStart();
     BootConsole boot;
     boot.update(s, 0);
-    renderBoot(s, boot, 0);
+    renderBoot(s, boot, SPLASH);
     // Inverted title band, then the first line typed one character at once
     TEST_ASSERT_TRUE(rowLit(fb, 0, 0, 126));
     TEST_ASSERT_TRUE(rowLit(fb, 8, 0, 126));
@@ -872,13 +905,13 @@ void test_boot_console_types_the_first_line(void) {
     TEST_ASSERT_TRUE(cursorAt(7, 10));
     // 4 characters every 125 ms: "usb host" is typed after 250 ms, then 0 to 3 dots, one more
     // every 125 ms; the cursor is on for 500 ms, off for 500 ms
-    renderBoot(s, boot, 500);
+    renderBoot(s, boot, SPLASH + 500);
     assertTextAt(fb, 0, 10, "usb host");
     TEST_ASSERT_TRUE(regionDark(fb, 48, 10, 126, 16));
-    renderBoot(s, boot, 625);  // 5 frames: one dot; the cursor blinks off for 500 ms
+    renderBoot(s, boot, SPLASH + 625);  // 5 frames: one dot; the cursor blinks off for 500 ms
     assertTextAt(fb, 0, 10, "usb host.");
     TEST_ASSERT_TRUE(regionDark(fb, 54, 10, 126, 16));
-    renderBoot(s, boot, 1375);  // 11 frames: three dots, cursor on
+    renderBoot(s, boot, SPLASH + 1375);  // 11 frames: three dots, cursor on
     assertTextAt(fb, 0, 10, "usb host...");
     TEST_ASSERT_TRUE(cursorAt(67, 10));
 }
@@ -920,15 +953,15 @@ void test_boot_console_skips_missing_lines(void) {
     s.sys.boot_wifi = BootStep::IN_PROGRESS;
     BootConsole boot;
     boot.update(s, 0);
-    renderBoot(s, boot, 2000);
+    renderBoot(s, boot, SPLASH + 2000);
     assertTextAt(fb, 0, 10, "usb host...........ok");
     assertTextAt(fb, 0, 18, "wifi Maison");
     TEST_ASSERT_TRUE(regionDark(fb, 0, 26, 126, 62));
     // A line that has appeared stays, as on a console
     s.sys.boot_usb = BootStep::IN_PROGRESS;
     s.sys.boot_wifi = BootStep::PENDING;
-    boot.update(s, 2100);
-    renderBoot(s, boot, 2100);
+    boot.update(s, SPLASH + 2100);
+    renderBoot(s, boot, SPLASH + 2100);
     assertTextAt(fb, 0, 18, "wifi Maison");
 }
 
@@ -1450,6 +1483,7 @@ int main(int, char**) {
     RUN_TEST(test_life_wraps_at_the_edges);
     RUN_TEST(test_life_seed_fills_about_a_fifth);
     RUN_TEST(test_life_advance_adds_gliders_and_reseeds);
+    RUN_TEST(test_boot_splash_shows_the_logo);
     RUN_TEST(test_boot_console_types_the_first_line);
     RUN_TEST(test_boot_console_full_sequence);
     RUN_TEST(test_boot_console_skips_missing_lines);

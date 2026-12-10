@@ -19,24 +19,29 @@
         <aside class="sidebar">
             <div class="brand">
                 <div class="brand-icon">
-                    <img src="logo.png" alt="Logo">
+                    <svg viewBox="0 0 64 64" role="img" aria-label="NUTshell logo">
+                        <path fill="currentColor" fill-rule="evenodd" d="M32 2 58 17v30L32 62 6 47V17zM32 17a15 15 0 1 0 0 30a15 15 0 1 0 0-30z" />
+                        <path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M25.2 25.6a10 10 0 1 0 13.6 0M32 20v11" />
+                    </svg>
                 </div>
-                <div class="brand-name">NUTshell <span id="fw-version"></span></div>
+                <div class="brand-name"><b>NUT</b>shell <span id="fw-version"></span></div>
             </div>
 
+            <!-- Navigation in four groups; the data-target names (#ups, #board, ...) never change -->
             <nav class="tabs">
+                <div class="tab-group" aria-hidden="true">UPS</div>
                 <button class="tab active" data-target="ups">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
                     </svg>
-                    UPS Telemetry
+                    Overview
                 </button>
                 <button class="tab" data-target="commands">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polyline points="4 17 10 11 4 5" />
                         <line x1="12" y1="19" x2="20" y2="19" />
                     </svg>
-                    UPS Commands
+                    Commands
                 </button>
                 <!-- US-068: writable UPS variables -->
                 <button class="tab" data-target="settings">
@@ -51,8 +56,9 @@
                         <line x1="9" y1="8" x2="15" y2="8" />
                         <line x1="17" y1="16" x2="23" y2="16" />
                     </svg>
-                    UPS Settings
+                    Variables
                 </button>
+                <div class="tab-group" aria-hidden="true">Connectivity</div>
                 <!-- US-112: one page for every link of the board (was "Wi-Fi Config") -->
                 <button class="tab" data-target="network">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -70,6 +76,7 @@
                     </svg>
                     NUT Server
                 </button>
+                <div class="tab-group" aria-hidden="true">Device</div>
                 <!-- US-094: board hardware options (status LED, UPS USB port) -->
                 <button class="tab" data-target="board">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -77,7 +84,7 @@
                         <rect x="9" y="9" width="6" height="6" />
                         <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
                     </svg>
-                    Board Settings
+                    Hardware
                 </button>
                 <!-- Fork: OLED status display, hidden on boards without one -->
                 <button class="tab" data-target="display" hidden>
@@ -93,19 +100,21 @@
                         <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
                         <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
                     </svg>
-                    Web Login
+                    Access
                 </button>
+                <div class="tab-group" aria-hidden="true">Maintenance</div>
                 <button class="tab" data-target="logs">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
-                    System Logs
+                    Logs
                 </button>
+                <!-- Firmware page; the upload itself is the separate /update page -->
                 <button class="tab" data-target="ota">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" />
                     </svg>
-                    Firmware OTA
+                    Firmware
                 </button>
             </nav>
 
@@ -736,7 +745,7 @@
 
                     <p class="auth-lead cv-lead">NUT clients (upsc, Home Assistant, PeaNUT) see these values in place
                         of the ones reported by the UPS, or as extra variables when the UPS does not report them, like
-                        <code>override.*</code> in <code>ups.conf</code>. The UPS Telemetry page shows them next to the
+                        <code>override.*</code> in <code>ups.conf</code>. The Overview page shows them next to the
                         real UPS values; the board logic keeps using the real ones. Exceptions:
                         <code>ups.realpower.nominal</code> (W) and <code>ups.power.nominal</code> (VA) also give the
                         board an estimate of <code>ups.realpower</code> from the load, when the UPS does not measure it;
@@ -871,7 +880,7 @@
                         description: printable ASCII, up to 64 characters. These cannot be set: <code>ups.status</code>,
                         <code>ups.status.*</code>, <code>device.type</code>, <code>driver.parameter.*</code>. Saved on
                         the board and applied at once, no restart. A writable variable with a custom value is read-only
-                        for <code>upsrw</code> and in the UPS Settings tab.</p>
+                        for <code>upsrw</code> and in the Variables tab.</p>
                 </div>
             </div>
 
@@ -1101,8 +1110,8 @@
                                     <span class="board-hint">When the UPS is on battery and reports low battery
                                         (OB LB), the board sends shutdown.default once, also with no NUT client
                                         connected. The threshold is battery.charge.low / battery.runtime.low of the
-                                        UPS, in the <button type="button" class="inline-link" data-goto="settings">UPS
-                                        Settings tab</button>, or the custom variables when ignorelb is on in the
+                                        UPS, in the <button type="button" class="inline-link" data-goto="settings">Variables
+                                        tab</button>, or the custom variables when ignorelb is on in the
                                         NUT Server tab. Whether the UPS turns back on when power returns
                                         depends on the model.</span>
                                 </div>
@@ -1134,40 +1143,6 @@
                                     <path d="M12 8v4M12 16h.01" />
                                 </svg>
                                 <span id="autosd-error-text"></span>
-                            </div>
-                        </section>
-
-                        <!-- US-155: firmware update check done by the browser when the Web UI opens,
-                             setting stored on the board (every board) -->
-                        <section class="board-section" id="fwcheck-section">
-                            <div class="cred-section">Firmware updates</div>
-
-                            <div class="board-row" id="row-fwcheck">
-                                <div class="board-label">
-                                    <span class="board-name">Check for updates when the Web UI opens</span>
-                                    <span class="board-hint">When you open the Web UI, this browser asks GitHub
-                                        for the latest release (at most every 6 hours) and shows a notice when a
-                                        newer version exists. The board itself never connects to the internet
-                                        for updates.</span>
-                                </div>
-                                <div class="board-control led-toggle">
-                                    <label class="switch">
-                                        <input type="checkbox" id="fwcheck-on" aria-label="Check for updates when the Web UI opens" disabled>
-                                        <span class="slider"></span>
-                                    </label>
-                                    <span class="led-state" id="fwcheck-state">Off</span>
-                                </div>
-                            </div>
-
-                            <div class="board-outcome">
-                                <span class="cmd-result" id="fwcheck-result" aria-live="polite"></span>
-                            </div>
-                            <div class="auth-alert" id="fwcheck-error" role="alert" hidden>
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <circle cx="12" cy="12" r="10" />
-                                    <path d="M12 8v4M12 16h.01" />
-                                </svg>
-                                <span id="fwcheck-error-text"></span>
                             </div>
                         </section>
 
@@ -1259,6 +1234,72 @@
                                     <span class="cmd-result" id="time-result" aria-live="polite"></span>
                                 </div>
                             </form>
+                        </section>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Firmware page: installed version and the /update page, update check (US-155) and
+                 restart (US-142), moved here from the Board page -->
+            <div class="tab-content" id="content-ota">
+                <div class="panel config-panel board-panel">
+                    <div class="panel-header">
+                        <h2>Firmware</h2>
+                    </div>
+
+                    <p class="auth-lead board-lead">Version of the firmware, updates and restart of the board.</p>
+
+                    <div class="board-body">
+
+                        <!-- The upload itself stays on the separate /update page -->
+                        <section class="board-section" id="fwupload-section" aria-labelledby="fwupload-title">
+                            <div class="cred-section" id="fwupload-title">Firmware update</div>
+
+                            <div class="board-row">
+                                <div class="board-label">
+                                    <span class="board-name">Installed version <span class="mono" id="fw-installed">--</span></span>
+                                    <span class="board-hint">Upload a firmware .bin, or the .zip of a release, on the
+                                        update page. Settings are kept.</span>
+                                </div>
+                                <div class="board-control">
+                                    <a class="btn btn-primary" id="btn-open-update" href="/update">Open the update page</a>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- US-155: firmware update check done by the browser when the Web UI opens,
+                             setting stored on the board (every board) -->
+                        <section class="board-section" id="fwcheck-section">
+                            <div class="cred-section">Firmware updates</div>
+
+                            <div class="board-row" id="row-fwcheck">
+                                <div class="board-label">
+                                    <span class="board-name">Check for updates when the Web UI opens</span>
+                                    <span class="board-hint">When you open the Web UI, this browser asks GitHub
+                                        for the latest release (at most every 6 hours) and shows a notice when a
+                                        newer version exists. The board itself never connects to the internet
+                                        for updates.</span>
+                                </div>
+                                <div class="board-control led-toggle">
+                                    <label class="switch">
+                                        <input type="checkbox" id="fwcheck-on" aria-label="Check for updates when the Web UI opens" disabled>
+                                        <span class="slider"></span>
+                                    </label>
+                                    <span class="led-state" id="fwcheck-state">Off</span>
+                                </div>
+                            </div>
+
+                            <div class="board-outcome">
+                                <span class="cmd-result" id="fwcheck-result" aria-live="polite"></span>
+                            </div>
+                            <div class="auth-alert" id="fwcheck-error" role="alert" hidden>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <path d="M12 8v4M12 16h.01" />
+                                </svg>
+                                <span id="fwcheck-error-text"></span>
+                            </div>
                         </section>
 
                         <!-- US-142: restart on request (every board, does not need GET /api/board) -->
@@ -1770,7 +1811,7 @@
             <div class="tab-content active" id="content-ups">
                 <div class="panel ups-panel">
                     <div class="panel-header">
-                        <h2>Real-Time Data Feed</h2>
+                        <h2>UPS status <span class="ov-model" id="ups-model"></span></h2>
                         <div class="tm-head-meta">
                             <!-- US-144: custom variables of the NUT Server tab, hidden without any -->
                             <button type="button" class="tm-summary" id="tm-summary" hidden
@@ -1790,7 +1831,7 @@
 
                     <div id="generic-ups-banner"
                         style="display: none; background: var(--danger); color: white; padding: 10px 15px; margin-bottom: 15px; border-radius: 8px; text-align: center; font-weight: 500;">
-                        Unsupported UPS detected. Please export USB Diagnostics from the System Logs tab and open an
+                        Unsupported UPS detected. Please export USB Diagnostics from the Logs tab and open an
                         issue on <a href="https://github.com/chatelp/esp32-nut/issues" target="_blank"
                             style="color: white; text-decoration: underline;">GitHub</a> to request support.
                     </div>
@@ -1834,19 +1875,142 @@
                         </div>
                     </div>
 
-                    <div class="details-table-container">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Parameter</th>
-                                    <th>Value</th>
-                                    <th>Description</th>
-                                </tr>
-                            </thead>
-                            <tbody id="ups-table-body">
-                            </tbody>
-                        </table>
-                    </div>
+                    <!-- Overview: the other values read at a glance (battery.runtime, voltages) -->
+                    <dl class="ov-facts">
+                        <div><dt>Runtime</dt><dd id="ups-runtime">--</dd></div>
+                        <div><dt>Input</dt><dd><span id="ups-input-v">--</span> V</dd></div>
+                        <div><dt>Output</dt><dd><span id="ups-output-v">--</span> V</dd></div>
+                        <div><dt>Beeper</dt><dd id="ups-beeper">--</dd></div>
+                    </dl>
+                </div>
+
+                <!-- Overview: frequent settings and actions. Each control drives the control of the
+                     page that owns the setting (same save, same checks, same messages), and shows
+                     the value of that page. A setting the UPS or the board does not have is hidden. -->
+                <div class="ov-grid">
+                    <section class="panel ov-quick" id="ov-quick" aria-labelledby="ov-quick-title">
+                        <div class="panel-header">
+                            <h2 id="ov-quick-title">Quick settings</h2>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-beeper" hidden>
+                            <div class="ov-label"><span class="ov-name">UPS beeper</span>
+                                <span class="ov-hint">Commands page</span></div>
+                            <div class="ov-control ov-buttons">
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-beeper-enable" data-cmd="beeper.enable">On</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-beeper-disable" data-cmd="beeper.disable">Off</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-beeper-mute" data-cmd="beeper.mute">Mute</button>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-beeper-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-charge-low" hidden>
+                            <div class="ov-label"><label class="ov-name" for="ov-charge-low">Low battery charge</label>
+                                <span class="ov-hint">battery.charge.low, %</span></div>
+                            <div class="ov-control">
+                                <input type="number" id="ov-charge-low" min="0" max="100" inputmode="numeric">
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-charge-low-apply">Apply</button>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-charge-low-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-runtime-low" hidden>
+                            <div class="ov-label"><label class="ov-name" for="ov-runtime-low">Low battery runtime</label>
+                                <span class="ov-hint">battery.runtime.low, seconds</span></div>
+                            <div class="ov-control">
+                                <input type="number" id="ov-runtime-low" min="0" inputmode="numeric">
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-runtime-low-apply">Apply</button>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-runtime-low-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-autosd" hidden>
+                            <div class="ov-label"><span class="ov-name">Automatic shutdown</span>
+                                <span class="ov-hint">Shuts the UPS down on low battery</span></div>
+                            <div class="ov-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="ov-autosd" aria-label="Automatic shutdown on low battery">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-autosd-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-display" hidden>
+                            <div class="ov-label"><span class="ov-name">Status display</span>
+                                <span class="ov-hint">On / off and brightness</span></div>
+                            <div class="ov-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="ov-display" aria-label="Status display on">
+                                    <span class="slider"></span>
+                                </label>
+                                <select id="ov-display-level" aria-label="Display brightness">
+                                    <option value="1">Level 1</option>
+                                    <option value="2">Level 2</option>
+                                    <option value="3">Level 3</option>
+                                    <option value="4">Level 4</option>
+                                    <option value="5">Level 5</option>
+                                </select>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-display-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-led" hidden>
+                            <div class="ov-label"><span class="ov-name">Status LED</span>
+                                <span class="ov-hint">Hardware page</span></div>
+                            <div class="ov-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="ov-led" aria-label="Status LED on">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-led-result" aria-live="polite"></span>
+                        </div>
+
+                        <p class="ov-empty" id="ov-quick-empty">No quick setting for this UPS and board.</p>
+                    </section>
+
+                    <section class="panel ov-device" aria-labelledby="ov-device-title">
+                        <div class="panel-header">
+                            <h2 id="ov-device-title">Device</h2>
+                        </div>
+                        <dl class="ov-list">
+                            <div><dt id="ov-network-label">Network</dt><dd id="ov-network">--</dd></div>
+                            <div><dt>Address</dt><dd class="mono" id="ov-ip">--</dd></div>
+                            <div><dt>Firmware</dt><dd class="mono" id="ov-firmware">--</dd></div>
+                            <div><dt>Uptime</dt><dd class="mono" id="ov-uptime">--</dd></div>
+                        </dl>
+
+                        <div class="ov-actions">
+                            <div class="ov-action" id="ov-row-test" hidden>
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-test-quick" data-cmd="test.battery.start.quick">Quick battery test</button>
+                                <span class="cmd-result ov-result" id="ov-test-result" aria-live="polite"></span>
+                            </div>
+                            <div class="ov-action" id="ov-row-restart">
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-restart">Restart board</button>
+                                <span class="cmd-result ov-result" id="ov-restart-result" aria-live="polite"></span>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="panel ups-panel">
+                    <details class="ov-all" open>
+                        <summary><h2>All variables</h2></summary>
+                        <div class="details-table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Parameter</th>
+                                        <th>Value</th>
+                                        <th>Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ups-table-body">
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
                 </div>
             </div>
 
@@ -2038,7 +2202,7 @@
 
                             <p class="board-hint">Lines are sent over UDP by a background task: they never delay the
                                 UPS or the NUT server. With the time synchronized (<button type="button"
-                                class="inline-link" data-goto="board">Board Settings → Time</button>) each line carries
+                                class="inline-link" data-goto="board">Hardware → Time</button>) each line carries
                                 the time it was written and, in RFC 3164, the host name of the Network page; without
                                 it the server timestamps each line when it arrives and RFC 3164 lines carry no host
                                 name. RFC 5424 lines always carry the host name.</p>

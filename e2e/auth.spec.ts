@@ -576,7 +576,7 @@ test.describe('Forgot your password (US-149)', () => {
     await expect(wifi).toContainText('twice within 3 seconds');
     await expect(wifi).toContainText('NUTshell_Config');
     await expect(wifi).toContainText('12345678');
-    await expect(wifi).toContainText('Web Login');
+    await expect(wifi).toContainText('Access');
     await expect(wifi).toContainText('Reset credentials');
     await expect(wifi).toContainText('NUT clients cannot reach the board');
     await expect(wifi).toContainText('10 minutes after the last device leaves');

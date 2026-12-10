@@ -42,9 +42,9 @@ and is now developed on its own; see [Origins and credits](#origins-and-credits)
 - **Wired network** (optional): a W5500 Ethernet module on the ESP32-S3, or an ESP32-P4 board with
   Ethernet.
 
-| UPS telemetry | NUT server |
+| Overview | NUT server |
 | :---: | :---: |
-| [![UPS telemetry](docs/images/ui-ups.png)](docs/images/ui-ups.png) | [![NUT server](docs/images/ui-nut.png)](docs/images/ui-nut.png) |
+| [![Overview](docs/images/ui-ups.png)](docs/images/ui-ups.png) | [![NUT server](docs/images/ui-nut.png)](docs/images/ui-nut.png) |
 
 More screenshots: [Web UI and settings](docs/user/web-ui.md#screenshots).
 
@@ -103,7 +103,7 @@ UPS units with a USB-to-serial adapter or a proprietary protocol are not support
 Released images are on the [releases page](https://github.com/chatelp/nutshell/releases), one zip
 per board. The quickest first install is the [web installer](https://chatelp.github.io/nutshell/)
 (Chrome or Edge): connect the board's `COM` port and click Install. Later updates go through the
-**Firmware OTA** tab of the Web UI, which also checks for new releases. Settings are kept.
+**Firmware** page of the Web UI, which also checks for new releases. Settings are kept.
 
 To build from source with [PlatformIO](https://platformio.org/) instead:
 
@@ -126,7 +126,7 @@ To build from source with [PlatformIO](https://platformio.org/) instead:
    If the board does not enter download mode, hold **BOOT** while the upload starts. The complete
    image is also in `.pio/build/<env>/firmware.factory.bin`, to write at `0x0` with `esptool`.
 
-3. Later updates go over the network: **Firmware OTA** tab of the Web UI, upload
+3. Later updates go over the network: **Firmware** page of the Web UI, upload
    `.pio/build/<env>/firmware.bin`. Settings are kept.
 
 ## First steps

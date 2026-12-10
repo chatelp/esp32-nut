@@ -4,12 +4,12 @@
 #include <stdint.h>
 
 /**
- * @brief 1-bit bitmap up to 16 pixels wide: one row per entry, bit (w - 1 - i) is column i.
+ * @brief 1-bit bitmap up to 32 pixels wide: one row per entry, bit (w - 1 - i) is column i.
  */
 struct Bitmap {
     uint8_t w;
     uint8_t h;
-    const uint16_t* rows;
+    const uint32_t* rows;
 };
 
 /**
@@ -31,6 +31,7 @@ extern const Bitmap WARNING;        // 9x8, low battery
 extern const Bitmap WIFI_CROSS;     // 5x5, STA link down
 extern const Bitmap UNPLUG_CROSS;   // 3x3, between plug and socket (DATA-STALE)
 extern const Bitmap MOON;           // 7x7, night clock
+extern const Bitmap NUT_LOGO;       // 32x32, NUTshell logo (boot splash)
 
 }  // namespace DisplayGlyphs
 

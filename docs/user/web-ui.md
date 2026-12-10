@@ -11,21 +11,53 @@ This document describes how to set up NUTshell after flashing it and the setting
 
 ## Screenshots
 
-| UPS Telemetry | UPS Commands |
+| Overview | Commands |
 | :---: | :---: |
-| [![UPS Telemetry](../images/ui-ups.png)](../images/ui-ups.png) | [![UPS Commands](../images/ui-commands.png)](../images/ui-commands.png) |
+| [![Overview](../images/ui-ups.png)](../images/ui-ups.png) | [![Commands](../images/ui-commands.png)](../images/ui-commands.png) |
 
-| UPS Settings | Network |
+| Variables | Network |
 | :---: | :---: |
-| [![UPS Settings](../images/ui-settings.png)](../images/ui-settings.png) | [![Network](../images/ui-network.png)](../images/ui-network.png) |
+| [![Variables](../images/ui-settings.png)](../images/ui-settings.png) | [![Network](../images/ui-network.png)](../images/ui-network.png) |
 
-| NUT Server | Web Login |
+| NUT Server | Hardware |
 | :---: | :---: |
-| [![NUT Server](../images/ui-nut.png)](../images/ui-nut.png) | [![Web Login](../images/ui-weblogin.png)](../images/ui-weblogin.png) |
+| [![NUT Server](../images/ui-nut.png)](../images/ui-nut.png) | [![Hardware](../images/ui-board.png)](../images/ui-board.png) |
 
-| System Logs | Firmware OTA |
+| Access | Logs |
 | :---: | :---: |
-| [![System Logs](../images/ui-logs.png)](../images/ui-logs.png) | [![Firmware OTA](../images/ui-ota.png)](../images/ui-ota.png) |
+| [![Access](../images/ui-weblogin.png)](../images/ui-weblogin.png) | [![Logs](../images/ui-logs.png)](../images/ui-logs.png) |
+
+| Firmware | Firmware upload |
+| :---: | :---: |
+| [![Firmware](../images/ui-firmware.png)](../images/ui-firmware.png) | [![Firmware upload](../images/ui-ota.png)](../images/ui-ota.png) |
+
+## Pages
+
+The sidebar groups the pages by subject:
+
+- **UPS**: **Overview** (status, quick settings, Device panel and the full variable table),
+  **Commands** (instant commands of the UPS) and **Variables** (writable UPS parameters).
+- **Connectivity**: **Network** (Wi-Fi, Ethernet, hostname) and **NUT Server** (NUT credentials,
+  UPS name, custom variables).
+- **Device**: **Hardware** (status LED, automatic shutdown, time, UPS USB port, Q\* driver),
+  **Display** (optional OLED status display) and **Access** (Web UI credentials and sessions).
+- **Maintenance**: **Logs** (System Log, remote logging, USB diagnostics) and **Firmware**
+  (installed version, update page, check for new releases, board restart).
+
+### Overview
+
+The Overview shows the UPS status, battery charge, load and real power, then the runtime, the
+input and output voltages and the beeper state. Below them:
+
+- **Quick settings**: the UPS beeper (on, off, mute), the low battery thresholds
+  (`battery.charge.low`, `battery.runtime.low`), the automatic shutdown, the status display (on/off
+  and brightness) and the status LED. Each one is the same setting as on its own page (Commands,
+  Variables, Hardware, Display): a change on either page shows on the other, with the same checks,
+  confirmations and messages. A quick setting is hidden when the UPS or the board does not have it.
+- **Device**: network link and signal, address, firmware version and uptime, with the quick
+  battery test (when the UPS has the command) and the board restart (same confirmation as on the
+  Firmware page).
+- **All variables**: the full table of the UPS variables, which can be folded.
 
 ## First boot and configuration
 
@@ -50,16 +82,16 @@ The Web UI is protected by a username and password.
 - **Remember me**: tick it when you sign in and the session lasts 30 days from your last visit, surviving reboots and firmware updates. At most 8 devices can be remembered: signing in on a 9th disconnects the oldest one.
 - **Log out of all devices**: the sidebar button closes every session, remembered ones included.
 - **Wrong passwords**: after 5 wrong passwords in a row, each further attempt has to wait 1 s, then 2, 4… up to 60 s. There is no permanent lockout, and NUT keeps running meanwhile.
-- **Shutdown commands**: load and shutdown commands (`load.off`, `shutdown.*`, …) can be run from the **UPS Commands** page after a confirmation, in Access Point mode too.
-- **UPS Settings**: the **UPS Settings** page lists the UPS parameters you can change, with their current values. Parameters that switch outlets, bypass or ECO mode ask for a confirmation first. Values saved on the ESP32 (`ups.delay.*`, outlet names) have a **Reset to default** button.
-- **Separate from NUT**: the Web UI credentials are independent of the NUT credentials (NUT tab), which keep working as before for Home Assistant, PeaNUT, `upscmd`, etc.
+- **Shutdown commands**: load and shutdown commands (`load.off`, `shutdown.*`, …) can be run from the **Commands** page after a confirmation, in Access Point mode too.
+- **UPS variables**: the **Variables** page lists the UPS parameters you can change, with their current values. Parameters that switch outlets, bypass or ECO mode ask for a confirmation first. Values saved on the ESP32 (`ups.delay.*`, outlet names) have a **Reset to default** button.
+- **Separate from NUT**: the Web UI credentials are independent of the NUT credentials (**NUT Server** page), which keep working as before for Home Assistant, PeaNUT, `upscmd`, etc.
 - **Access Point mode** (double reset within 3 seconds): the Web UI is open without login, as before. It gives full access: credentials, NUT settings, OTA, UPS commands and settings. Keep the Access Point window short.
-- **Admin access QR code** (boards with the optional status display): a double press of the BOOT button shows a one-use QR code that opens an admin session on a phone, without the password, for 2 minutes. Anyone in front of the display can use it; the **Display** tab turns it off. See [OLED status display](../fork/oled-display-assembly.md).
+- **Admin access QR code** (boards with the optional status display): a double press of the BOOT button shows a one-use QR code that opens an admin session on a phone, without the password, for 2 minutes. Anyone in front of the display can use it; the **Display** page turns it off. See [OLED status display](../fork/oled-display-assembly.md).
 - ⚠️ **Plain HTTP**: the Web UI is served over HTTP, so passwords travel unencrypted on the network. Use it on a trusted LAN and don't reuse a password you use elsewhere.
-- **Change credentials**: open the **Web Login** tab (sidebar, after **Board Settings**), enter the current password and the new username/password. Saving signs out every other device; the current one stays signed in.
+- **Change credentials**: open the **Access** page (sidebar, **Device** group), enter the current password and the new username/password. Saving signs out every other device; the current one stays signed in.
 - **Forgotten password** (the **Forgot your password?** link under the sign-in form shows the steps for your board, ESP32-P4 included, which has no access point):
   1. Double reset within 3 seconds: the board starts as access point `NUTshell_Config` (password `12345678`).
-  2. Connect to it, open the Web UI and go to the **Web Login** tab.
+  2. Connect to it, open the Web UI and go to the **Access** page.
   3. Set the new credentials with **Reset credentials** (no current password needed). All sessions are closed.
   4. Restart the board to go back to the home network (it also goes back by itself 10 minutes after the last device disconnects from the access point).
 - ⚠️ **While in Access Point mode** the board is not on the home network, so NUT clients (Home Assistant, PeaNUT, …) cannot reach it. With a valid configuration the NUT server stays on, but only devices connected to the access point can reach it. Keep the recovery short.
@@ -72,7 +104,7 @@ The Web UI is protected by a username and password.
 - **Chip temperature**: the sidebar shows the internal temperature of the ESP32-S3 or ESP32-P4 (**Chip**), not the ambient temperature, read every 30 seconds: green below 70 °C, amber from 70 °C, red from 85 °C. It is hidden while the board has no valid reading.
 - **NUT Client**: Configure your Home Assistant or NAS to connect to the board's IP on port `3493`.
 - **NUT credentials**: set them in the **NUT Server** tab, together with the UPS name. They apply at once, with no restart: connected NUT clients are disconnected and reconnect with the new settings. NUT clients need them to run commands and change settings (`upscmd`, `upsrw`, Home Assistant commands); reading the data works without them, as with NUT. They are optional: with no NUT credentials set, NUT clients can only read the data, and commands and setting changes are refused (`ERR ACCESS-DENIED`), as NUT does with no users in `upsd.users`. Username and password go together; leave Password empty to keep the current one, and use **Remove NUT credentials** to clear both.
-- **UPS name**: NUT clients address the UPS by the **UPS Name** of the NUT tab (default `ups`), not by its model, e.g. `upsc ups@192.168.1.50`.
+- **UPS name**: NUT clients address the UPS by the **UPS Name** of the **NUT Server** page (default `ups`), not by its model, e.g. `upsc ups@192.168.1.50`.
 - **Up to 8 NUT clients** can be connected at the same time. Beyond that a new connection is rejected, and the System Log shows which addresses hold the connections. A client that disappears without closing its connection frees its slot after about 90 seconds.
 - **No fresh data**: when the UPS is not answering (disconnected, USB link being recovered), NUT clients get `ERR DATA-STALE`, as with NUT.
 
@@ -81,11 +113,11 @@ The Web UI is protected by a username and password.
 
 - **Hostname** (**Network** tab): the name the board sends to your router, 1-32 letters, digits and hyphens. Empty means the default `nutshell-xxxxxx`. The board restarts to apply it. A board updated from esp32-nut changes its default name from `esp32-nut-xxxxxx` to `nutshell-xxxxxx`; a saved hostname is kept.
 - **W5500 Ethernet module** (**Network** tab, ESP32-S3, off by default): the pins of a W5500 wired to the board and the link to use (Automatic, Ethernet, Wi-Fi), see [Ethernet with a W5500 module](boards.md#ethernet-with-a-w5500-module-esp32-s3). The board restarts to apply them.
-- **Automatic shutdown** (**Board Settings** tab, off by default): when the UPS is on battery and reports low battery (`OB LB`), the board sends `shutdown.default` once, even with no NUT client connected, and not again until the UPS is back on line. The threshold is `battery.charge.low` / `battery.runtime.low` of the UPS (**UPS Settings** tab). Whether the UPS turns back on when power returns depends on the model.
-- **Time** (**Board Settings** tab): NTP on by default (`pool.ntp.org`, UTC), with a time zone list with automatic daylight saving time. The time is only shown in the System Log and written in the syslog lines; without Internet access the board works as before. The sidebar shows the board time (**Time**, next to **Uptime**): green with the network time and a time zone other than UTC, amber with **not synced** or while the zone is still UTC (what a full erase leaves, so the times in the logs and the syslog lines are in UTC without a hint); click it to open these settings.
-- **Status LED** (**Board Settings** tab, ESP32-S3): turn it off or choose its brightness.
-- **Status display** (**Display** tab, ESP32-S3, off by default): the optional OLED display, its pins, brightness, night mode and screens, see [OLED status display: hardware, wiring and use](../fork/oled-display-assembly.md).
-- **Q\* UPS driver** (**Board Settings** tab, only with a [Q\* UPS](supported-ups.md#q-ups-units-megatecq1-nutdrv_qx) connected): the protocol the board detected, and the `protocol` and `novendor` options of NUT's `ups.conf`. Leave Protocol on **Automatic** unless NUT needs a specific one for your model: some protocols answer the same probe (`hunnox` is detected as `megatec`), as in NUT. Applied at once, with no restart.
+- **Automatic shutdown** (**Hardware** page or Overview, off by default): when the UPS is on battery and reports low battery (`OB LB`), the board sends `shutdown.default` once, even with no NUT client connected, and not again until the UPS is back on line. The threshold is `battery.charge.low` / `battery.runtime.low` of the UPS (**Variables** page or Overview). Whether the UPS turns back on when power returns depends on the model.
+- **Time** (**Hardware** page): NTP on by default (`pool.ntp.org`, UTC), with a time zone list with automatic daylight saving time. The time is only shown in the System Log and written in the syslog lines; without Internet access the board works as before. The sidebar shows the board time (**Time**, next to **Uptime**): green with the network time and a time zone other than UTC, amber with **not synced** or while the zone is still UTC (what a full erase leaves, so the times in the logs and the syslog lines are in UTC without a hint); click it to open these settings.
+- **Status LED** (**Hardware** page or Overview, ESP32-S3): turn it off or choose its brightness.
+- **Status display** (**Display** page, ESP32-S3, off by default): the optional OLED display, its pins, brightness, night mode and screens, see [OLED status display: hardware, wiring and use](../fork/oled-display-assembly.md).
+- **Q\* UPS driver** (**Hardware** page, only with a [Q\* UPS](supported-ups.md#q-ups-units-megatecq1-nutdrv_qx) connected): the protocol the board detected, and the `protocol` and `novendor` options of NUT's `ups.conf`. Leave Protocol on **Automatic** unless NUT needs a specific one for your model: some protocols answer the same probe (`hunnox` is detected as `megatec`), as in NUT. Applied at once, with no restart.
 - **Custom variables** (**NUT Server** tab): up to 16 values that NUT clients see in place of the UPS ones, or as extra variables. `ups.status`, `ups.status.*`, `device.type` and `driver.parameter.*` cannot be set, and a writable variable with a custom value becomes read-only. When the UPS does not measure the real power, `ups.realpower.nominal` (W, the rating on the label) gives the board an estimate of `ups.realpower` from the load, shown in the Real Power card (marked "≈ Estimated", with the formula) and to NUT clients; without it `ups.power.nominal` (VA) gives load × VA × 0.6. The estimate is right only if the UPS reports the load as a percentage of the watts; if it reports it as a percentage of the VA, the estimate is too high.
-- **Remote logging** (**System Logs** tab, off by default): send the System Log to a syslog server over UDP, with server, port (default 514), format, facility, minimum level and rate limit. UDP syslog is not encrypted: anyone on the LAN can read the lines.
+- **Remote logging** (**Logs** page, off by default): send the System Log to a syslog server over UDP, with server, port (default 514), format, facility, minimum level and rate limit. UDP syslog is not encrypted: anyone on the LAN can read the lines.
 - **Automatic recovery**: when the UPS stops answering, the board recovers the USB link by itself: first the USB interface, then a power cycle of the USB port, then a restart (at once, then after 1, 5 and 15 minutes). After 4 restarts in a row without the UPS it stops restarting (degraded mode) and the yellow box at the top of the web UI says what to do.

@@ -88,12 +88,12 @@ async function mockApi(page: Page) {
     route.fulfill({ json: { 'ups.status': 'OL', 'battery.charge': '100', 'ups.load': '15' } }));
 }
 
-/** Opens the main UI, goes to "Web Login" and waits for /api/auth/status to be applied. */
+/** Opens the main UI, goes to "Access" and waits for /api/auth/status to be applied. */
 async function openWebLogin(page: Page) {
   await page.goto(HOME);
   await page.locator('.tab[data-target="weblogin"]').click();
   await expect(page.locator('#content-weblogin')).toHaveClass(/active/);
-  await expect(page.locator('.page-title')).toHaveText('Web Login');
+  await expect(page.locator('.page-title')).toHaveText('Access');
   if (mock.authenticated) {
     await expect(page.locator('#cred-username')).toHaveValue(mock.username);
   }

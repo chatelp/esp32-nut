@@ -47,7 +47,7 @@ pio313 run -e esp32-s3-standard -t upload
 pio313 device monitor -b 115200
 ```
 
-Later updates: Web UI → Firmware OTA → upload `firmware.bin`.
+Later updates: Web UI → Firmware → Open the update page → upload `firmware.bin`.
 
 ## Tests
 

@@ -51,12 +51,10 @@ async function routeGithubCatchAll(page: Page): Promise<void> {
   await page.route('https://api.github.com/**', route => route.abort());
 }
 
-// bundle.css, logo and favicon: used by both the main page and /login
+// bundle.css and favicon: used by both the main page and /login (the logo is an inline SVG)
 async function routeCommonAssets(page: Page): Promise<void> {
   await page.route('**/bundle.css*', route =>
     fulfillFile(route, 'bundle.css', 'text/css'));
-  await page.route('**/logo.png*', route =>
-    fulfillFile(route, 'logo.png', 'image/png'));
   await page.route('**/favicon.ico*', route =>
     fulfillFile(route, 'favicon.ico', 'image/x-icon'));
 }
@@ -68,7 +66,7 @@ async function routeCommonAssets(page: Page): Promise<void> {
  * - `http://esp32.local/` -> data/www/index.html
  * - `bundle.css` / `release_check.js` / `bundle.js` (any `?v=` query) -> data/www
  * - GitHub catch-all (see `routeGithubCatchAll`)
- * - `logo.png` / `favicon.ico` -> real files (empty body if missing)
+ * - `favicon.ico` -> real file (empty body if missing)
  */
 export async function serveIndex(page: Page): Promise<void> {
   await routeApiCatchAll(page);
@@ -91,7 +89,7 @@ export async function serveIndex(page: Page): Promise<void> {
  * - GET `http://esp32.local/login`, with or without a query (`?expired=1`)
  *   -> data/www/login.html. Other methods fall through.
  * - `login.js` (any `?v=` query) -> data/www/login.js
- * - `bundle.css`, `logo.png`, `favicon.ico` as for `serveIndex`
+ * - `bundle.css`, `favicon.ico` as for `serveIndex`
  *
  * It can be combined with `serveIndex` in the same test, to follow a redirect
  * from /login to / (or back).
