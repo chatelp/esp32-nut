@@ -304,11 +304,11 @@ test.describe('Board time', () => {
     await expect(page.locator('.tab.active')).toHaveAttribute('data-target', 'board');
   });
 
-  // The Time section is below the fold at 1280x600. The page scrolls in .content-area: moving it
+  // The Time section is below the fold at 1280x420. The page scrolls in .content-area: moving it
   // back to the top by script fires no user event, so only the next timed scroll brings the
   // section back
   async function clickAndScrollBack(page) {
-    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.setViewportSize({ width: 1280, height: 420 });
     await page.clock.install();
     await open(page, { synced: true, zone: 'UTC', local: '07:05', abbr: 'UTC' });
     await page.locator('#status-time').click();

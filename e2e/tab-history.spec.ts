@@ -133,8 +133,8 @@ test.describe('Tab history (US-147)', () => {
     await other.close();
   });
 
-  for (const hash of ['#pippo', '#ota']) {
-    test(`${hash} opens UPS Telemetry with no errors`, async ({ page }) => {
+  for (const hash of ['#pippo', '#update']) {
+    test(`${hash} opens Overview with no errors`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -180,7 +180,13 @@ test.describe('Tab history (US-147)', () => {
     await expect(page).toHaveURL(`${BASE}#nut`);
 
     await page.click('.tab[data-target="ota"]');
+    await expect(page).toHaveURL(`${BASE}#ota`);
+    await page.click('#btn-open-update');
     await expect(page).toHaveURL(`${BASE}update`);
+
+    await page.goBack();
+    await expect(page).toHaveURL(`${BASE}#ota`);
+    await expectTab(page, 'ota');
 
     await page.goBack();
     await expect(page).toHaveURL(`${BASE}#nut`);

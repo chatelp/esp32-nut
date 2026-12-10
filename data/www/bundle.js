@@ -236,9 +236,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const contents = document.querySelectorAll('.tab-content');
     const pageTitle = document.querySelector('.page-title');
 
-    // US-147: the address names the open tab (#nut, #board, ...). OTA is the
-    // separate /update page, not a tab of this one. No '#', or a name that is
-    // not a tab, means UPS Telemetry, the default tab (US-049). The name is
+    // US-147: the address names the open tab (#nut, #board, #ota, ...). The
+    // firmware upload itself is the separate /update page. No '#', or a name that
+    // is not a tab, means Overview, the default tab (US-049). The name is
     // compared with the data-target of the buttons, never put in a selector.
     const DEFAULT_TAB = 'ups';
     function findTab(target) {
@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function tabFromHash() {
         const name = window.location.hash.slice(1);
-        if (name && name !== 'ota' && findTab(name) && document.getElementById(`content-${name}`)) {
+        if (name && findTab(name) && document.getElementById(`content-${name}`)) {
             return name;
         }
         return DEFAULT_TAB;
@@ -276,11 +276,6 @@ document.addEventListener('DOMContentLoaded', () => {
     tabs.forEach(tab => {
         tab.addEventListener('click', () => {
             const target = tab.getAttribute('data-target');
-            if (target === 'ota') {
-                window.location.href = '/update';
-                return;
-            }
-
             tabs.forEach(t => t.classList.remove('active'));
             contents.forEach(c => c.classList.remove('active'));
             
@@ -1501,7 +1496,7 @@ document.addEventListener('DOMContentLoaded', () => {
             loadRemoteLog(false).finally(() => setTimeout(() => { icon.style.animation = 'none'; }, 500));
         });
 
-        // "Board Settings → Time" link in the hint (US-117): same as clicking the tab
+        // "Hardware → Time" link in the hint (US-117): same as clicking the tab
         R('syslog-section').addEventListener('click', (e) => {
             const link = e.target.closest('[data-goto]');
             if (!link) return;
@@ -2760,11 +2755,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     let message;
                     if (text.startsWith('USB serial: ')) {
                         message = text + ' recognized: no UPS protocol runs on USB serial devices yet. ' +
-                            'The USB Diagnostics export (System Logs tab) shows its interfaces and the bytes received.';
+                            'The USB Diagnostics export (Logs tab) shows its interfaces and the bytes received.';
                     } else {
                         message = text.replace(/^(.*?) \(/, '$1 recognized (') +
                             ': not supported yet. So far only the krauler, fabula, hunnox and cypress USB transports work.' +
-                            'Please open an issue on GitHub and attach the USB Diagnostics export (System Logs tab).';
+                            'Please open an issue on GitHub and attach the USB Diagnostics export (Logs tab).';
                     }
                     document.getElementById('unsupported-ups-text').textContent = message;
                     unsupportedBanner.style.display = 'block';
@@ -3501,7 +3496,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!info || info.auto_check !== true || info.release_build !== true) return;
             const result = await ReleaseCheck.latest(info.repo);
             if (result.ok && ReleaseCheck.isNewer(info.current, result.tag)) {
-                banner.textContent = 'Firmware ' + result.tag + ' is available. Open Firmware OTA to download it.';
+                banner.textContent = 'Firmware ' + result.tag + ' is available. Open Firmware to install it.';
                 banner.hidden = false;
             } else if (!result.ok) {
                 // The detailed message is on the Firmware OTA page
@@ -3748,6 +3743,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (data.version) {
                 const fwVersion = document.getElementById('fw-version');
                 if (fwVersion) fwVersion.textContent = data.version;
+                const fwInstalled = document.getElementById('fw-installed');
+                if (fwInstalled) fwInstalled.textContent = data.version;
             }
             
             if (data.device_id) {
@@ -4939,10 +4936,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         tabs.forEach(tab => {
             tab.addEventListener('click', () => {
-                if (tab.getAttribute('data-target') === 'board') loadFwcheck();
+                if (tab.getAttribute('data-target') === 'ota') loadFwcheck();
             });
         });
-        if (activeTab && activeTab.getAttribute('data-target') === 'board') loadFwcheck();
+        if (activeTab && activeTab.getAttribute('data-target') === 'ota') loadFwcheck();
     }
 
     // --- Display tab (docs/fork/oled-display.md). GET /api/display at start and when the tab

@@ -92,10 +92,10 @@ test.describe('UPS Commands page (US-059)', () => {
 
     const secondTab = page.locator('nav.tabs button.tab').nth(1);
     await expect(secondTab).toHaveAttribute('data-target', 'commands');
-    await expect(secondTab).toHaveText('UPS Commands');
+    await expect(secondTab).toHaveText('Commands');
 
     await secondTab.click();
-    await expect(page.locator('.page-title')).toHaveText('UPS Commands');
+    await expect(page.locator('.page-title')).toHaveText('Commands');
     await expect(page.locator('#content-commands')).toBeVisible();
 
     // US-086: the page starts with the commands, the status cards stay on the telemetry page
@@ -178,12 +178,14 @@ test.describe('UPS Commands page (US-059)', () => {
     await openCommandsTab(page);
 
     const row = page.locator('.cmd-row[data-cmd="beeper.enable"]');
-    // Positions relative to the row: the click may scroll the page
+    // Positions relative to the row: the click may scroll the page (rounded to 0.1 px, as a
+    // fractional scroll offset changes the sub-pixel part)
     const layout = () => row.evaluate(r => {
       const rb = r.getBoundingClientRect();
+      const px = (v: number) => Math.round(v * 10) / 10;
       const rel = (sel: string) => {
         const b = r.querySelector(sel)!.getBoundingClientRect();
-        return { x: b.left - rb.left, y: b.top - rb.top, width: b.width, height: b.height };
+        return { x: px(b.left - rb.left), y: px(b.top - rb.top), width: px(b.width), height: px(b.height) };
       };
       return { name: rel('.cmd-name'), desc: rel('.cmd-desc') };
     });
@@ -302,7 +304,7 @@ ${CONFIRM_WARNING}`);
     await expect(page.locator('.cmd-row')).toHaveCount(3);
 
     await page.locator('button.tab[data-target="ups"]').click();
-    await expect(page.locator('.page-title')).toHaveText('UPS Telemetry');
+    await expect(page.locator('.page-title')).toHaveText('Overview');
     await expect(page.locator('#content-ups')).toBeVisible();
 
     await expect(page.locator('#ups-status')).toHaveText('OL');

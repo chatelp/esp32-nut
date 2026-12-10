@@ -162,11 +162,11 @@ test.describe('UPS Settings page (US-068)', () => {
     await expect(tabs.nth(1)).toHaveAttribute('data-target', 'commands');
     const thirdTab = tabs.nth(2);
     await expect(thirdTab).toHaveAttribute('data-target', 'settings');
-    await expect(thirdTab).toHaveText('UPS Settings');
+    await expect(thirdTab).toHaveText('Variables');
     expect(mock.getHits).toBe(0);
 
     await thirdTab.click();
-    await expect(page.locator('.page-title')).toHaveText('UPS Settings');
+    await expect(page.locator('.page-title')).toHaveText('Variables');
     await expect(page.locator('#content-settings')).toBeVisible();
     await expect(page.locator('.set-row')).toHaveCount(7);
     expect(mock.getHits).toBe(1);

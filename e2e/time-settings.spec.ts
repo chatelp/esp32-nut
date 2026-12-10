@@ -198,7 +198,7 @@ test.describe('Time section (US-117)', () => {
     await page.goto('http://esp32.local/');
     await page.locator('[data-target="logs"]').dispatchEvent('click');
     const link = page.locator('#syslog-section [data-goto="board"]');
-    await expect(link).toHaveText('Board Settings → Time');
+    await expect(link).toHaveText('Hardware → Time');
     await expect(page.locator('#syslog-section')).not.toContainText('The board has no clock');
     await link.click();
     await expect(page.locator('#content-board')).toHaveClass(/active/);

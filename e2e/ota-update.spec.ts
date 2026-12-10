@@ -32,10 +32,10 @@ test.describe('OTA Update Flow', () => {
     // unless we use http://esp32.local and intercept it. But let's just use absolute URL
     await page.goto('http://esp32.local/');
     
-    // Clicca sul tab OTA
+    // The Firmware tab shows the installed version and links to the update page
     await page.click('button[data-target="ota"]');
-    
-    // Verifica che l'URL sia corretto
+    await expect(page).toHaveURL(/#ota$/);
+    await page.click('#btn-open-update');
     await expect(page).toHaveURL(/.*\/update/);
   });
 
