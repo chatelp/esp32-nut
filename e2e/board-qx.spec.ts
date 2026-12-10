@@ -56,8 +56,11 @@ const novendorSwitch = (page: Page) => page.locator('label.switch:has(#qx-novend
 const onePackSwitch = (page: Page) => page.locator('label.switch:has(#qx-onepack)');
 
 async function openBoardTab(page: Page) {
+  const before = mock.getHits;
   await page.locator('button.tab[data-target="board"]').click();
   await expect(page.locator('#content-board')).toHaveClass(/active/);
+  // The Overview already rendered the board: wait for the read of the tab itself
+  await expect.poll(() => mock.getHits).toBeGreaterThan(before);
   await expect(page.locator('#board-name')).toHaveText(mock.board.label);
 }
 
