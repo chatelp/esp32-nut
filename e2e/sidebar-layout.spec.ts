@@ -78,9 +78,23 @@ async function openApp(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+// API read when the tab opens: the Overview already rendered these rows, so wait for
+// the new answer instead of the rows, which it replaces
+const TAB_READS: Record<string, string> = {
+  commands: '/api/ups/commands',
+  settings: '/api/ups/variables',
+};
+
 async function openTab(page: Page, target: string) {
+  const read = TAB_READS[target];
+  const answered = read ? page.waitForResponse(r => r.url().endsWith(read)) : null;
   await page.locator(`button.tab[data-target="${target}"]`).click();
   await expect(page.locator(`#content-${target}`)).toHaveClass(/active/);
+  if (answered) {
+    await answered;
+    // The page parses and renders the answer a moment after it arrives: wait one frame
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => r(null))));
+  }
   // The two pages with wide content: wait until their rows are rendered
   if (target === 'commands') await expect(page.locator('#content-commands .cmd-run').first()).toBeVisible();
   if (target === 'settings') await expect(page.locator('#content-settings .set-apply').first()).toBeVisible();

@@ -115,13 +115,14 @@ test.describe('Board page (US-094)', () => {
     expect(targets.indexOf('board')).toBe(targets.indexOf('nut') + 1);
     expect(targets.indexOf('display')).toBe(targets.indexOf('board') + 1);
     expect(targets.indexOf('weblogin')).toBe(targets.indexOf('display') + 1);
-    expect(mock.getHits).toBe(0);
+    // The Overview reads the board once for its quick settings.
+    await expect.poll(() => mock.getHits).toBe(1);
 
     await tab.click();
     await expect(page.locator('.page-title')).toHaveText('Hardware');
     await expect(page.locator('#board-name')).toHaveText('ESP32-S3 DevKitC-1');
     await expect(page.locator('#board-profile')).toHaveAttribute('title', /esp32s3_devkit/);
-    expect(mock.getHits).toBe(1);
+    expect(mock.getHits).toBe(2);
   });
 
   test('S3: LED on at level 3, no USB section; level 5 and LED off are applied immediately', async ({ page }) => {

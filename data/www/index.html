@@ -1811,7 +1811,7 @@
             <div class="tab-content active" id="content-ups">
                 <div class="panel ups-panel">
                     <div class="panel-header">
-                        <h2>Real-Time Data Feed</h2>
+                        <h2>UPS status <span class="ov-model" id="ups-model"></span></h2>
                         <div class="tm-head-meta">
                             <!-- US-144: custom variables of the NUT Server tab, hidden without any -->
                             <button type="button" class="tm-summary" id="tm-summary" hidden
@@ -1875,19 +1875,142 @@
                         </div>
                     </div>
 
-                    <div class="details-table-container">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Parameter</th>
-                                    <th>Value</th>
-                                    <th>Description</th>
-                                </tr>
-                            </thead>
-                            <tbody id="ups-table-body">
-                            </tbody>
-                        </table>
-                    </div>
+                    <!-- Overview: the other values read at a glance (battery.runtime, voltages) -->
+                    <dl class="ov-facts">
+                        <div><dt>Runtime</dt><dd id="ups-runtime">--</dd></div>
+                        <div><dt>Input</dt><dd><span id="ups-input-v">--</span> V</dd></div>
+                        <div><dt>Output</dt><dd><span id="ups-output-v">--</span> V</dd></div>
+                        <div><dt>Beeper</dt><dd id="ups-beeper">--</dd></div>
+                    </dl>
+                </div>
+
+                <!-- Overview: frequent settings and actions. Each control drives the control of the
+                     page that owns the setting (same save, same checks, same messages), and shows
+                     the value of that page. A setting the UPS or the board does not have is hidden. -->
+                <div class="ov-grid">
+                    <section class="panel ov-quick" id="ov-quick" aria-labelledby="ov-quick-title">
+                        <div class="panel-header">
+                            <h2 id="ov-quick-title">Quick settings</h2>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-beeper" hidden>
+                            <div class="ov-label"><span class="ov-name">UPS beeper</span>
+                                <span class="ov-hint">Commands page</span></div>
+                            <div class="ov-control ov-buttons">
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-beeper-enable" data-cmd="beeper.enable">On</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-beeper-disable" data-cmd="beeper.disable">Off</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-beeper-mute" data-cmd="beeper.mute">Mute</button>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-beeper-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-charge-low" hidden>
+                            <div class="ov-label"><label class="ov-name" for="ov-charge-low">Low battery charge</label>
+                                <span class="ov-hint">battery.charge.low, %</span></div>
+                            <div class="ov-control">
+                                <input type="number" id="ov-charge-low" min="0" max="100" inputmode="numeric">
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-charge-low-apply">Apply</button>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-charge-low-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-runtime-low" hidden>
+                            <div class="ov-label"><label class="ov-name" for="ov-runtime-low">Low battery runtime</label>
+                                <span class="ov-hint">battery.runtime.low, seconds</span></div>
+                            <div class="ov-control">
+                                <input type="number" id="ov-runtime-low" min="0" inputmode="numeric">
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-runtime-low-apply">Apply</button>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-runtime-low-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-autosd" hidden>
+                            <div class="ov-label"><span class="ov-name">Automatic shutdown</span>
+                                <span class="ov-hint">Shuts the UPS down on low battery</span></div>
+                            <div class="ov-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="ov-autosd" aria-label="Automatic shutdown on low battery">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-autosd-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-display" hidden>
+                            <div class="ov-label"><span class="ov-name">Status display</span>
+                                <span class="ov-hint">On / off and brightness</span></div>
+                            <div class="ov-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="ov-display" aria-label="Status display on">
+                                    <span class="slider"></span>
+                                </label>
+                                <select id="ov-display-level" aria-label="Display brightness">
+                                    <option value="1">Level 1</option>
+                                    <option value="2">Level 2</option>
+                                    <option value="3">Level 3</option>
+                                    <option value="4">Level 4</option>
+                                    <option value="5">Level 5</option>
+                                </select>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-display-result" aria-live="polite"></span>
+                        </div>
+
+                        <div class="ov-row" id="ov-row-led" hidden>
+                            <div class="ov-label"><span class="ov-name">Status LED</span>
+                                <span class="ov-hint">Hardware page</span></div>
+                            <div class="ov-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="ov-led" aria-label="Status LED on">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <span class="cmd-result ov-result" id="ov-led-result" aria-live="polite"></span>
+                        </div>
+
+                        <p class="ov-empty" id="ov-quick-empty">No quick setting for this UPS and board.</p>
+                    </section>
+
+                    <section class="panel ov-device" aria-labelledby="ov-device-title">
+                        <div class="panel-header">
+                            <h2 id="ov-device-title">Device</h2>
+                        </div>
+                        <dl class="ov-list">
+                            <div><dt id="ov-network-label">Network</dt><dd id="ov-network">--</dd></div>
+                            <div><dt>Address</dt><dd class="mono" id="ov-ip">--</dd></div>
+                            <div><dt>Firmware</dt><dd class="mono" id="ov-firmware">--</dd></div>
+                            <div><dt>Uptime</dt><dd class="mono" id="ov-uptime">--</dd></div>
+                        </dl>
+
+                        <div class="ov-actions">
+                            <div class="ov-action" id="ov-row-test" hidden>
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-test-quick" data-cmd="test.battery.start.quick">Quick battery test</button>
+                                <span class="cmd-result ov-result" id="ov-test-result" aria-live="polite"></span>
+                            </div>
+                            <div class="ov-action" id="ov-row-restart">
+                                <button type="button" class="btn btn-outline btn-sm" id="ov-restart">Restart board</button>
+                                <span class="cmd-result ov-result" id="ov-restart-result" aria-live="polite"></span>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="panel ups-panel">
+                    <details class="ov-all" open>
+                        <summary><h2>All variables</h2></summary>
+                        <div class="details-table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Parameter</th>
+                                        <th>Value</th>
+                                        <th>Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ups-table-body">
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
                 </div>
             </div>
 

@@ -50,8 +50,12 @@ function defaultMock(): Mock {
 
 async function openCommandsTab(page: Page) {
   await page.goto('http://esp32.local/');
+  // The Overview already rendered the rows: wait for the read of the tab, which replaces them
+  const answered = page.waitForResponse(r => r.url().endsWith('/api/ups/commands'));
   await page.locator('button.tab[data-target="commands"]').click();
   await expect(page.locator('#content-commands')).toHaveClass(/active/);
+  await answered;
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => r(null))));
 }
 
 let mock: Mock;
@@ -294,14 +298,14 @@ ${CONFIRM_WARNING}`);
     await expect(page.locator('#cmd-empty')).toBeVisible();
     await expect(page.locator('#cmd-empty')).toContainText('No commands available');
     await expect(page.locator('#cmd-list')).toBeHidden();
-    await expect(page.locator('.cmd-row')).toHaveCount(0);
+    await expect(page.locator('#content-commands .cmd-row')).toHaveCount(0);
     await expect(page.locator('#cmd-test-result')).toBeHidden();
   });
 
   // US-086: the beeper is driven from this page (beeper.*), the telemetry toggle is gone
   test('telemetry: no beeper toggle, beeper status still in the table', async ({ page }) => {
     await openCommandsTab(page);
-    await expect(page.locator('.cmd-row')).toHaveCount(3);
+    await expect(page.locator('#content-commands .cmd-row')).toHaveCount(3);
 
     await page.locator('button.tab[data-target="ups"]').click();
     await expect(page.locator('.page-title')).toHaveText('Overview');
@@ -316,7 +320,7 @@ ${CONFIRM_WARNING}`);
   test('mobile 375x812: no horizontal scroll', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openCommandsTab(page);
-    await expect(page.locator('.cmd-row')).toHaveCount(3);
+    await expect(page.locator('#content-commands .cmd-row')).toHaveCount(3);
 
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

@@ -125,7 +125,7 @@ test.describe('Generate Screenshots', () => {
     // 2. UPS Commands
     await page.locator('.tab[data-target="commands"]').click();
     await expect(page.locator('#content-commands')).toHaveClass(/active/);
-    await expect(page.locator('.cmd-row')).toHaveCount(EATON_3S_COMMANDS.length);
+    await expect(page.locator('#content-commands .cmd-row')).toHaveCount(EATON_3S_COMMANDS.length);
     await page.screenshot({ path: 'docs/images/ui-commands.png', animations: 'disabled' });
 
     // 3. UPS Settings

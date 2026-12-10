@@ -87,11 +87,13 @@ function record(route: { request(): { method(): string; headers(): Record<string
 
 async function openSettingsTab(page: Page) {
   await page.goto('http://esp32.local/');
+  // The Overview reads the variables once for its quick settings.
+  await expect.poll(() => mock.getHits).toBe(1);
   await page.locator('button.tab[data-target="settings"]').click();
   await expect(page.locator('#content-settings')).toHaveClass(/active/);
   // The GET of the opening is counted before the tests read mock.getHits:
   // the class switches at the click, the request may start a moment later.
-  await expect.poll(() => mock.getHits).toBeGreaterThan(0);
+  await expect.poll(() => mock.getHits).toBe(2);
 }
 
 function settingRow(page: Page, name: string) {
@@ -163,13 +165,14 @@ test.describe('UPS Settings page (US-068)', () => {
     const thirdTab = tabs.nth(2);
     await expect(thirdTab).toHaveAttribute('data-target', 'settings');
     await expect(thirdTab).toHaveText('Variables');
-    expect(mock.getHits).toBe(0);
+    // The Overview reads the variables once for its quick settings.
+    await expect.poll(() => mock.getHits).toBe(1);
 
     await thirdTab.click();
     await expect(page.locator('.page-title')).toHaveText('Variables');
     await expect(page.locator('#content-settings')).toBeVisible();
     await expect(page.locator('.set-row')).toHaveCount(7);
-    expect(mock.getHits).toBe(1);
+    expect(mock.getHits).toBe(2);
     await expect(page.locator('#set-empty')).toBeHidden();
   });
 
@@ -488,10 +491,10 @@ ${SET_CONFIRM_WARNING}`);
   test('no polling: no other GET of /api/ups/variables in 6 s', async ({ page }) => {
     await openSettingsTab(page);
     await expect(page.locator('.set-row')).toHaveCount(7);
-    expect(mock.getHits).toBe(1);
+    expect(mock.getHits).toBe(2);
 
     await page.waitForTimeout(6000);
-    expect(mock.getHits).toBe(1);
+    expect(mock.getHits).toBe(2);
   });
 
   test('mobile 375x812: no horizontal scroll', async ({ page }) => {
