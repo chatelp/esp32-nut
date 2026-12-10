@@ -18,6 +18,8 @@ Il tag e le note sono indipendenti: si può taggare qualunque commit in qualunqu
    - se il commit taggato contiene `docs/releases/vX.Y.Z.md`, il testo della release è quel file;
    - altrimenti GitHub genera le note dalle PR unite dal tag precedente ("What's Changed" + "Full Changelog"), come prima.
 3. Quando un file `docs/releases/vX.Y.Z.md` viene aggiunto o modificato su `main`, `.github/workflows/release-notes.yml` sostituisce il testo della release `vX.Y.Z` già pubblicata. Vale anche per correggere le note in seguito e per le release vecchie. Se la release non esiste ancora il file viene ignorato: lo userà `release.yml` al push del tag.
+
+Su un fork GitHub (chatelp/nutshell lo è di maverick1982/esp32-nut) i workflow non partono sui push finché il proprietario non clicca *I understand my workflows, go ahead and enable them* nella scheda Actions: fino al 2026-12-10 CI, Release e Release notes partivano solo a mano (*Run workflow*).
 4. Da *Actions → Release notes → Run workflow* si può riapplicare a mano il file di un tag.
 
 In entrambi i workflow `scripts/release_notes.py` toglie il frontmatter OKF: il file resta una pagina di `docs/`, la release mostra solo le note.
